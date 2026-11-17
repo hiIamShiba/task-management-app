@@ -354,6 +354,16 @@
   ],
   "infrastructure_checks": [
     {
+      "id": "M02-FOUNDATIONS",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/unit/api-foundations.test.ts",
+        "tests/integration/foundations.test.ts"
+      ],
+      "scope": "Fresh disposable migrations; restricted roles; protected Inbox/defaults; owned composite FKs; title/state/deadline constraints; API 404/428/409, request bounds, errors, ETags, cursors; concurrent edits; audit and nested/cascade rollback. Partial foundations for AT-01/03/04/06/07/09/16 only; no complete story or UAT.",
+      "evidence": "docs/implementation-evidence.md"
+    },
+    {
       "id": "SETUP-SMOKE",
       "status": "implemented",
       "implemented_files": ["tests/e2e/setup.spec.ts"],

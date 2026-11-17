@@ -5,6 +5,9 @@
 Engineering update, 17/11/2026: PostgreSQL is the selected engine. Codex owns the [physical schema/transaction design](../pre-development/technical-design.md), which elaborates this conceptual draft, including session/reset tables, a persistent recurrence slot ledger, revisioned jobs, and a single source for user timezone. Product defaults are accepted under [D-01..D-11](../pre-development/approval-record.md); no migration or concurrency result is implied by approval.
 
 ## 1. ERD
+
+M02 engineering update, 18/11/2026: [physical schema](../../database/schema.md) and [SQL migration](../../database/migrations/1794960000000_foundation.sql) implement users/sessions/lists/tasks/preferences/audit/rate-limit storage with restricted roles and ownership constraints. Remaining automation entities below are future design, not current tables. See [executed evidence](../implementation-evidence.md).
+
 ```mermaid
 erDiagram
   USER ||--o{ TASK_LIST : owns

@@ -7,7 +7,7 @@ This index records executed milestone checks. Product acceptance remains governe
 **Status:** complete on 18 November 2026 (Asia/Saigon). **Branch:** `codex/m01-verification-baseline`. **Base revision:** `f8c4064` (MVP implementation plan). The M01 code and this record are delivered together in the commit titled `fix: restore reproducible M01 verification baseline`. Resolve its exact revision with:
 
 ```sh
-git log -1 --format=%H -- docs/implementation-evidence.md
+git log -1 --format=%H --grep="^fix: restore reproducible M01 verification baseline$"
 ```
 
 ### Diagnosis and correction
@@ -65,4 +65,52 @@ On Linux CI, install Chromium system dependencies with `npx playwright install -
 
 For owner review, run `npm start` after the build and open [localhost:3000](http://localhost:3000). Expect the foundation placeholder, constrained desktop content width, and no horizontal overflow at 360px. Owner visual review is **not recorded as performed**; the current browser evidence is automated. Playwright stops its own port-3100 server after tests; the local PostgreSQL service remains available.
 
-Evidence maps to `SETUP-SMOKE` in [test-traceability.json](pre-development/test-traceability.json) and [tests/e2e/setup.spec.ts](../tests/e2e/setup.spec.ts). **No AT-01–AT-17 or UAT-01–UAT-26 is complete.** Authentication, tasks, bilingual product UI, and all other business functionality remain pending. M02 is next. The dev command still uses Next.js's default Turbopack; if the same subprocess error occurs there, use the supported `npm run dev -- --webpack` option. M01 verifies production execution only.
+Evidence maps to `SETUP-SMOKE` in [test-traceability.json](pre-development/test-traceability.json) and [tests/e2e/setup.spec.ts](../tests/e2e/setup.spec.ts). **No AT-01–AT-17 or UAT-01–UAT-26 is complete.** At M01's checkpoint, M02 was next. The dev command still uses Next.js's default Turbopack; if the same subprocess error occurs there, use `npm run dev -- --webpack`. M01 verifies production execution only.
+
+## M02 — Persistence, API, ownership, and test foundations
+
+**Status:** complete on 18 November 2026 (Asia/Saigon), with hosted CI execution pending a configured Git remote. **Branch:** `codex/m02-persistence-foundations`. **Base revision:** `3f5d1b1` (completed M01). Code and evidence are delivered together in `feat: establish M02 persistence and API foundations`; resolve its exact revision with:
+
+```sh
+git log -1 --format=%H --grep="^feat: establish M02 persistence and API foundations$"
+```
+
+### Delivered scope
+
+- [Versioned SQL migration](../database/migrations/1794960000000_foundation.sql) and [physical schema](../database/schema.md): users, hashed-token session storage, protected Inbox/lists, nested task storage, preferences, metadata-only audit, and hashed rate-limit buckets. Composite FKs enforce same owner/list relationships; title/state/deadline/version checks and triggers protect persistence. Automation tables are intentionally absent.
+- [Role/schema provisioning](../database/provision.mjs) and [migration runner](../database/migrate.mjs): separate nonprivileged migration/runtime logins, privately tracked forward migrations, repeatable setup, lazy privilege-checked runtime pool, explicit shutdown, and deterministic owner/list/task locking. All production resource SQL is parameterized and owner-qualified. Runtime cannot DDL/truncate/disable triggers/switch roles/access migration history or change audit records.
+- [API foundations](api-foundations.md): strict Zod contracts, [generated OpenAPI](openapi.json) with drift checking, 64 KiB streamed JSON bound, keyed errors with VI/EN copy keys, safe request UUID/logging, no-store, ETags/If-Match, nullability/pagination rules, and HMAC-signed owner/filter-bound cursors. OpenAPI has no public paths; internal task read/title-update service proves the boundary without pretending authentication/CRUD routes exist.
+- [Disposable database harness](../tests/support/disposable-database.mjs), two-owner/nested-tree fixtures, API harness, and fake Clock/Calendar/Mail/Push adapters. Explicit local maintenance configuration and random harness-owned names replace destructive existing-database resets. CI now supplies PostgreSQL 18 and actually invokes `test:integration`; empty unit suites no longer pass.
+- Dependencies checked against current official documentation through Context7: `pg` **8.23.1**, Zod **4.6.7**, `server-only` **0.0.1**, `node-pg-migrate` **9.0.0**, `@types/pg` **8.23.1**, supported by pinned Node 24. Migration-tool peers require pg/types below 9. A scoped `glob` **14.0.3** override removes three introduced moderate development-dependency advisories; migrations/fresh install pass with that override. No framework upgrade. The final install surfaced a separate existing-toolchain picomatch advisory, recorded below.
+
+### Executed verification
+
+Windows 11, PowerShell, Node.js **24.11.0**, npm **11.6.1**, PostgreSQL **18.7** via Docker Desktop on localhost:5433, and the pinned Next.js/Chromium toolchain from M01. Docker/TCP/build/browser commands use normal host permissions as previously documented. No real accounts or application data were seeded.
+
+| Command / check                        | Result                                                                                                                                                               |
+| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm ci`                               | Passed: 519 installed/526 audited. Final audit reports 16 high development-tool findings from the picomatch chain.                                                   |
+| `npm audit --omit=dev`                 | Zero production dependency vulnerabilities.                                                                                                                          |
+| `npm run setup`                        | Upgraded only the exact M01 local default and added M02 keys; subsequent repeated runs preserved `.env`. Custom values are not replaced.                             |
+| `docker compose up -d --wait postgres` | Existing service healthy; persistent volume retained.                                                                                                                |
+| `npm run db:provision`                 | Restricted application roles and application/private schemas ready. Existing role passwords are not rotated.                                                         |
+| `npm run db:migrate` (twice)           | First run applied 1 migration to development; second applied 0. No development records were reset.                                                                   |
+| `npm run check`                        | Passed ESLint, Next route types/strict TypeScript, handoff integrity (213 VI/EN keys), generated OpenAPI drift, and Prettier.                                        |
+| `npm run test:unit`                    | **13/13** passed in [API/environment unit suite](../tests/unit/api-foundations.test.ts).                                                                             |
+| `npm run test:integration`             | **25/25** passed in [real PostgreSQL suite](../tests/integration/foundations.test.ts), with fresh migration + repeat no-op and automatic temporary database cleanup. |
+| `npm run test:e2e`                     | Production Webpack build/start and **2/2** desktop/360px CSS/browser smoke checks passed. No public feature routes exist.                                            |
+| Hosted GitHub Actions                  | Not executed: repository has no remote. Workflow provisions PostgreSQL and runs unit, real integration, and browser checks.                                          |
+
+The first real integration run exposed nullable timezone validation rejecting undated tasks; the SQL function is now STRICT so null remains valid while unknown non-null zones fail. A merged Vitest include list initially ran unit files during integration; the separate integration config now replaces that list. OpenAPI generation now uses project Prettier settings so formatting cannot create false drift. Final results above are after these corrections.
+
+### Assertions and review
+
+Dependency limitation: the final full audit reports GHSA-fc5q-39xc-vjpf, repeated-extglob ReDoS in picomatch ≤4.0.7, with 16 findings propagated through existing ESLint/Vitest/Vite tooling. The registry offers no patched release (`npm view picomatch version versions` lists 4.0.7 as latest at this check). These tools process repository-controlled glob patterns; the production audit is clean. Recheck for a patched upstream release; no working framework/test dependency was downgraded to silence audit output.
+
+`M02-FOUNDATIONS` in [traceability](pre-development/test-traceability.json) links the executable suites. Unit coverage includes malformed/unknown-field input, UTF-8 byte limits with absent/lying Content-Length, exact bound, cancellation, invalid encoding, safe logs/IDs, localized keyed errors, strict versions, Unicode limits, signed cursor tampering/owner/filter mismatch, environment rejection, and unsafe test-target rejection before connecting.
+
+Integration coverage includes role denials; exactly one protected Inbox/default preferences; failed user/default transaction rollback; same-owner/list parent FKs/self-parent denial; invalid titles/descriptions/status/deadlines; date-only/timed serialization; identical missing/other-owner 404; 428/409/ETag; SQL-injection-shaped title stored as data; metadata-only correlated audit; one winner for concurrent equal-version writes; sorted owner-qualified locks; audit-write failure rolling back the service mutation; failure after partial nested writes/deletion restoring task/list versions; and list cascade rollback/commit preserving another owner's data.
+
+These are partial foundations for AT-01/03/04/06/07/09/16. **No full AT story or UAT scenario is complete.** Session authentication, password hashing/recovery, public endpoints, product UI, longer-cycle checks/subtree services, timezone/DST resolution, actual query pagination, workers/automation, and real mail/push belong to later milestones. Runtime SQL roles are shared; services enforce authorization (no row-level security claim). Fake provider/calendar adapters do not prove external delivery or calendar correctness.
+
+To review locally, run the setup/migration commands in [database setup](../database/README.md), then `npm run check`, `npm run test:unit`, `npm run test:integration`, and `npm run test:e2e`. Inspect [schema](../database/schema.md) and [OpenAPI](openapi.json); the web UI remains the verified placeholder. Owner manual review is not recorded as performed. M03, the bilingual responsive shell, is next.

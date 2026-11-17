@@ -5,6 +5,9 @@
 Engineering update, 17/11/2026: use same-origin opaque HttpOnly cookie sessions. Codex owns the detailed [API refinement](../pre-development/technical-design.md), including CSRF bootstrap, register/reset routes, keyed errors, If-Match concurrency, paginated subtasks, and in-app notifications. That refinement supersedes the abbreviated examples here where shapes differ. Product onboarding/defaults are accepted in [the approval record](../pre-development/approval-record.md). Full OpenAPI/runtime validators are generated during feature implementation.
 
 ## 1. Common behavior
+
+M02 engineering update, 18/11/2026: [API foundations](../api-foundations.md) and [generated OpenAPI 3.1](../openapi.json) now define runtime schemas, keyed errors, ETags, nullability, and pagination foundations. Public paths below remain planned; the initial OpenAPI has no public paths. Internal service/API-harness evidence does not imply authenticated feature endpoints.
+
 - All endpoints except auth require authenticated user. Ownership is resolved server-side.
 - Date as `YYYY-MM-DD`, time as `HH:mm` (local), UTC instants as ISO-8601 (`...Z`), timezone IANA.
 - Pagination `limit`, `cursor`; max limit 100. `request_id` in error and log.

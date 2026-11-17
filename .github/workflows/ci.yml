@@ -13,6 +13,24 @@ jobs:
     timeout-minutes: 15
     env:
       NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://task_app_runtime:runtime_ci_only@localhost:5432/task_management
+      MIGRATION_DATABASE_URL: postgresql://task_app_migrator:migrator_ci_only@localhost:5432/task_management
+      TEST_DATABASE_ADMIN_URL: postgresql://ci_admin:admin_ci_only@localhost:5432/postgres
+      CURSOR_SECRET: ci-only-cursor-secret-at-least-32-characters
+    services:
+      postgres:
+        image: postgres:18-bookworm
+        env:
+          POSTGRES_USER: ci_admin
+          POSTGRES_PASSWORD: admin_ci_only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci_admin -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,6 +41,7 @@ jobs:
       - run: npm run setup
       - run: npm run check
       - run: npm run test:unit
+      - run: npm run test:integration
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - uses: actions/upload-artifact@v4

@@ -4,6 +4,8 @@ Status: **engineering implementation direction; product and UX inputs approved o
 
 ## Runtime and module boundaries
 
+M02 implementation update (18 November 2026): [physical schema](../../database/schema.md), [API foundations](../api-foundations.md), and [executed evidence](../implementation-evidence.md) record the delivered persistence/ownership/test subset. Remaining auth/calendar/worker protocols below are still designs, not passing implementation claims.
+
 ```mermaid
 flowchart LR
   Browser[Authenticated browser] --> Web[Next.js UI and REST adapters]

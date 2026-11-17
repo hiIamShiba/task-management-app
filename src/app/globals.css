@@ -1,0 +1,33 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    font-family: system-ui, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+  }
+
+  main {
+    margin: 4rem auto;
+    padding: 0 1.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    margin-block: 0.67em;
+    font-size: clamp(1.75rem, 6vw, 2.5rem);
+    font-weight: bold;
+  }
+
+  p {
+    margin-block: 1em;
+    line-height: 1.6;
+  }
+}

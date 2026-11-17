@@ -1,0 +1,363 @@
+{
+  "version": 1,
+  "status": "coverage_plan_only",
+  "stories": [
+    {
+      "id": "US-01",
+      "priority": "P0",
+      "requirements": ["FR-AUTH-01"],
+      "uat": ["UAT-01", "UAT-02"],
+      "decisions": ["D-01"],
+      "check_id": "AT-01",
+      "levels": ["api", "integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/auth-ownership.test.ts",
+        "tests/e2e/auth.spec.ts"
+      ],
+      "assertions": [
+        "Unauthenticated app routes redirect without leaking task data; APIs return 401.",
+        "Owner B receives the same 404 as a missing ID on every ID route for owner A, including lists, subtasks, series, notifications, and subscriptions.",
+        "Logout, idle/absolute expiry, and reset revoke the server session; stale cookies cannot access protected data.",
+        "Origin/CSRF rejection, cookie attributes, safe return URLs, request bounds, and shared login throttling are exercised."
+      ]
+    },
+    {
+      "id": "US-02",
+      "priority": "P0",
+      "requirements": ["FR-AUTH-02"],
+      "uat": [],
+      "decisions": ["D-01"],
+      "check_id": "AT-02",
+      "levels": ["integration", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/account-onboarding.test.ts",
+        "tests/e2e/account-recovery.spec.ts"
+      ],
+      "assertions": [
+        "Valid registration persists a password hash and exactly one Inbox; invalid email and password are rejected.",
+        "Concurrent duplicate registrations cannot create duplicate accounts; public responses do not enumerate accounts.",
+        "Reset request uses generic response and fake mail transport; raw tokens are neither stored unencrypted nor logged.",
+        "Expired/used reset links fail; concurrent token consumption succeeds once; successful reset invalidates existing sessions."
+      ]
+    },
+    {
+      "id": "US-03",
+      "priority": "P0",
+      "requirements": ["FR-TASK-01"],
+      "uat": ["UAT-03"],
+      "decisions": ["D-02", "D-10"],
+      "check_id": "AT-03",
+      "levels": ["unit", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/server/tasks/validation.test.ts",
+        "tests/e2e/tasks.spec.ts"
+      ],
+      "assertions": [
+        "Title-only task persists in the authenticated owner's Inbox with medium/todo defaults.",
+        "Whitespace-only, overlong, and maliciously rendered titles are handled; user_id injection is rejected.",
+        "Failed create retains editor input and does not show a success state."
+      ]
+    },
+    {
+      "id": "US-04",
+      "priority": "P0",
+      "requirements": ["FR-TASK-02"],
+      "uat": ["UAT-04", "UAT-06", "UAT-24", "UAT-25"],
+      "decisions": ["D-04", "D-05", "D-10"],
+      "check_id": "AT-04",
+      "levels": ["unit", "integration", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/server/time/deadlines.test.ts",
+        "tests/integration/task-editing.test.ts",
+        "tests/e2e/tasks.spec.ts"
+      ],
+      "assertions": [
+        "No-date, date-only, and date+time persist correctly; time without date fails atomically.",
+        "Removing time/date cancels all prior jobs; editing time advances revision so claimed old jobs cannot send.",
+        "Date-only becomes overdue at next local midnight across supported zones; timed due uses its recorded instant.",
+        "Stale If-Match cannot overwrite newer data, including between details and list views."
+      ]
+    },
+    {
+      "id": "US-05",
+      "priority": "P0",
+      "requirements": ["FR-TASK-03"],
+      "uat": [],
+      "decisions": ["D-08", "D-10"],
+      "check_id": "AT-05",
+      "levels": ["integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/task-completion.test.ts",
+        "tests/e2e/tasks.spec.ts"
+      ],
+      "assertions": [
+        "Completion sets completed_at, removes task from active digest, and cancels pending reminders.",
+        "Reopen clears completed_at only on the selected task and preserves content/list/schedule.",
+        "Repeated or stale requests cannot produce inconsistent status/timestamp pairs."
+      ]
+    },
+    {
+      "id": "US-06",
+      "priority": "P0",
+      "requirements": ["FR-TASK-04"],
+      "uat": ["UAT-07", "UAT-08"],
+      "decisions": ["D-08", "D-10"],
+      "check_id": "AT-06",
+      "levels": ["integration", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/task-hierarchy.test.ts",
+        "tests/e2e/subtasks.spec.ts"
+      ],
+      "assertions": [
+        "Parent plus three incomplete descendants all complete in one transaction with one timestamp.",
+        "Injected failure rolls back all descendants and reminder changes; child completion leaves ancestors unchanged.",
+        "Self-parent, cyclic hierarchy, cross-owner/list references, and concurrent cycle insertion fail safely.",
+        "Moving a parent moves its whole subtree; reopening parent leaves descendants completed."
+      ]
+    },
+    {
+      "id": "US-07",
+      "priority": "P0",
+      "requirements": ["FR-LIST-01", "FR-LIST-02"],
+      "uat": ["UAT-20"],
+      "decisions": ["D-02", "D-03", "D-10"],
+      "check_id": "AT-07",
+      "levels": ["integration", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/list-lifecycle.test.ts",
+        "tests/e2e/lists.spec.ts"
+      ],
+      "assertions": [
+        "Create and rename affect only the owner's list; Inbox cannot be deleted through UI, API, or runtime database role.",
+        "Delete confirmation includes descendants and schedules; a changed version/count requires refreshed confirmation.",
+        "Committed deletion removes owned task/series/reminder content and routes back to Inbox; rollback preserves all data."
+      ]
+    },
+    {
+      "id": "US-08",
+      "priority": "P0",
+      "requirements": ["FR-VIEW-01"],
+      "uat": [],
+      "decisions": ["D-02", "D-04", "D-05"],
+      "check_id": "AT-08",
+      "levels": ["integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/task-views.test.ts",
+        "tests/e2e/views.spec.ts"
+      ],
+      "assertions": [
+        "Inbox membership remains after adding a due date; Today and Upcoming aggregate only the owner's active tasks.",
+        "Local-date boundaries place tasks correctly across lists and zones; undated and completed tasks are excluded as agreed.",
+        "Each view has translated empty, loading, error/retry, and completed/reopen states."
+      ]
+    },
+    {
+      "id": "US-09",
+      "priority": "P0",
+      "requirements": ["FR-VIEW-02"],
+      "uat": ["UAT-21"],
+      "decisions": ["D-04"],
+      "check_id": "AT-09",
+      "levels": ["integration", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/task-query.test.ts",
+        "tests/e2e/search-filter.spec.ts"
+      ],
+      "assertions": [
+        "Search title/description and combined status/priority/list/date filters never leak another owner.",
+        "Due/priority/created sorting is deterministic with nulls/ties, cursor pages do not duplicate static fixtures, and invalid cursors fail.",
+        "Search wildcard/SQL payloads remain data; limit is bounded; no-results and retry states preserve filters."
+      ]
+    },
+    {
+      "id": "US-10",
+      "priority": "P1",
+      "requirements": ["FR-DASH-01"],
+      "uat": [],
+      "decisions": ["D-04", "D-05"],
+      "check_id": "AT-10",
+      "levels": ["integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/dashboard.test.ts",
+        "tests/e2e/dashboard.spec.ts"
+      ],
+      "assertions": [
+        "Active/completed/overdue counts share the task filter/timezone definitions and show zero on empty data.",
+        "Counts never include another owner and refresh after completion/deletion."
+      ]
+    },
+    {
+      "id": "US-11",
+      "priority": "P0",
+      "requirements": ["FR-NOTIF-01", "FR-NOTIF-02"],
+      "uat": ["UAT-09", "UAT-10", "UAT-11"],
+      "decisions": ["D-05", "D-09", "D-11"],
+      "check_id": "AT-11",
+      "levels": ["unit", "integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/server/notifications/digest.test.ts",
+        "tests/integration/digest-jobs.test.ts",
+        "tests/e2e/notifications.spec.ts"
+      ],
+      "assertions": [
+        "Default 06:00 and edited 07:30 use user local date/time; changing time retains the same daily idempotency identity.",
+        "Today and tomorrow-through-Sunday are disjoint, priority sorted, exclude completed tasks, and show correct totals/preview limits.",
+        "Two workers/retries create one in-app digest; accepted per-device deliveries are not resent; unknown outcomes are recorded honestly.",
+        "Denied/unsupported/unsubscribed browsers retain in-app fallback; empty Sunday and DST cases remain deterministic."
+      ]
+    },
+    {
+      "id": "US-12",
+      "priority": "P0",
+      "requirements": ["FR-NOTIF-03"],
+      "uat": ["UAT-05", "UAT-06", "UAT-25"],
+      "decisions": ["D-05", "D-09", "D-11"],
+      "check_id": "AT-12",
+      "levels": ["unit", "integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/server/notifications/reminders.test.ts",
+        "tests/integration/reminder-jobs.test.ts",
+        "tests/e2e/notifications.spec.ts"
+      ],
+      "assertions": [
+        "Picker appears only with date+time; selected 30m/60m/120m create three distinct eligible reminder jobs.",
+        "Duplicate offsets and offsets outside approved values fail or normalize as agreed; past fire times are skipped.",
+        "Edit/complete/delete/removing time cancels pending/claimed old revisions; stale workers cannot send them.",
+        "Provider refusal, invalid subscription, partial multi-device success, and timeout are handled without false delivery claims."
+      ]
+    },
+    {
+      "id": "US-13",
+      "priority": "P0",
+      "requirements": ["FR-REC-01", "FR-REC-03"],
+      "uat": ["UAT-12", "UAT-13", "UAT-14", "UAT-19", "UAT-26"],
+      "decisions": ["D-05", "D-06", "D-08", "D-09"],
+      "check_id": "AT-13",
+      "levels": ["unit", "integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/server/recurrence/weekly.test.ts",
+        "tests/integration/recurrence-generation.test.ts",
+        "tests/e2e/recurrence.spec.ts"
+      ],
+      "assertions": [
+        "Mon/Wed/Fri intervals 1/2/3 preserve the agreed ISO-week anchor without drift.",
+        "Next occurrence appears only after the previous original scheduled boundary, independently of completion and instance edits.",
+        "Concurrent workers and rollback/retry reserve each slot once; deleted occurrences remain consumed.",
+        "Downtime of more than 100 slots is processed in bounded batches without loss or premature future generation; template subtasks clone independently."
+      ]
+    },
+    {
+      "id": "US-14",
+      "priority": "P0",
+      "requirements": ["FR-REC-02", "FR-REC-04"],
+      "uat": ["UAT-15", "UAT-16", "UAT-17", "UAT-18", "UAT-19"],
+      "decisions": ["D-05", "D-06", "D-07", "D-08"],
+      "check_id": "AT-14",
+      "levels": ["unit", "integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/server/recurrence/monthly.test.ts",
+        "tests/integration/recurrence-generation.test.ts",
+        "tests/e2e/recurrence.spec.ts"
+      ],
+      "assertions": [
+        "Missing policy for any 29/30/31 prevents UI save and direct API creation; cancel/reselect/reconfirm preserves correct state.",
+        "Skip and last-day policies handle every month, leap/non-leap February, and selected-day collisions exactly once per actual date.",
+        "Preview agrees with engine output; first date must match; retry and series revision cannot regenerate deleted/reserved dates."
+      ]
+    },
+    {
+      "id": "US-15",
+      "priority": "P0",
+      "requirements": ["FR-LIST-02", "FR-REC-03"],
+      "uat": ["UAT-20"],
+      "decisions": ["D-03", "D-09", "D-11", "D-12"],
+      "check_id": "AT-15",
+      "levels": ["integration", "api", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "tests/integration/list-worker-race.test.ts",
+        "tests/e2e/lists.spec.ts"
+      ],
+      "assertions": [
+        "Force generator-before-delete and delete-before-generator interleavings with barriers; no task survives or reappears after committed deletion.",
+        "Repeat with claimed reminder/digest jobs, worker lease expiry, process crash, and stale schedule revision.",
+        "No new provider handoff occurs after deletion commit; previously accepted delivery is documented as non-recallable.",
+        "Connection-loss/unknown provider outcome cannot silently trigger duplicate success or data resurrection."
+      ]
+    },
+    {
+      "id": "US-16",
+      "priority": "P0",
+      "requirements": ["FR-I18N-01"],
+      "uat": ["UAT-22"],
+      "decisions": ["D-01", "D-11"],
+      "check_id": "AT-16",
+      "levels": ["unit", "integration", "e2e"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": [
+        "src/messages/coverage.test.ts",
+        "tests/e2e/localization.spec.ts"
+      ],
+      "assertions": [
+        "Runtime VI/EN catalogs have identical keys/parameters, and all screen states/errors/notifications use translated keys.",
+        "Language survives reload/login and updates html lang, localized dates, dialog labels, validation, and push/mail rendering.",
+        "Changing locale does not alter stored calendar dates or repeat semantics; raw server prose is not shown as the translation."
+      ]
+    },
+    {
+      "id": "US-17",
+      "priority": "P0",
+      "requirements": ["FR-UI-01"],
+      "uat": ["UAT-23"],
+      "decisions": [],
+      "check_id": "AT-17",
+      "levels": ["e2e", "manual"],
+      "status": "planned",
+      "implemented_files": [],
+      "planned_files": ["tests/e2e/responsive-accessibility.spec.ts"],
+      "assertions": [
+        "Real create/edit/complete/delete/settings flows work at 360px, tablet, and desktop in both languages without horizontal overflow.",
+        "Keyboard-only navigation, modal focus trap/return, visible focus, translated labels, touch targets, and validation announcements work.",
+        "Inspect screenreader output and contrast with real product styles; scaffold-only responsiveness is insufficient."
+      ]
+    }
+  ],
+  "infrastructure_checks": [
+    {
+      "id": "SETUP-SMOKE",
+      "status": "implemented",
+      "implemented_files": ["tests/e2e/setup.spec.ts"],
+      "scope": "Production placeholder at desktop and 360px mobile; no business story or UAT completion is claimed."
+    }
+  ]
+}

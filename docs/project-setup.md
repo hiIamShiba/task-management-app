@@ -65,7 +65,9 @@ No P0 business scenario is claimed complete by the setup smoke tests. CI will ne
 
 ## Setup verification
 
-Verified locally on Windows with Node.js 24.11.0 and npm 11.6.1:
+The current verification baseline is [M01 evidence, 18 November 2026](implementation-evidence.md): repaired clean install, checks, and Webpack production smoke tests pass with normal host permissions. Turbopack's CSS subprocess failure remains reproducible on this host. Hosted CI has not run because no remote is configured. No business suites are implemented.
+
+The following is the **historical initial setup verification on 17 November 2026**, not the latest result. It was verified locally on Windows with Node.js 24.11.0 and npm 11.6.1:
 
 - Clean `npm ci` completed; npm reported zero known vulnerabilities.
 - `npm run check` passed lint, route type generation, TypeScript, and formatting checks.

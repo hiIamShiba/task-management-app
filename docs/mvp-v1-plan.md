@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Status: **implementation plan prepared; M00 complete; M01–M18 pending**. This planning task adds no feature code; execution starts with M01.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **18 November 2026**. Status: **M00–M01 complete; M02–M18 pending**. M01 restores verification infrastructure; business feature implementation remains pending.
 
 ## Baseline and authority
 
@@ -10,7 +10,7 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification: `npm run check` passes; `npm run test:unit` exits successfully with no test files. The current production smoke-test rerun fails during the Next.js Turbopack CSS build with a subprocess connection error, including on a retry outside the sandbox, before Playwright starts. Earlier setup verification is historical evidence, not a current build pass. There are **zero implemented P0 business suites**. M01 owns resolving the build failure; M00 records completion of preparation and its snapshot, not production readiness.
+Current verification: M01's repaired pinned install, `npm run check`, and `npm run test:e2e` pass on the documented Windows host environment, including a build without an existing `.next` cache and desktop/360px CSS smoke checks. Production uses the supported Webpack option because the Turbopack CSS subprocess failure reproduces even after reinstalling outside the sandbox. `npm run test:unit` exits successfully with no test files. Hosted CI is unverified because no remote is configured. See [the implementation evidence](implementation-evidence.md) for commands, diagnosis, and environment prerequisites. There are **zero implemented P0 business suites**; M00/M01 are foundation checkpoints, not production readiness.
 
 ## Delivery rules
 
@@ -24,12 +24,12 @@ Current verification: `npm run check` passes; `npm run test:unit` exits successf
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone, not an instruction to run agents in parallel. Default execution is sequential. All milestones are pending except M00.
+Dependencies below are prerequisites for accepting a milestone, not an instruction to run agents in parallel. Default execution is sequential. M00 and M01 are complete; M02–M18 are pending.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
 | M00 | Approved preparation and setup committed                         | —                  | Preparation        | Complete |
-| M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | S        |
+| M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete |
 | M02 | Database, API, ownership, and test foundations                   | M01                | A                  | L        |
 | M03 | Bilingual responsive application shell                           | M02                | A                  | M        |
 | M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | L        |
@@ -57,6 +57,8 @@ The critical path is reliable build → persistence/auth/core tasks → verified
 Completed by baseline commit `7b80b2e`. Approved defaults, wireframes, content baseline, traceability, runtime scaffold, local database setup, and verification configuration are preserved. Product functionality remains unimplemented. The current build regression is explicitly assigned to M01.
 
 ### M01 — Restore a reproducible verification baseline
+
+Completed on 18 November 2026; see [M01 evidence](implementation-evidence.md). The work package and exit gate below are retained for traceability.
 
 - Reproduce and isolate the Turbopack CSS subprocess failure; distinguish application configuration, dependency/runtime, and execution-environment causes. Make the smallest supported correction and document any environment prerequisite.
 - Verify the pinned install, environment setup, production build/start, desktop and 360px smoke checks, and PostgreSQL connectivity. Preserve ignored secrets and generated files.
@@ -248,11 +250,11 @@ M16 consolidates execution evidence; M18 records owner UAT for **every UAT-01–
 
 ## Evidence, risks, and owner inputs
 
-Record each completed milestone in an implementation evidence index, created with M01. Each entry contains status/date, code commit, commands/results/environment, linked test files and AT/UAT assertions, review/demo steps, defects/limitations, and follow-up dependencies. Keep manual review and fake-provider results distinct from real browser/provider verification. `check:handoff` remains an integrity check; it cannot certify product acceptance.
+Record each completed milestone in the [implementation evidence index](implementation-evidence.md), created with M01. Each entry contains status/date, code commit, commands/results/environment, linked test files and AT/UAT assertions, review/demo steps, defects/limitations, and follow-up dependencies. Keep manual review and fake-provider results distinct from real browser/provider verification. `check:handoff` remains an integrity check; it cannot certify product acceptance.
 
 | Risk or input                                       | Resolution point                                                             | Required evidence / action                                                                    |
 | --------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Current production build failure                    | M01, before feature implementation                                           | Reproduction, resolution/prerequisite, passing production smoke suite                         |
+| Turbopack production build failure                  | M01 resolved with supported Webpack build                                    | Reproduction and passing host production smoke suite recorded in implementation evidence      |
 | Cross-user access or hierarchy inconsistency        | M02/M04 onward; full M16 sweep                                               | DB constraints, every-ID denial matrix, rollback and concurrent-mutation tests                |
 | DST and calendar drift                              | M07 before automation                                                        | Fixed-clock gap/overlap/midnight and interval fixtures                                        |
 | Delete/generate/send races                          | M11 before automation acceptance; M12–M16 regression                         | Barrier-based two-worker/crash evidence and fake-adapter call counts                          |
@@ -263,4 +265,4 @@ Record each completed milestone in an implementation evidence index, created wit
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next execution task is **M01**. After its build verification gate passes, start M02; existing product defaults and wireframes already supply the necessary product direction.
+The next execution task is **M02**. M01's verification gate has passed in the documented supported environment; existing product defaults and wireframes already supply the necessary product direction.

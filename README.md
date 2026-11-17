@@ -52,4 +52,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 Read [the setup review](docs/project-setup.md) before beginning a feature. The SRS governs business behavior; the draft API and logical data model remain proposals.
 
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones M00–M18, dependencies, acceptance gates, and the current verification issue. The pre-development/setup baseline is committed as `7b80b2e`; feature implementation remains pending.
+
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

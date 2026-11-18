@@ -1,18 +1,28 @@
 import type { Metadata } from "next";
+import { catalogs } from "@/messages/catalog";
+import { LanguageProvider } from "@/messages/provider";
+import { getRequestLocale } from "@/server/locale";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Task Management App",
-  description: "Task management project foundation.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const messages = catalogs[await getRequestLocale()];
+  return {
+    title: `${messages["shell.preview"]} | ${messages["app.name"]}`,
+    robots: { index: false, follow: false },
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await getRequestLocale();
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang={locale}>
+      <body>
+        <LanguageProvider locale={locale} messages={catalogs[locale]}>
+          {children}
+        </LanguageProvider>
+      </body>
     </html>
   );
 }

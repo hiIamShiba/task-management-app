@@ -14,6 +14,14 @@ export default defineConfig({
   projects: [
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
     {
+      name: "tablet-chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        hasTouch: true,
+        viewport: { width: 768, height: 1024 },
+      },
+    },
+    {
       name: "mobile-chromium",
       use: {
         ...devices["Pixel 7"],

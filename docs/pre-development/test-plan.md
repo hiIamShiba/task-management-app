@@ -58,6 +58,6 @@ Use barriers/latches around read/lock/commit/send boundaries instead of timing s
 
 ## CI and completion rules
 
-`npm run check:handoff` verifies the authored mapping and copy deck; it is documentation validation. Existing [setup smoke tests](../../tests/e2e/setup.spec.ts) run the placeholder on desktop/mobile and do not satisfy UAT-23 for product flows. At handoff preparation there are **zero implemented P0 business suites** and no product acceptance pass claim.
+`npm run check:handoff` verifies the authored mapping and copy deck. M03 adds [production shell smoke tests](../../tests/e2e/setup.spec.ts) and [preview interaction tests](../../tests/e2e/shell.spec.ts) at desktop, tablet, and mobile widths. Those checks provide partial AT-16/17 evidence. UAT-23 requires real product flows.
 
 For each implemented slice: acceptance assertions run, negative ownership tests pass, the manifest gains real file references, and CI captures results for the current revision. Release still requires all P0 UAT, reviewed concurrency results, completed bilingual/accessibility checks, zero critical/high defects, and stakeholder release acceptance. PM capacity is not a substitute for those gates.

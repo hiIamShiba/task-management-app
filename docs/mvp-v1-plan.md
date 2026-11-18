@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **18 November 2026**. Status: **M00–M02 complete; M03–M18 pending**. M02 adds persistence, API, ownership, and real test foundations; public product flows remain pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **18 November 2026**. **M00–M03 are complete.** M04–M18 are pending. M03 adds the bilingual responsive shell preview.
 
 ## Baseline and authority
 
@@ -10,11 +10,12 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification: M02 adds real unit/API-boundary and isolated PostgreSQL integration suites, generated OpenAPI checks, and a CI PostgreSQL service to M01's production Webpack/browser baseline. See [implementation evidence](implementation-evidence.md) for commands, counts, environment, and scope. Hosted CI is unverified because no remote is configured. There are **zero fully implemented P0 stories**; foundation coverage does not imply product acceptance.
+Current verification covers runtime catalogs, the shell in desktop, tablet, and mobile Chromium, API contracts, and isolated PostgreSQL integration. See [implementation evidence](implementation-evidence.md) for commands, results, and scope. Hosted CI awaits a Git remote. There are **zero fully implemented P0 stories**.
 
 ## Delivery rules
 
 - Codex implements, tests, records evidence, and maintains documentation. The owner reviews working milestones, decides service costs/accounts when needed, and performs UAT/release acceptance. Existing product approvals do not need repeating.
+- Start each milestone on one new branch created directly from the preceding milestone branch.
 - Each milestone ends with a reviewable result, relevant automated checks, an updated traceability record, known limitations, and a separate commit. Owner review can be asynchronous; routine implementation does not acquire a new approval gate.
 - Build translations, responsive behavior, ownership checks, loading/empty/error states, and accessibility into each feature. M16 verifies the whole product rather than introducing these late.
 - Extend runtime validators and OpenAPI alongside each endpoint. Keep route handlers thin and reuse server-only services in web and worker processes.
@@ -24,14 +25,14 @@ Current verification: M02 adds real unit/API-boundary and isolated PostgreSQL in
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone, not an instruction to run agents in parallel. Default execution is sequential. M00–M02 are complete; M03–M18 are pending.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M04.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
 | M00 | Approved preparation and setup committed                         | —                  | Preparation        | Complete |
 | M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete |
 | M02 | Database, API, ownership, and test foundations                   | M01                | A                  | Complete |
-| M03 | Bilingual responsive application shell                           | M02                | A                  | M        |
+| M03 | Bilingual responsive application shell                           | M02                | A                  | Complete |
 | M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | L        |
 | M05 | Password recovery and durable account email                      | M04                | A                  | M        |
 | M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | L        |
@@ -79,6 +80,8 @@ Completed on 18 November 2026; see [M02 evidence](implementation-evidence.md). H
 **Exit:** migrations apply to an empty test database; repeatable test setup cannot target development/production; database constraints reject invalid ownership/state; injected failures roll back; real integration tests run in CI. Updated schema and initial OpenAPI match the services. Public feature routes arrive in later milestones.
 
 ### M03 — Build the bilingual responsive shell
+
+Completed on 18 November 2026. See [M03 evidence](implementation-evidence.md) for the tested preview and remaining acceptance work.
 
 - Turn the working copy deck into runtime VI/EN catalogs with key/placeholder checks and localized date/time formatting. Support pre-login language choice, correct document language, and authenticated preference persistence when M04 is available.
 - Implement W-01/W-02 navigation, desktop task/detail layout, mobile navigation/full-screen editor primitives, accessible forms/dialogs, notifications/toasts, and focus restoration.
@@ -267,4 +270,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next execution task is **M03**. M02's local persistence/API/test foundation gate has passed in the documented supported environment; hosted CI execution remains pending a configured remote. Existing approved defaults/wireframes supply the product direction.
+The next milestone is **M04 — Secure accounts and sessions**. Branch it from `codex/m03-bilingual-shell` and use the approved W-07 flows.

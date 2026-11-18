@@ -114,3 +114,30 @@ Integration coverage includes role denials; exactly one protected Inbox/default 
 These are partial foundations for AT-01/03/04/06/07/09/16. **No full AT story or UAT scenario is complete.** Session authentication, password hashing/recovery, public endpoints, product UI, longer-cycle checks/subtree services, timezone/DST resolution, actual query pagination, workers/automation, and real mail/push belong to later milestones. Runtime SQL roles are shared; services enforce authorization (no row-level security claim). Fake provider/calendar adapters do not prove external delivery or calendar correctness.
 
 To review locally, run the setup/migration commands in [database setup](../database/README.md), then `npm run check`, `npm run test:unit`, `npm run test:integration`, and `npm run test:e2e`. Inspect [schema](../database/schema.md) and [OpenAPI](openapi.json); the web UI remains the verified placeholder. Owner manual review is not recorded as performed. M03, the bilingual responsive shell, is next.
+
+## M03 — Bilingual responsive shell
+
+Completed on 18 November 2026 in Asia/Saigon. Branch `codex/m03-bilingual-shell` starts at M02 revision `0d230d3`. The code and this evidence are in the milestone commit identified by the command below.
+
+```sh
+git log -1 --format=%H --grep="^feat: deliver M03 bilingual responsive shell$"
+```
+
+- `/` opens a clearly labeled shell preview with sample tasks. The desktop sidebar and mobile drawer share the planned navigation. The editor sits alongside the task list at desktop widths and fills the screen at tablet and mobile widths. Preview edits live in memory and reset on reload.
+- The [runtime catalogs](../src/messages/catalog.ts) contain 234 Vietnamese/English keys each. Vietnamese is the anonymous default, matching new accounts. The pre-login language switch uses an allowlisted first-party cookie and updates the server-rendered document language. Date-only formatting preserves the stored day. Timed formatting takes an explicit IANA timezone.
+- Sample editing demonstrates labeled fields, inline errors, success announcements, and unsaved-change protection. The Interface states view shows loading, empty, retry, version conflict, and expired-session copy. Native modal dialogs contain keyboard focus and restore it on dismissal.
+
+### Executed verification
+
+Windows 11 with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Webpack, and the pinned Playwright Chromium binary. PostgreSQL 18 ran in Docker Desktop on localhost:5433. Chromium used desktop, 768px tablet, and 360px mobile viewports.
+
+| Command                    | Result                                                                                                  |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route generation, TypeScript, handoff, OpenAPI drift, and formatting checks passed.               |
+| `npm run test:unit`        | 18 passed. Five new checks cover runtime catalog parity, formatting, and locale resolution.             |
+| `npm run test:integration` | 25 passed against the isolated PostgreSQL test database.                                                |
+| `npm run test:e2e`         | 24 passed. The production build and browser suite cover both languages, three widths, and keyboard use. |
+
+The [traceability record](pre-development/test-traceability.json) links this as partial evidence for AT-16 and AT-17. M04 covers sign-in and authenticated preference persistence. Full product-flow checks, screen-reader review, and owner UAT remain pending. Hosted CI awaits a configured remote.
+
+For local review after installing dependencies, run `npm run dev -- --webpack` and open [localhost:3000](http://localhost:3000). Switch languages, open a sample task, and try the editor or the Interface states view. The preview runs without a database connection.

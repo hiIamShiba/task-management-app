@@ -354,6 +354,16 @@
   ],
   "infrastructure_checks": [
     {
+      "id": "M03-SHELL",
+      "status": "implemented",
+      "implemented_files": [
+        "src/messages/coverage.test.ts",
+        "tests/e2e/shell.spec.ts"
+      ],
+      "scope": "Partial AT-16 and AT-17 coverage. Runtime VI/EN key and placeholder parity, keyed errors, localized dates, anonymous persistence and document language, preview navigation, responsive editor, modal focus, validation, and shell feedback. Product and authenticated persistence checks remain planned.",
+      "evidence": "docs/implementation-evidence.md"
+    },
+    {
       "id": "M02-FOUNDATIONS",
       "status": "implemented",
       "implemented_files": [
@@ -367,7 +377,7 @@
       "id": "SETUP-SMOKE",
       "status": "implemented",
       "implemented_files": ["tests/e2e/setup.spec.ts"],
-      "scope": "Production placeholder at desktop and 360px mobile, including compiled Tailwind utility and base CSS assertions; no business story or UAT completion is claimed.",
+      "scope": "Production root response, initial Vietnamese document language and CSS at desktop, 768px tablet, and 360px mobile.",
       "evidence": "docs/implementation-evidence.md"
     }
   ]

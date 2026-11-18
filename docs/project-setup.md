@@ -65,7 +65,7 @@ No P0 business scenario is claimed complete by the setup smoke tests. CI will ne
 
 ## Setup verification
 
-The current baseline is [M02 evidence, 18 November 2026](implementation-evidence.md): clean install, checks, API/environment unit tests, real isolated PostgreSQL integration tests, and Webpack production smoke tests pass with normal host permissions. [Physical schema](../database/schema.md) and [API foundations](api-foundations.md) supersede setup-only proposals for the delivered subset. Hosted CI has no remote; full story/UAT suites remain pending. Turbopack's previously recorded host limitation remains unchanged.
+The [implementation evidence](implementation-evidence.md) records the current M03 checks for the Webpack production shell, Vietnamese and English resources, desktop through 360px Chromium layouts, and the M02 PostgreSQL integration suite. See [physical schema](../database/schema.md) and [API foundations](api-foundations.md) for implemented server contracts. Hosted CI awaits a Git remote. Full story and UAT suites are pending.
 
 The following is the **historical initial setup verification on 17 November 2026**, not the latest result. It was verified locally on Windows with Node.js 24.11.0 and npm 11.6.1:
 

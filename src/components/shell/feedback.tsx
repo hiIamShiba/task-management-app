@@ -94,7 +94,12 @@ export function Toast({
   const { t } = useLanguage();
   return (
     <div className="toast-region" data-visible={Boolean(message)}>
-      <div className="toast-message" role="status" aria-atomic="true">
+      <div
+        className="toast-message"
+        role={message ? "status" : undefined}
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {message && (
           <>
             <Icon name="completed" />

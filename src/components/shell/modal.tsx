@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useLanguage } from "@/messages/provider";
 
 export function Modal({
@@ -8,27 +14,37 @@ export function Modal({
   open,
   title,
   appearance = "center",
+  busy,
+  onOpen,
   onDismiss,
   children,
 }: {
   id?: string;
   open: boolean;
   title: string;
-  appearance?: "center" | "drawer";
+  appearance?: "center" | "drawer" | "editor";
+  busy?: boolean;
+  onOpen?: () => void;
   onDismiss: () => void;
   children: ReactNode;
 }) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const notifyOpen = useEffectEvent(() => onOpen?.());
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-      dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
-    }
-    if (!open && dialog.open) dialog.close();
+    if (!dialog || !open) return;
+    const trigger = document.activeElement;
+    dialog.showModal();
+    dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
+    notifyOpen();
+    return () => {
+      if (!dialog.open) return;
+      dialog.close();
+      if (trigger instanceof HTMLElement && trigger.isConnected)
+        trigger.focus();
+    };
   }, [open]);
 
   return (
@@ -37,6 +53,7 @@ export function Modal({
       ref={dialogRef}
       className={`modal modal--${appearance}`}
       aria-labelledby={headingId}
+      aria-busy={busy || undefined}
       onCancel={(event) => {
         event.preventDefault();
         onDismiss();
@@ -63,7 +80,13 @@ export function Modal({
         }
       }}
     >
-      <h2 id={headingId}>{title}</h2>
+      <h2
+        id={headingId}
+        tabIndex={-1}
+        data-initial-focus={appearance === "editor" ? "" : undefined}
+      >
+        {title}
+      </h2>
       {children}
     </dialog>
   );

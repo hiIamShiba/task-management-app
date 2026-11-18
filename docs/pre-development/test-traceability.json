@@ -55,12 +55,15 @@
       "decisions": ["D-02", "D-10"],
       "check_id": "AT-03",
       "levels": ["unit", "api", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "src/server/tasks/validation.test.ts",
-        "tests/e2e/tasks.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/unit/api-foundations.test.ts",
+        "tests/integration/task-lists.test.ts",
+        "tests/e2e/task-lists.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md#m06--inbox-personal-lists-and-basic-task-crud",
+      "follow_up": "Owner UAT-03 remains at M18.",
       "assertions": [
         "Title-only task persists in the authenticated owner's Inbox with medium/todo defaults.",
         "Whitespace-only, overlong, and maliciously rendered titles are handled; user_id injection is rejected.",
@@ -356,6 +359,17 @@
     }
   ],
   "infrastructure_checks": [
+    {
+      "id": "M06-TASK-LISTS",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/unit/api-foundations.test.ts",
+        "tests/integration/task-lists.test.ts",
+        "tests/e2e/task-lists.spec.ts"
+      ],
+      "scope": "AT-03 and partial AT-01, AT-04, AT-07, AT-16, and AT-17. Covers owner-scoped endpoints, title-only defaults, strict edits, signed pagination, protected Inbox, versioned confirmations with descendant counts, transactional rollback, and VI/EN task and list browser flows at all three widths. Calendar and automation assertions remain in later milestones.",
+      "evidence": "docs/implementation-evidence.md"
+    },
     {
       "id": "M05-ACCOUNT-MAIL",
       "status": "implemented",

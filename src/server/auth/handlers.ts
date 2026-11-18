@@ -24,31 +24,22 @@ import {
   updateAccount,
 } from "./accounts.ts";
 import { readAuthConfig, type AuthConfig } from "./config.ts";
-import { csrfCookie, sessionCookie, setAuthCookie } from "./cookies.ts";
+import { csrfCookie, setAuthCookie } from "./cookies.ts";
 import { verifyPassword } from "./password.ts";
 import { requestPasswordReset, resetPassword } from "./password-reset.ts";
 import { refundAttempt, reserveAttempt } from "./rate-limit.ts";
 import {
+  authenticateRequest,
+  requireOrigin,
+  sessionToken,
+} from "./request-session.ts";
+import {
   anonymousMaxAge,
   equalToken,
-  isSessionToken,
   issueAnonymousCsrf,
   sessionMaxAge,
   validAnonymousCsrf,
 } from "./tokens.ts";
-
-function requireOrigin(request: Request, config: AuthConfig): void {
-  if (request.headers.get("origin") !== config.origin)
-    throw new ApiError("FORBIDDEN");
-}
-
-function sessionToken(
-  request: NextRequest,
-  config: AuthConfig,
-): string | undefined {
-  const token = request.cookies.get(sessionCookie(config.secure))?.value;
-  return isSessionToken(token) ? token : undefined;
-}
 
 function requireAnonymousCsrf(request: NextRequest, config: AuthConfig): void {
   const csrf = request.headers.get("x-csrf-token");
@@ -85,19 +76,6 @@ export function createAuthHandlers(
       return token;
     }
     requireAnonymousCsrf(request, config);
-  }
-
-  async function authenticate(
-    request: NextRequest,
-    config: AuthConfig,
-    touch = false,
-  ) {
-    const token = sessionToken(request, config);
-    if (!token) throw new ApiError("UNAUTHORIZED");
-    const pool = await db();
-    const session = await loadSession(pool, token, config.secret, touch);
-    if (!session) throw new ApiError("UNAUTHORIZED");
-    return { pool, token, session };
   }
 
   async function queueAccountMail(action: (mailKey: Buffer) => Promise<void>) {
@@ -210,7 +188,11 @@ export function createAuthHandlers(
     }),
     logout: route(async (request, config) => {
       requireOrigin(request, config);
-      const { pool, token, session } = await authenticate(request, config);
+      const { pool, token, session } = await authenticateRequest(
+        request,
+        config,
+        db,
+      );
       requireSessionCsrf(session, request.headers.get("x-csrf-token"));
       await requireEmptyBody(request);
       await revokeSession(pool, token);
@@ -219,12 +201,16 @@ export function createAuthHandlers(
       return response;
     }),
     me: route(async (request, config) => {
-      const { session } = await authenticate(request, config, true);
+      const { session } = await authenticateRequest(request, config, db, true);
       return jsonResponse(session.user, 200, session.user.version);
     }),
     patchMe: route(async (request, config) => {
       requireOrigin(request, config);
-      const { pool, token, session } = await authenticate(request, config);
+      const { pool, token, session } = await authenticateRequest(
+        request,
+        config,
+        db,
+      );
       const csrf = request.headers.get("x-csrf-token");
       requireSessionCsrf(session, csrf);
       const patch = await parseJson(request, mePatchSchema);

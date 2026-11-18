@@ -1,55 +1,168 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
-import type { Pool } from "pg";
-import { idSchema, taskTitlePatchSchema } from "../../contracts/resources.ts";
+import type { Pool, PoolClient } from "pg";
+import {
+  idSchema,
+  instantSchema,
+  taskTitlePatchSchema,
+  type TaskCollectionQuery,
+  type TaskCreate,
+  type TaskPage,
+  type TaskPatch,
+} from "../../contracts/resources.ts";
+import { ApiError } from "../api/errors.ts";
+import { createCursorCodec } from "../api/pagination.ts";
 import { requireVersion } from "../api/preconditions.ts";
 import { lockOwnedResources, withOwnerTransaction } from "../db/transaction.ts";
-import { findOwnedTask, renameOwnedTask } from "../repositories/tasks.ts";
+import { findOwnedList } from "../repositories/lists.ts";
+import {
+  editOwnedTask,
+  findOwnedTask,
+  findOwnedTaskDetails,
+  findOwnedTaskPage,
+  insertOwnedTask,
+} from "../repositories/tasks.ts";
+import {
+  auditResource,
+  cancelResourceWork,
+  deleteResource,
+  type CancelResourceWork,
+} from "./resource-deletion.ts";
 
-// Internal service seam, not an authenticated public API. M04 resolves owners from sessions.
-export function createTaskService(pool: Pool) {
+export function createTaskService(
+  pool: Pool,
+  authorize?: (client: PoolClient) => Promise<void>,
+  cancel: CancelResourceWork = cancelResourceWork,
+) {
+  async function lockTask(
+    client: PoolClient,
+    ownerId: string,
+    taskId: string,
+    targetList?: string,
+  ) {
+    await authorize?.(client);
+    const current = await findOwnedTask(client, ownerId, taskId);
+    await lockOwnedResources(client, ownerId, {
+      lists: targetList ? [current.list_id, targetList] : [current.list_id],
+      tasks: [taskId],
+    });
+    return findOwnedTask(client, ownerId, taskId);
+  }
+
   return {
-    async read(ownerId: string, taskId: string) {
-      return findOwnedTask(
+    async collection(
+      ownerId: string,
+      query: TaskCollectionQuery,
+      secret: string,
+    ): Promise<TaskPage> {
+      const listId =
+        query.list_id || query.view
+          ? (await findOwnedList(pool, ownerId, query.list_id)).id
+          : null;
+      const status = query.status ?? "active";
+      const filters = { listId, status };
+      const codec = createCursorCodec(secret);
+      let after = null;
+      if (query.cursor) {
+        const tuple = codec.decode(query.cursor, ownerId, filters);
+        const createdAt = instantSchema.safeParse(tuple[0]);
+        const id = idSchema.safeParse(tuple[1]);
+        if (tuple.length !== 2 || !createdAt.success || !id.success)
+          throw new ApiError("VALIDATION_ERROR");
+        after = { createdAt: createdAt.data, id: id.data };
+      }
+      const { items, hasMore } = await findOwnedTaskPage(
         pool,
-        idSchema.parse(ownerId),
-        idSchema.parse(taskId),
+        ownerId,
+        listId,
+        status,
+        query.limit,
+        after,
       );
+      const last = items.at(-1);
+      return {
+        items: items.map(({ task }) => task),
+        next_cursor:
+          hasMore && last
+            ? codec.encode(ownerId, filters, [last.cursorTime, last.task.id])
+            : null,
+      };
     },
-    async rename(
+    read: (ownerId: string, taskId: string) =>
+      findOwnedTask(pool, idSchema.parse(ownerId), idSchema.parse(taskId)),
+    details: (ownerId: string, taskId: string) =>
+      findOwnedTaskDetails(pool, ownerId, taskId),
+    create: (ownerId: string, input: TaskCreate) =>
+      withOwnerTransaction(pool, ownerId, async (client) => {
+        await authorize?.(client);
+        const listId =
+          input.list_id ?? (await findOwnedList(client, ownerId)).id;
+        await lockOwnedResources(client, ownerId, { lists: [listId] });
+        return insertOwnedTask(client, ownerId, listId, input);
+      }),
+    edit: (
+      ownerId: string,
+      taskId: string,
+      patch: TaskPatch,
+      ifMatch: string | null,
+      requestId: string,
+    ) =>
+      withOwnerTransaction(pool, ownerId, async (client) => {
+        const current = await lockTask(client, ownerId, taskId, patch.list_id);
+        requireVersion(ifMatch, current.version);
+        const task = await editOwnedTask(client, ownerId, current, {
+          ...patch,
+          list_id: patch.list_id?.toLowerCase(),
+        });
+        if (patch.title !== undefined)
+          await auditResource(
+            client,
+            ownerId,
+            { kind: "task", id: taskId },
+            "TASK_TITLE_CHANGED",
+            requestId,
+          );
+        return task;
+      }),
+    // Preserve the narrow foundation caller and its validation order.
+    rename: (
       ownerId: string,
       taskId: string,
       input: unknown,
       ifMatch: string | null,
       requestId: string,
-    ) {
-      idSchema.parse(ownerId);
-      idSchema.parse(taskId);
+    ) => {
       idSchema.parse(requestId);
       return withOwnerTransaction(pool, ownerId, async (client) => {
-        const found = await findOwnedTask(client, ownerId, taskId);
-        await lockOwnedResources(client, ownerId, {
-          lists: [found.list_id],
-          tasks: [taskId],
-        });
-        const current = await findOwnedTask(client, ownerId, taskId);
+        const current = await lockTask(client, ownerId, taskId);
         requireVersion(ifMatch, current.version);
         const patch = taskTitlePatchSchema.parse(input);
-        const task = await renameOwnedTask(
+        const task = await editOwnedTask(client, ownerId, current, patch);
+        await auditResource(
           client,
           ownerId,
-          taskId,
-          patch.title,
-        );
-        // Mutation + redacted audit insertion either both commit or both roll back.
-        await client.query(
-          `INSERT INTO app.audit_events
-          (id, request_id, actor_user_id, event_code, resource_type, resource_id, outcome)
-          VALUES ($1, $2, $3, 'TASK_TITLE_CHANGED', 'task', $4, 'success')`,
-          [randomUUID(), requestId, ownerId, taskId],
+          { kind: "task", id: taskId },
+          "TASK_TITLE_CHANGED",
+          requestId,
         );
         return task;
       });
     },
+    delete: (
+      ownerId: string,
+      taskId: string,
+      ifMatch: string | null,
+      requestId: string,
+    ) =>
+      withOwnerTransaction(pool, ownerId, async (client) => {
+        const task = await lockTask(client, ownerId, taskId);
+        requireVersion(ifMatch, task.version);
+        await deleteResource(
+          client,
+          ownerId,
+          { kind: "task", id: taskId },
+          requestId,
+          cancel,
+        );
+      }),
   };
 }

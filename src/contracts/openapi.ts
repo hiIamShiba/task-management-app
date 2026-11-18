@@ -54,18 +54,176 @@ const ifMatch = {
   required: true,
   schema: { type: "string", pattern: '^"[1-9]\\d{0,9}"$' },
 };
+const resourceId = {
+  name: "id",
+  in: "path",
+  required: true,
+  schema: { type: "string", format: "uuid" },
+};
+const readResourceErrors = [
+  "UNAUTHORIZED",
+  "NOT_FOUND",
+  "VALIDATION_ERROR",
+  "INTERNAL_ERROR",
+] as const;
+const writeResourceErrors = [
+  "UNAUTHORIZED",
+  "FORBIDDEN",
+  "NOT_FOUND",
+  "PRECONDITION_REQUIRED",
+  "INTERNAL_ERROR",
+] as const;
+const resourceConflict = response("Stale version or protected Inbox", "Error");
+const taskQueryParameters = Object.entries(
+  z.toJSONSchema(schemas.TaskCollectionQuery, { io: "input" }).properties ?? {},
+).map(([name, schema]) => ({ name, in: "query", schema }));
 
 export function generateOpenApi() {
   return {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.5.0",
+      version: "0.6.0",
       description:
-        "Accounts, sessions, password recovery, profile preferences, and shared resource contracts.",
+        "Personal lists, basic task management, accounts, and profile preferences.",
     },
     servers: [{ url: "/api/v1" }],
     paths: {
+      "/lists": {
+        get: {
+          summary: "Get owned lists and their task counts, including Inbox",
+          security: sessionSecurity,
+          responses: {
+            200: response("Owned lists", "TaskListCollection"),
+            ...errors("UNAUTHORIZED", "INTERNAL_ERROR"),
+          },
+        },
+        post: {
+          summary: "Create a personal list",
+          security: sessionSecurity,
+          parameters: [csrf],
+          requestBody: body("TaskListWrite"),
+          responses: {
+            201: response("Created list", "CountedTaskList", true),
+            ...errors(
+              ...jsonErrors,
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/lists/{id}": {
+        parameters: [resourceId],
+        get: {
+          summary: "Get a list and its current task count and version",
+          security: sessionSecurity,
+          responses: {
+            200: response(
+              "Owned list with its descendant-inclusive count",
+              "CountedTaskList",
+              true,
+            ),
+            ...errors(...readResourceErrors),
+          },
+        },
+        patch: {
+          summary: "Rename a personal list",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          requestBody: body("TaskListWrite"),
+          responses: {
+            200: response("Renamed list", "CountedTaskList", true),
+            409: resourceConflict,
+            ...errors(...jsonErrors, ...writeResourceErrors),
+          },
+        },
+        delete: {
+          summary: "Permanently delete a personal list and its tasks",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          responses: {
+            204: response("List deletion committed"),
+            409: resourceConflict,
+            ...errors(
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              ...writeResourceErrors,
+            ),
+          },
+        },
+      },
+      "/tasks": {
+        get: {
+          summary: "Get a page of owned tasks",
+          description:
+            "Newest first. Status defaults to active. Supply either a list_id or view=inbox for a list; otherwise query all owned lists.",
+          security: sessionSecurity,
+          parameters: taskQueryParameters,
+          responses: {
+            200: response("Page of owned tasks", "TaskPage"),
+            ...errors(...readResourceErrors),
+          },
+        },
+        post: {
+          summary: "Create a task",
+          description: "Defaults to Inbox, medium priority, and to-do status.",
+          security: sessionSecurity,
+          parameters: [csrf],
+          requestBody: body("TaskCreate"),
+          responses: {
+            201: response("Created task", "Task", true),
+            ...errors(
+              ...jsonErrors,
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/tasks/{id}": {
+        parameters: [resourceId],
+        get: {
+          summary:
+            "Get task details and the number of tasks in its deletion subtree",
+          security: sessionSecurity,
+          responses: {
+            200: response("Owned task and deletion count", "TaskDetails", true),
+            ...errors(...readResourceErrors),
+          },
+        },
+        patch: {
+          summary: "Edit task fields",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          requestBody: body("TaskPatch"),
+          responses: {
+            200: response("Updated task", "Task", true),
+            ...errors(
+              ...jsonErrors,
+              ...writeResourceErrors,
+              "VERSION_CONFLICT",
+            ),
+          },
+        },
+        delete: {
+          summary: "Permanently delete a task and its descendants",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          responses: {
+            204: response("Task deletion committed"),
+            ...errors(
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              ...writeResourceErrors,
+              "VERSION_CONFLICT",
+            ),
+          },
+        },
+      },
       "/auth/csrf": {
         get: {
           summary: "Bootstrap an anonymous or session-bound CSRF token",
@@ -220,9 +378,9 @@ export function generateOpenApi() {
     },
     "x-contract-rules": {
       nullability:
-        "Responses include nullable fields as null. For future PATCH fields: omitted preserves; null clears only fields explicitly declared nullable. The M02 title-only patch accepts neither null nor unknown fields.",
+        "Responses include nullable fields as null. Omitted PATCH fields preserve their values. An explicit null description clears it. Inbox labels are localized by the client using is_system.",
       pagination:
-        "Default 50, max 100. Cursor is opaque, HMAC-signed, owner/filter/sort bound; invalid or mismatched cursors are 422. Collection queries arrive in M09. Traversal does not promise snapshot isolation under edits.",
+        "Default 50, max 100. Cursor is opaque, HMAC-signed, and bound to the owner and filters; invalid or mismatched cursors are 422. Traversal does not promise snapshot isolation under edits.",
       concurrency:
         'Mutable resource responses use ETag: "<version>". If-Match accepts exactly one positive integer strong ETag; weak tags, wildcard, and lists are rejected. Missing/other-owner lookup precedes version checks.',
       transport:

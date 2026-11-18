@@ -2,11 +2,467 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.5.0",
-    "description": "Accounts, sessions, password recovery, profile preferences, and shared resource contracts."
+    "version": "0.6.0",
+    "description": "Personal lists, basic task management, accounts, and profile preferences."
   },
   "servers": [{ "url": "/api/v1" }],
   "paths": {
+    "/lists": {
+      "get": {
+        "summary": "Get owned lists and their task counts, including Inbox",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Owned lists",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TaskListCollection" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "post": {
+        "summary": "Create a personal list",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TaskListWrite" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created list",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CountedTaskList" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
+    "/lists/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "get": {
+        "summary": "Get a list and its current task count and version",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Owned list with its descendant-inclusive count",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CountedTaskList" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "patch": {
+        "summary": "Rename a personal list",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^\"[1-9]\\d{0,9}\"$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TaskListWrite" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Renamed list",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/CountedTaskList" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "409": {
+            "description": "Stale version or protected Inbox",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "delete": {
+        "summary": "Permanently delete a personal list and its tasks",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^\"[1-9]\\d{0,9}\"$" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "List deletion committed",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "409": {
+            "description": "Stale version or protected Inbox",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
+    "/tasks": {
+      "get": {
+        "summary": "Get a page of owned tasks",
+        "description": "Newest first. Status defaults to active. Supply either a list_id or view=inbox for a list; otherwise query all owned lists.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          },
+          {
+            "name": "list_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": { "type": "string", "const": "inbox" }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["active", "completed", "all", "todo", "in_progress"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Page of owned tasks",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TaskPage" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "post": {
+        "summary": "Create a task",
+        "description": "Defaults to Inbox, medium priority, and to-do status.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TaskCreate" }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created task",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Task" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
+    "/tasks/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "get": {
+        "summary": "Get task details and the number of tasks in its deletion subtree",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Owned task and deletion count",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/TaskDetails" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "patch": {
+        "summary": "Edit task fields",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^\"[1-9]\\d{0,9}\"$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/TaskPatch" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated task",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Task" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "409": { "$ref": "#/components/responses/VERSION_CONFLICT" },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "delete": {
+        "summary": "Permanently delete a task and its descendants",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^\"[1-9]\\d{0,9}\"$" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Task deletion committed",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "409": { "$ref": "#/components/responses/VERSION_CONFLICT" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
     "/auth/csrf": {
       "get": {
         "summary": "Bootstrap an anonymous or session-bound CSRF token",
@@ -338,8 +794,8 @@
     }
   },
   "x-contract-rules": {
-    "nullability": "Responses include nullable fields as null. For future PATCH fields: omitted preserves; null clears only fields explicitly declared nullable. The M02 title-only patch accepts neither null nor unknown fields.",
-    "pagination": "Default 50, max 100. Cursor is opaque, HMAC-signed, owner/filter/sort bound; invalid or mismatched cursors are 422. Collection queries arrive in M09. Traversal does not promise snapshot isolation under edits.",
+    "nullability": "Responses include nullable fields as null. Omitted PATCH fields preserve their values. An explicit null description clears it. Inbox labels are localized by the client using is_system.",
+    "pagination": "Default 50, max 100. Cursor is opaque, HMAC-signed, and bound to the owner and filters; invalid or mismatched cursors are 422. Traversal does not promise snapshot isolation under edits.",
     "concurrency": "Mutable resource responses use ETag: \"<version>\". If-Match accepts exactly one positive integer strong ETag; weak tags, wildcard, and lists are rejected. Missing/other-owner lookup precedes version checks.",
     "transport": "64 KiB JSON maximum measured from streamed bytes, application/json, server-issued UUID request ID, no-store on success and failure. Mutations require an exact same-origin Origin and X-CSRF-Token. The server derives owner identity from a verified session."
   },
@@ -388,7 +844,7 @@
               { "type": "null" }
             ]
           },
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "title": { "minLength": 1, "maxLength": 200, "type": "string" },
           "description": {
             "anyOf": [
               { "type": "string", "maxLength": 10000 },
@@ -488,11 +944,67 @@
           }
         ]
       },
+      "TaskCreate": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "title": { "minLength": 1, "maxLength": 200, "type": "string" },
+          "description": {
+            "anyOf": [
+              { "type": "string", "maxLength": 10000 },
+              { "type": "null" }
+            ]
+          },
+          "list_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "urgent"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "completed"]
+          }
+        },
+        "required": ["title"],
+        "additionalProperties": false
+      },
+      "TaskPatch": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "title": { "minLength": 1, "maxLength": 200, "type": "string" },
+          "description": {
+            "anyOf": [
+              { "type": "string", "maxLength": 10000 },
+              { "type": "null" }
+            ]
+          },
+          "list_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "urgent"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["todo", "in_progress", "completed"]
+          }
+        },
+        "additionalProperties": false,
+        "minProperties": 1
+      },
       "TaskTitlePatch": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
-          "title": { "type": "string", "minLength": 1, "maxLength": 200 }
+          "title": { "minLength": 1, "maxLength": 200, "type": "string" }
         },
         "required": ["title"],
         "additionalProperties": false
@@ -517,7 +1029,7 @@
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
           },
-          "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "name": { "minLength": 1, "maxLength": 200, "type": "string" },
           "is_system": { "type": "boolean" }
         },
         "required": [
@@ -528,6 +1040,263 @@
           "name",
           "is_system"
         ],
+        "additionalProperties": false
+      },
+      "CountedTaskList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "version": { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "name": { "minLength": 1, "maxLength": 200, "type": "string" },
+          "is_system": { "type": "boolean" },
+          "task_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "created_at",
+          "updated_at",
+          "name",
+          "is_system",
+          "task_count"
+        ],
+        "additionalProperties": false
+      },
+      "TaskListWrite": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": { "minLength": 1, "maxLength": 200, "type": "string" }
+        },
+        "required": ["name"],
+        "additionalProperties": false
+      },
+      "TaskListCollection": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "name": { "minLength": 1, "maxLength": 200, "type": "string" },
+                "is_system": { "type": "boolean" },
+                "task_count": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "created_at",
+                "updated_at",
+                "name",
+                "is_system",
+                "task_count"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["items"],
+        "additionalProperties": false
+      },
+      "TaskDetails": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              "list_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "parent_task_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "title": { "minLength": 1, "maxLength": 200, "type": "string" },
+              "description": {
+                "anyOf": [
+                  { "type": "string", "maxLength": 10000 },
+                  { "type": "null" }
+                ]
+              },
+              "priority": {
+                "type": "string",
+                "enum": ["low", "medium", "high", "urgent"]
+              },
+              "status": {
+                "type": "string",
+                "enum": ["todo", "in_progress", "completed"]
+              },
+              "due_date": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "due_time": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "due_timezone": {
+                "anyOf": [
+                  { "type": "string", "minLength": 1, "maxLength": 100 },
+                  { "type": "null" }
+                ]
+              },
+              "due_at_utc": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  { "type": "null" }
+                ]
+              },
+              "completed_at": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                  },
+                  { "type": "null" }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "version",
+              "created_at",
+              "updated_at",
+              "list_id",
+              "parent_task_id",
+              "title",
+              "description",
+              "priority",
+              "status",
+              "due_date",
+              "due_time",
+              "due_timezone",
+              "due_at_utc",
+              "completed_at"
+            ],
+            "additionalProperties": false,
+            "allOf": [
+              {
+                "if": { "properties": { "due_time": { "type": "null" } } },
+                "then": {
+                  "properties": {
+                    "due_timezone": { "type": "null" },
+                    "due_at_utc": { "type": "null" }
+                  }
+                },
+                "else": {
+                  "properties": {
+                    "due_date": { "type": "string" },
+                    "due_timezone": { "type": "string" },
+                    "due_at_utc": { "type": "string" }
+                  }
+                }
+              },
+              {
+                "if": { "properties": { "status": { "const": "completed" } } },
+                "then": {
+                  "properties": { "completed_at": { "type": "string" } }
+                },
+                "else": { "properties": { "completed_at": { "type": "null" } } }
+              }
+            ]
+          },
+          "task_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["task", "task_count"],
         "additionalProperties": false
       },
       "NotificationPreferences": {
@@ -607,7 +1376,7 @@
                     { "type": "null" }
                   ]
                 },
-                "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "title": { "minLength": 1, "maxLength": 200, "type": "string" },
                 "description": {
                   "anyOf": [
                     { "type": "string", "maxLength": 10000 },
@@ -720,6 +1489,30 @@
           "next_cursor": { "type": ["string", "null"] }
         },
         "required": ["items", "next_cursor"],
+        "additionalProperties": false
+      },
+      "TaskCollectionQuery": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "cursor": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "list_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "view": { "type": "string", "const": "inbox" },
+          "status": {
+            "type": "string",
+            "enum": ["active", "completed", "all", "todo", "in_progress"]
+          }
+        },
         "additionalProperties": false
       },
       "Csrf": {

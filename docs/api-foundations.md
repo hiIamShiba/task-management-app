@@ -1,6 +1,6 @@
 # API contracts
 
-[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift. Public `/api/v1` routes cover CSRF, registration, login, logout, password recovery, and `/me`.
+[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift. Public `/api/v1` routes cover accounts, sessions, profile preferences, lists, and tasks.
 
 ## Accounts and sessions
 
@@ -18,9 +18,15 @@ Set `APP_ORIGIN` to the browser-facing origin, including the port if non-default
 
 Login limits are 10 failures per normalized address and 30 per peer IP in a 15-minute window. Registration allows five attempts per address and 20 per IP in an hour. PostgreSQL reserves attempts across instances before password hashing and releases a login reservation after valid credentials. The application caps concurrent Argon2id work at four per process. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 
-## Shared resource contracts
+## Personal lists and tasks
 
-Task DTOs include server-populated state and nullable fields. Owner identity is never writable or returned in task responses. Internal title mutation accepts exactly `{title}`; unknown keys/null fail. Titles trim at the boundary and allow 1–200 Unicode code points, matching database length checks. Descriptions are nullable/bounded to 10,000 code points. Future PATCH validators distinguish omission (preserve) from explicit null (clear only nullable fields). A response schema does not imply full create/edit support.
+- `GET /lists` returns owned lists in `{items}` with Inbox first. `POST /lists` accepts `{name}` and returns the created list and its ETag. `GET /lists/{id}` returns the list's current `task_count` and ETag. With that version, `PATCH` renames the list and `DELETE` returns 204 after the cascade and audit commit. The protected Inbox rejects rename and deletion with `409 SYSTEM_LIST_PROTECTED`. Clients localize its name using `is_system`.
+- `GET /tasks` returns an owner's tasks newest first. Scope it with either `view=inbox` or `list_id`. The `status` defaults to `active` and also accepts `completed`, `all`, `todo`, and `in_progress`. Tasks with stored dates stay in their lists.
+- `POST /tasks` requires `title`. Writable fields are `title`, `description`, `list_id`, `priority`, and `status`. The server defaults to Inbox, medium, and to do. Titles and list names trim to 1–200 Unicode code points. Descriptions allow up to 10,000 code points. The session supplies ownership and the server supplies completion timestamps.
+- `GET /tasks/{id}` returns `{task,task_count}` and the task ETag. The count includes the selected task and every descendant. `PATCH` accepts a nonempty subset of the creation fields. Omitted fields keep their values and `description: null` clears the description. `DELETE` returns 204 after the owned subtree and audit commit.
+- Task insertions, moves, and removals advance the affected list versions. Hierarchy membership changes also advance the affected ancestors' task versions. Refresh the count and require a new confirmation after a deletion conflict. The shared deletion service runs the cancellation hook inside the owner transaction before cascading, ready for task automation tables in later milestones.
+
+## Shared transport contracts
 
 Every adapter response uses `Cache-Control: no-store` and a server-generated UUID `X-Request-ID`. Callers cannot choose that ID. Errors are `{error:{code,message_key,params,fields},request_id}`; field entries have keys/parameters. Errors/logs exclude raw SQL, configuration values, input bodies, Zod prose, and driver objects. Keys exist in both baseline language catalogs. Rate-limit errors include `minutes`, with `Retry-After` in seconds when supplied.
 
@@ -28,6 +34,6 @@ JSON requires `application/json` (optional charset), no compression, and ≤65,5
 
 Mutable responses return `ETag: "<version>"`. Mutations check ownership/existence under owner lock, lock relevant list/task rows in order, then check If-Match: 428 absent, 422 malformed (weak tags/wildcards/lists/leading zeros unsupported), 409 stale. Missing/other-owner IDs yield identical 404 before version errors. Positive integer versions advance through triggers. A stale write cannot overwrite the current title; audit failure rolls the write back.
 
-Pagination uses limit 50 by default/max 100, `{items,next_cursor}`, and null when exhausted. Cursors are bounded to 4,096 characters. The codec HMAC-SHA256 signs a versioned owner/filter-fingerprint/sort-tuple payload. Callers must pass normalized filters including sort/order; tampering or owner/filter mismatch returns 422. M09 supplies normalization, sort-specific tuples, null/tie behavior, and actual collection SQL. Traversal does not imply snapshot isolation during edits.
+Task pagination defaults to 50 rows and accepts up to 100. The `{items,next_cursor}` response uses a null cursor at the end. The server signs the cursor and binds it to the owner, list scope, and status. Its tuple contains the full PostgreSQL creation timestamp and a UUID tie-breaker. Tampered or mismatched cursors return 422. M09 adds discovery queries and additional sort orders.
 
-Integration tests invoke production adapters against disposable PostgreSQL databases. The browser suite exercises account and session transport against the production build. [Implementation evidence](implementation-evidence.md)
+Integration tests invoke production adapters against disposable PostgreSQL databases. The browser suite exercises account, task, and list flows against the production build. [Implementation evidence](implementation-evidence.md)

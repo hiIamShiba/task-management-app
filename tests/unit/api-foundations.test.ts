@@ -9,6 +9,8 @@ import copy from "../../docs/pre-development/bilingual-content.json";
 import { generateOpenApi } from "../../src/contracts/openapi.ts";
 import {
   pageQuerySchema,
+  taskCreateSchema,
+  taskPatchSchema,
   taskTitlePatchSchema,
   titleSchema,
 } from "../../src/contracts/resources.ts";
@@ -27,6 +29,23 @@ import { testConfiguration } from "../support/disposable-database.mjs";
 import { jsonRequest } from "../support/api-harness.ts";
 
 describe("bounded JSON and safe API failures", () => {
+  it("accepts only writable task fields and preserves omitted patch values", () => {
+    expect(taskCreateSchema.parse({ title: "  Work  " })).toEqual({
+      title: "Work",
+    });
+    expect(taskPatchSchema.parse({ description: null })).toEqual({
+      description: null,
+    });
+    for (const input of [
+      {},
+      { title: " " },
+      { description: "😀".repeat(10_001) },
+      { status: "todo", completed_at: null },
+    ]) {
+      expect(taskPatchSchema.safeParse(input).success).toBe(false);
+    }
+  });
+
   it("trims titles and rejects internal fields without echoing their values", async () => {
     expect(
       await parseJson(jsonRequest({ title: "  Work  " }), taskTitlePatchSchema),
@@ -236,6 +255,10 @@ describe("concurrency and pagination contracts", () => {
     const api = generateOpenApi();
     expect(api.openapi).toBe("3.1.0");
     expect(Object.keys(api.paths)).toEqual([
+      "/lists",
+      "/lists/{id}",
+      "/tasks",
+      "/tasks/{id}",
       "/auth/csrf",
       "/auth/register",
       "/auth/login",

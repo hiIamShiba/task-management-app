@@ -198,3 +198,32 @@ Windows 11 with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Web
 [AT-02](pre-development/test-traceability.json) has executable coverage across the [account integration suite](../tests/integration/account-onboarding.test.ts) and [browser recovery suite](../tests/e2e/account-recovery.spec.ts). Browser checks cover both languages, confirmation focus, horizontal overflow, reset URL cleanup, and the referrer policy. Real mailbox delivery and hosted HTTPS remain for M17. Full screen-reader review and owner UAT remain for M16 and M18.
 
 For local review, run the [setup commands](../README.md#local-setup) and start `npm run mail:dispatch -- --watch`. Register, sign in, and request a reset using **Forgot password?** in a private window. Open the corresponding capture under `.local-mail/`. Use its link to reset the password, then sign in with the new password and check that the old session and reset link have expired.
+
+## M06 — Inbox, personal lists, and basic task CRUD
+
+Completed on 19 November 2026 in Asia/Saigon. Branch `codex/m06-task-lists` starts directly at M05 commit `9be72bc`. The code and evidence are in the milestone commit identified below.
+
+```sh
+git log -1 --format=%H --grep="^feat: deliver M06 Inbox and task lists$"
+```
+
+- Inbox supports title-only task creation with medium priority and to-do status. The task editor supports title, description, priority, status, list selection, and deletion. Existing dated tasks stay in Inbox.
+- Personal list creation, rename, and deletion are owner-scoped. Inbox is protected in the UI, API, and database. Task and list deletion show counts that include descendants. A stale version refreshes the confirmation and requires another action.
+- PostgreSQL checks versions inside the owner transaction. Task and list deletion run through a shared cancellation hook and commit the cascade and metadata-only audit together. [API contracts](api-foundations.md) [Physical schema](../database/schema.md)
+
+### Executed verification
+
+Windows with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Webpack, and local PostgreSQL 18. Integration and browser tests used disposable PostgreSQL databases. Browser verification used desktop, 768px tablet, and 360px mobile Chromium.
+
+`npm run db:migrate` applied one migration to the local development database. A repeat run applied zero.
+
+| Command                    | Result                                                                                                                                              |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | ESLint, route types, TypeScript, traceability validation, OpenAPI drift, and formatting passed.                                                     |
+| `npm run test:unit`        | 19 passed, including strict task create and patch contracts.                                                                                        |
+| `npm run test:integration` | 49 passed, including nine M06 cases for ownership, defaults, edits, Inbox protection, precise cursors, descendant counts, and cascade rollback.     |
+| `npm run test:e2e`         | 42 passed, including six M06 cases for task defaults, retained input, edit conflicts, focus, and committed list deletion in Vietnamese and English. |
+
+[AT-03](pre-development/test-traceability.json) has executable coverage. The [integration suite](../tests/integration/task-lists.test.ts) and [browser suite](../tests/e2e/task-lists.spec.ts) also cover core AT-07 and portions of AT-01, AT-04, AT-16, and AT-17. Deadline editing starts in M07, subtask creation in M08, and automation cancellation and race verification in M11–M15. Full screen-reader review and owner UAT remain at M16 and M18.
+
+For local review, run the [setup commands](../README.md#local-setup), including `npm run db:migrate`. Sign in, add a task from Inbox, create a list, and open the task to edit and move it. Return to the custom list, open **Delete list**, and review the task count before confirming. The app returns to Inbox after the deletion commits.

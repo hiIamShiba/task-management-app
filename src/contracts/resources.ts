@@ -2,15 +2,24 @@ import { z } from "zod";
 
 export const idSchema = z.uuid();
 export const versionSchema = z.int().min(1).max(2_147_483_647);
+// PostgreSQL text cannot represent NUL or isolated UTF-16 surrogates.
+const databaseText = z
+  .string()
+  .refine((value) => !value.includes("\0") && !/[\uD800-\uDFFF]/u.test(value));
 // PostgreSQL length() counts Unicode code points, not UTF-16 code units.
 export const titleSchema = z
   .string()
   .trim()
+  .pipe(databaseText)
   .refine(
     (value) => Array.from(value).length >= 1 && Array.from(value).length <= 200,
     { message: "error.invalidField" },
   )
   .meta({ minLength: 1, maxLength: 200 });
+const descriptionSchema = databaseText
+  .refine((value) => Array.from(value).length <= 10_000)
+  .meta({ maxLength: 10_000 })
+  .nullable();
 export const prioritySchema = z.enum(["low", "medium", "high", "urgent"]);
 export const statusSchema = z.enum(["todo", "in_progress", "completed"]);
 export const dateSchema = z.iso.date();
@@ -40,11 +49,7 @@ export const taskSchema = z
     list_id: idSchema,
     parent_task_id: idSchema.nullable(),
     title: titleSchema,
-    description: z
-      .string()
-      .refine((value) => Array.from(value).length <= 10_000)
-      .meta({ maxLength: 10000 })
-      .nullable(),
+    description: descriptionSchema,
     priority: prioritySchema,
     status: statusSchema,
     due_date: dateSchema.nullable(),
@@ -102,11 +107,39 @@ export const taskSchema = z
   });
 export type Task = z.infer<typeof taskSchema>;
 export const taskTitlePatchSchema = z.strictObject({ title: titleSchema });
+const taskFields = {
+  title: titleSchema,
+  description: descriptionSchema.optional(),
+  list_id: idSchema.optional(),
+  priority: prioritySchema.optional(),
+  status: statusSchema.optional(),
+};
+export const taskCreateSchema = z.strictObject(taskFields);
+export const taskPatchSchema = taskCreateSchema
+  .partial()
+  .refine((value) => Object.keys(value).length > 0)
+  .meta({ minProperties: 1 });
+export type TaskCreate = z.infer<typeof taskCreateSchema>;
+export type TaskPatch = z.infer<typeof taskPatchSchema>;
+const taskCountSchema = z.int().nonnegative();
 export const listSchema = z.strictObject({
   ...common,
   name: titleSchema,
   is_system: z.boolean(),
 });
+export const listWriteSchema = z.strictObject({ name: titleSchema });
+export const countedListSchema = listSchema.extend({
+  task_count: taskCountSchema,
+});
+export const listCollectionSchema = z.strictObject({
+  items: z.array(countedListSchema),
+});
+export const taskDetailsSchema = z.strictObject({
+  task: taskSchema,
+  task_count: taskCountSchema,
+});
+export type CountedList = z.infer<typeof countedListSchema>;
+export type TaskDetails = z.infer<typeof taskDetailsSchema>;
 export const preferencesSchema = z.strictObject({
   version: versionSchema,
   daily_summary_enabled: z.boolean(),
@@ -130,12 +163,38 @@ export const taskPageSchema = z.strictObject({
   items: z.array(taskSchema).max(100),
   next_cursor: z.string().nullable(),
 });
+export type TaskPage = z.infer<typeof taskPageSchema>;
+export const taskCollectionStatusSchema = z.enum([
+  "active",
+  "completed",
+  "all",
+  "todo",
+  "in_progress",
+]);
+const taskCollectionScope = {
+  list_id: idSchema.optional(),
+  view: z.literal("inbox").optional(),
+  status: taskCollectionStatusSchema.optional(),
+};
+export const taskCollectionQuerySchema = pageQuerySchema
+  .extend(taskCollectionScope)
+  .refine(({ list_id, view }) => !(list_id && view));
+export const taskCollectionContractSchema =
+  pageContractSchema.extend(taskCollectionScope);
+export type TaskCollectionQuery = z.infer<typeof taskCollectionQuerySchema>;
 
 export const schemas = {
   Task: taskSchema,
+  TaskCreate: taskCreateSchema,
+  TaskPatch: taskPatchSchema,
   TaskTitlePatch: taskTitlePatchSchema,
   TaskList: listSchema,
+  CountedTaskList: countedListSchema,
+  TaskListWrite: listWriteSchema,
+  TaskListCollection: listCollectionSchema,
+  TaskDetails: taskDetailsSchema,
   NotificationPreferences: preferencesSchema,
   PageQuery: pageContractSchema,
   TaskPage: taskPageSchema,
+  TaskCollectionQuery: taskCollectionContractSchema,
 };

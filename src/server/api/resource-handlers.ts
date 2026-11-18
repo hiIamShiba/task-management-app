@@ -1,0 +1,158 @@
+import "server-only";
+import type { NextRequest } from "next/server";
+import type { Pool, PoolClient } from "pg";
+import {
+  idSchema,
+  listWriteSchema,
+  taskCollectionQuerySchema,
+  taskCreateSchema,
+  taskPatchSchema,
+} from "../../contracts/resources.ts";
+import { loadSession, requireSessionCsrf } from "../auth/accounts.ts";
+import { readAuthConfig } from "../auth/config.ts";
+import { authenticateRequest, requireOrigin } from "../auth/request-session.ts";
+import { getPool } from "../db/pool.ts";
+import { createListService } from "../services/lists.ts";
+import { createTaskService } from "../services/tasks.ts";
+import { parseJson, requireEmptyBody } from "./body.ts";
+import { ApiError } from "./errors.ts";
+import { handleApi, jsonResponse } from "./http.ts";
+
+type ItemContext = { params: Promise<{ id: string }> };
+
+function readCollectionQuery(request: NextRequest) {
+  const query: Record<string, string> = Object.create(null);
+  for (const [key, value] of request.nextUrl.searchParams) {
+    if (Object.hasOwn(query, key)) throw new ApiError("VALIDATION_ERROR");
+    query[key] = value;
+  }
+  return taskCollectionQuerySchema.parse(query);
+}
+
+export function createResourceHandlers(
+  db: () => Promise<Pool>,
+  getConfig = readAuthConfig,
+) {
+  async function sessionContext(request: NextRequest, write: boolean) {
+    const config = getConfig();
+    const { pool, token, session } = await authenticateRequest(
+      request,
+      config,
+      db,
+      !write,
+    );
+    const csrf = request.headers.get("x-csrf-token");
+    if (write) {
+      requireOrigin(request, config);
+      requireSessionCsrf(session, csrf);
+    }
+    const authorize = write
+      ? async (client: PoolClient) => {
+          const current = await loadSession(client, token, config.secret, true);
+          if (!current) throw new ApiError("UNAUTHORIZED");
+          requireSessionCsrf(current, csrf);
+        }
+      : undefined;
+    return {
+      owner: session.user.id,
+      secret: config.secret,
+      lists: createListService(pool, authorize),
+      tasks: createTaskService(pool, authorize),
+    };
+  }
+
+  type SessionContext = Awaited<ReturnType<typeof sessionContext>>;
+  function collection(
+    write: boolean,
+    action: (
+      request: NextRequest,
+      session: SessionContext,
+    ) => Promise<Response>,
+  ) {
+    return (request: NextRequest) =>
+      handleApi(request, async () =>
+        action(request, await sessionContext(request, write)),
+      );
+  }
+  function item(
+    write: boolean,
+    action: (
+      request: NextRequest,
+      session: SessionContext,
+      id: string,
+      requestId: string,
+    ) => Promise<Response>,
+  ) {
+    return (request: NextRequest, { params }: ItemContext) =>
+      handleApi(request, async (_, { requestId }) =>
+        action(
+          request,
+          await sessionContext(request, write),
+          idSchema.parse((await params).id).toLowerCase(),
+          requestId,
+        ),
+      );
+  }
+
+  return {
+    lists: collection(false, async (_, { lists, owner }) =>
+      jsonResponse(await lists.collection(owner)),
+    ),
+    createList: collection(true, async (request, { lists, owner }) => {
+      const { name } = await parseJson(request, listWriteSchema);
+      const list = await lists.create(owner, name);
+      return jsonResponse(list, 201, list.version);
+    }),
+    list: item(false, async (_, { lists, owner }, id) => {
+      const list = await lists.read(owner, id);
+      return jsonResponse(list, 200, list.version);
+    }),
+    renameList: item(true, async (request, { lists, owner }, id) => {
+      const { name } = await parseJson(request, listWriteSchema);
+      const list = await lists.rename(
+        owner,
+        id,
+        name,
+        request.headers.get("if-match"),
+      );
+      return jsonResponse(list, 200, list.version);
+    }),
+    deleteList: item(true, async (request, { lists, owner }, id, requestId) => {
+      await requireEmptyBody(request);
+      await lists.delete(owner, id, request.headers.get("if-match"), requestId);
+      return new Response(null, { status: 204 });
+    }),
+    tasks: collection(false, async (request, { tasks, owner, secret }) =>
+      jsonResponse(
+        await tasks.collection(owner, readCollectionQuery(request), secret),
+      ),
+    ),
+    createTask: collection(true, async (request, { tasks, owner }) => {
+      const input = await parseJson(request, taskCreateSchema);
+      const task = await tasks.create(owner, input);
+      return jsonResponse(task, 201, task.version);
+    }),
+    task: item(false, async (_, { tasks, owner }, id) => {
+      const details = await tasks.details(owner, id);
+      return jsonResponse(details, 200, details.task.version);
+    }),
+    editTask: item(true, async (request, { tasks, owner }, id, requestId) => {
+      const patch = await parseJson(request, taskPatchSchema);
+      const task = await tasks.edit(
+        owner,
+        id,
+        patch,
+        request.headers.get("if-match"),
+        requestId,
+      );
+      return jsonResponse(task, 200, task.version);
+    }),
+    deleteTask: item(true, async (request, { tasks, owner }, id, requestId) => {
+      await requireEmptyBody(request);
+      await tasks.delete(owner, id, request.headers.get("if-match"), requestId);
+      return new Response(null, { status: 204 });
+    }),
+  };
+}
+
+export const resourceHandlers = createResourceHandlers(getPool);

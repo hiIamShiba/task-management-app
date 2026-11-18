@@ -6,7 +6,7 @@ All runtime modules here import `server-only`. Next.js rejects client imports; V
 
 `auth/` handles credential hashing, session lifecycle, CSRF verification, and shared rate limits. Verify sessions at the page or API boundary before reading owner data. Derive owner identifiers from that session. [API contracts](../../docs/api-foundations.md)
 
-`repositories/tasks.ts` contains parameterized owner-qualified SQL and maps dates/timestamps to validated wire DTOs. `services/tasks.ts` provides internal read and title mutation with ownership, locked version checks, and an atomic metadata-only audit write. M06 connects task and list services to the authenticated routes.
+`repositories/tasks.ts` and `repositories/lists.ts` contain parameterized owner-qualified SQL. Task and list services lock versions inside owner transactions, and the API revalidates sessions before writes inside those transactions. `services/resource-deletion.ts` runs the shared cancellation hook before the database cascade and writes the audit record before commit.
 
 `api/` supplies bounded JSON, keyed errors, safe request metadata, no-store responses, strong ETags/If-Match, and signed owner/filter-bound cursors. Missing and other-owned resources both produce 404; owned mutations require If-Match (428 missing, 409 stale, 422 malformed). `ports.ts` defines injectable Clock/Calendar/Mail/Push boundaries. Fakes under `tests/support` do not prove real calendar/provider behavior.
 

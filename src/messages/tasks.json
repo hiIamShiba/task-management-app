@@ -1,0 +1,30 @@
+{
+  "en": {
+    "list.created": "List created.",
+    "list.renamed": "List renamed.",
+    "list.nameInvalid": "Enter a list name between 1 and {max} characters.",
+    "list.currentName": "Current list name: {name}",
+    "list.deleteWarningCurrent": "This permanently deletes {count} tasks in this list, including any subtasks.",
+    "task.active": "Active",
+    "task.currentList": "Current list",
+    "task.filterByStatus": "Tasks by status",
+    "task.descriptionTooLong": "Use {max} characters or fewer.",
+    "task.deleteTitle": "Delete task?",
+    "task.deleteWarning": "This permanently deletes {count} tasks, including the selected task and any subtasks.",
+    "task.deleteChanged": "This task has changed. Review the updated task count before deleting."
+  },
+  "vi": {
+    "list.created": "Đã tạo danh sách.",
+    "list.renamed": "Đã đổi tên danh sách.",
+    "list.nameInvalid": "Nhập tên danh sách từ 1 đến {max} ký tự.",
+    "list.currentName": "Tên danh sách hiện tại: {name}",
+    "list.deleteWarningCurrent": "Thao tác này sẽ xóa vĩnh viễn {count} công việc trong danh sách, bao gồm cả công việc con.",
+    "task.active": "Chưa hoàn thành",
+    "task.currentList": "Danh sách hiện tại",
+    "task.filterByStatus": "Công việc theo trạng thái",
+    "task.descriptionTooLong": "Nhập tối đa {max} ký tự.",
+    "task.deleteTitle": "Xóa công việc?",
+    "task.deleteWarning": "Thao tác này sẽ xóa vĩnh viễn {count} công việc, bao gồm công việc đã chọn và các công việc con.",
+    "task.deleteChanged": "Công việc đã thay đổi. Hãy kiểm tra số công việc mới trước khi xóa."
+  }
+}

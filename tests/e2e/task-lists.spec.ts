@@ -1,0 +1,268 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
+import resources from "../../src/messages/tasks.json" with { type: "json" };
+
+for (const locale of ["vi", "en"] as const) {
+  test(`${locale} Inbox, task editing, and versioned list deletion`, async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    test.setTimeout(45_000);
+    const t = { ...baseline[locale], ...resources[locale] };
+    const title = "<b>Prepare launch notes</b>";
+    const email = `${randomUUID()}@example.test`;
+    const password = "Browser task verification password";
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    const origin = { Origin: baseURL! };
+    const csrf = async () => ({
+      ...origin,
+      "X-CSRF-Token": (
+        await (await page.request.get("/api/v1/auth/csrf")).json()
+      ).csrf_token as string,
+    });
+
+    const registered = await page.request.post("/api/v1/auth/register", {
+      headers: await csrf(),
+      data: {
+        email,
+        password,
+        display_name: "Casey Nguyễn",
+        locale,
+        timezone: "Asia/Ho_Chi_Minh",
+      },
+    });
+    expect(registered.status()).toBe(202);
+    expect(
+      (
+        await page.request.post("/api/v1/auth/login", {
+          headers: await csrf(),
+          data: { email, password },
+        })
+      ).status(),
+    ).toBe(200);
+    await page.goto("/app/inbox");
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(
+      page.getByRole("heading", { name: t["nav.inbox"], level: 1 }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: t["list.delete"], exact: true }),
+    ).toHaveCount(0);
+
+    const quickTitle = page.getByLabel(t["task.title"], { exact: true });
+    const add = page.getByRole("button", { name: t["task.add"], exact: true });
+    await quickTitle.fill("   ");
+    await add.click();
+    await expect(
+      page.getByText(t["validation.titleRequired"], { exact: true }),
+    ).toBeVisible();
+    await quickTitle.fill("🧾".repeat(201));
+    await add.click();
+    await expect(quickTitle).toHaveAttribute("aria-invalid", "true");
+    await quickTitle.fill(`  ${title}  `);
+    const release = Promise.withResolvers<void>();
+    let submissions = 0;
+    await page.route("**/api/v1/tasks", async (route) => {
+      submissions++;
+      await release.promise;
+      await route.fulfill({
+        status: 500,
+        json: {
+          error: {
+            code: "INTERNAL_ERROR",
+            message_key: "error.generic",
+            params: {},
+            fields: {},
+          },
+          request_id: randomUUID(),
+        },
+      });
+    });
+    try {
+      await add.click();
+      await expect(
+        page.getByRole("button", { name: t["common.saving"] }),
+      ).toBeDisabled();
+      await quickTitle.press("Enter");
+    } finally {
+      release.resolve();
+    }
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      t["error.generic"],
+    );
+    await expect(quickTitle).toHaveValue(`  ${title}  `);
+    await expect(
+      page.getByText(t["task.created"], { exact: true }),
+    ).toHaveCount(0);
+    expect(submissions).toBe(1);
+    await page.unroute("**/api/v1/tasks");
+    await add.click();
+    const row = page.getByRole("link").filter({ hasText: title });
+    await expect(row).toBeVisible();
+    await expect(row.locator("b")).toHaveCount(0);
+    const inbox = await (
+      await page.request.get("/api/v1/tasks?view=inbox")
+    ).json();
+    const task = inbox.items[0];
+    expect(task).toMatchObject({ title, priority: "medium", status: "todo" });
+    await page.reload();
+    await expect(row).toBeVisible();
+
+    await page.getByRole("button", { name: t["list.create"] }).click();
+    const create = page.getByRole("dialog", { name: t["list.create"] });
+    await create.getByLabel(t["list.name"]).fill("Launch");
+    await create.getByRole("button", { name: t["list.create"] }).click();
+    await expect(
+      page.getByRole("heading", { name: "Launch", level: 1 }),
+    ).toBeVisible();
+    const listId = page.url().split("/").at(-1)!;
+    await page.getByRole("button", { name: t["list.rename"] }).click();
+    const rename = page.getByRole("dialog", { name: t["list.rename"] });
+    await rename.getByLabel(t["list.name"]).fill("Planning");
+    await rename.getByRole("button", { name: t["common.save"] }).click();
+    await expect(
+      page.getByRole("heading", { name: "Planning", level: 1 }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: t["nav.inbox"] }).click();
+
+    await row.click();
+    const editor = page.getByRole("dialog", { name: t["task.details"] });
+    await expect(editor.getByRole("heading")).toBeFocused();
+    if (isMobile) {
+      const box = await editor.boundingBox();
+      expect(box?.width).toBe(360);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+    await editor.getByLabel(t["task.description"]).fill("Unsaved notes");
+    await editor.getByRole("button", { name: t["common.back"] }).click();
+    const discard = page.getByRole("dialog", { name: t["task.discardTitle"] });
+    await expect(
+      discard.getByRole("button", { name: t["common.cancel"] }),
+    ).toBeFocused();
+    await discard.getByRole("button", { name: t["common.cancel"] }).click();
+    await expect(editor.getByLabel(t["task.description"])).toHaveValue(
+      "Unsaved notes",
+    );
+
+    const editedElsewhere = await page.request.patch(
+      `/api/v1/tasks/${task.id}`,
+      {
+        headers: { ...(await csrf()), "If-Match": '"1"' },
+        data: { title: "Launch notes" },
+      },
+    );
+    expect(editedElsewhere.status()).toBe(200);
+    await editor.getByRole("button", { name: t["common.save"] }).click();
+    await expect(editor.getByRole("alert")).toContainText(
+      t["error.versionConflict"],
+    );
+    await expect(editor.getByLabel(t["task.description"])).toHaveValue(
+      "Unsaved notes",
+    );
+    await editor.getByRole("button", { name: t["common.reload"] }).click();
+    await expect(
+      editor.getByLabel(t["task.title"], { exact: true }),
+    ).toHaveValue("Launch notes");
+    await editor.getByLabel(t["task.description"]).fill("Saved notes");
+    await editor
+      .getByLabel(t["task.list"], { exact: true })
+      .selectOption(listId);
+    await editor.getByLabel(t["task.priority"]).selectOption("urgent");
+    await editor.getByLabel(t["task.status"]).selectOption("completed");
+    await editor.getByRole("button", { name: t["common.save"] }).click();
+    await expect(editor).toHaveCount(0);
+    await page.getByRole("link", { name: "Planning", exact: true }).click();
+    await page
+      .getByRole("link", { name: t["status.completed"], exact: true })
+      .click();
+    await expect(
+      page.getByRole("link").filter({ hasText: "Launch notes" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: t["task.reopen"] }).click();
+    await expect(
+      page.getByRole("link").filter({ hasText: "Launch notes" }),
+    ).toHaveCount(0);
+
+    await page.goto(`/app/tasks/${task.id}`);
+    await expect(editor.getByLabel(t["task.description"])).toHaveValue(
+      "Saved notes",
+    );
+    await expect(editor.getByLabel(t["task.priority"])).toHaveValue("urgent");
+    await expect(editor.getByLabel(t["task.status"])).toHaveValue("todo");
+    await editor.getByRole("button", { name: t["task.delete"] }).click();
+    const deleteTask = page.getByRole("dialog", {
+      name: t["task.deleteTitle"],
+    });
+    await expect(
+      deleteTask.getByText(t["task.deleteWarning"].replace("{count}", "1"), {
+        exact: false,
+      }),
+    ).toBeVisible();
+    await deleteTask.getByRole("button", { name: t["task.delete"] }).click();
+    await expect(page).toHaveURL(new RegExp(`/app/lists/${listId}$`));
+    expect((await page.request.get(`/api/v1/tasks/${task.id}`)).status()).toBe(
+      404,
+    );
+
+    await quickTitle.fill("List item");
+    await add.click();
+    await expect(
+      page.getByRole("link").filter({ hasText: "List item" }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: t["list.delete"], exact: true })
+      .click();
+    const deletion = page.getByRole("dialog", { name: t["list.deleteTitle"] });
+    const cancel = deletion.getByRole("button", { name: t["common.cancel"] });
+    const confirm = deletion.getByRole("button", {
+      name: t["list.delete"],
+      exact: true,
+    });
+    await expect(cancel).toBeFocused();
+    await expect(
+      deletion.getByText(
+        t["list.deleteWarningCurrent"].replace("{count}", "1"),
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await page.keyboard.press("Shift+Tab");
+    await expect(confirm).toBeFocused();
+    const lateTask = await page.request.post("/api/v1/tasks", {
+      headers: await csrf(),
+      data: { list_id: listId, title: "Added elsewhere" },
+    });
+    expect(lateTask.status()).toBe(201);
+    const lateId = (await lateTask.json()).id;
+    await confirm.click();
+    await expect(
+      deletion.getByText(t["list.changed"], { exact: true }),
+    ).toBeVisible();
+    await expect(cancel).toBeFocused();
+    await expect(
+      deletion.getByText(
+        t["list.deleteWarningCurrent"].replace("{count}", "2"),
+        { exact: false },
+      ),
+    ).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`/app/lists/${listId}$`));
+    await confirm.click();
+    await expect(page).toHaveURL(/\/app\/inbox$/);
+    await expect(
+      page.getByRole("status").filter({ hasText: t["list.deleted"] }),
+    ).toBeVisible();
+    expect((await page.request.get(`/api/v1/tasks/${lateId}`)).status()).toBe(
+      404,
+    );
+    expect((await page.request.get(`/api/v1/lists/${listId}`)).status()).toBe(
+      404,
+    );
+    expect(errors).toEqual([]);
+  });
+}

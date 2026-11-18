@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { errorEnvelopeSchema } from "@/contracts/errors";
 import { useLanguage } from "@/messages/provider";
 
-class AccountRequestError extends Error {
+export class ApiRequestError extends Error {
   constructor(
     readonly status: number,
     readonly detail: ReturnType<typeof errorEnvelopeSchema.parse>["error"],
@@ -17,10 +17,10 @@ async function expectSuccess(response: Response): Promise<Response> {
   if (response.ok) return response;
   const result = errorEnvelopeSchema.safeParse(await response.json());
   if (!result.success) throw new Error("Invalid error response");
-  throw new AccountRequestError(response.status, result.data.error);
+  throw new ApiRequestError(response.status, result.data.error);
 }
 
-export async function sendAccountRequest(
+export function sendAccountRequest(
   path:
     | "auth/login"
     | "auth/logout"
@@ -31,13 +31,29 @@ export async function sendAccountRequest(
   input?: unknown,
   version?: number,
 ) {
+  return sendApiRequest(
+    path,
+    version === undefined ? "POST" : "PATCH",
+    input,
+    version,
+  );
+}
+
+export async function sendApiRequest(
+  path: string,
+  method: "GET" | "POST" | "PATCH" | "DELETE" = "GET",
+  input?: unknown,
+  version?: number,
+) {
+  if (method === "GET")
+    return expectSuccess(await fetch(`/api/v1/${path}`, { cache: "no-store" }));
   const bootstrap = await expectSuccess(
     await fetch("/api/v1/auth/csrf", { cache: "no-store" }),
   );
   const { csrf_token } = await bootstrap.json();
   return expectSuccess(
     await fetch(`/api/v1/${path}`, {
-      method: version === undefined ? "POST" : "PATCH",
+      method,
       headers: {
         "X-CSRF-Token": csrf_token,
         ...(input === undefined ? {} : { "Content-Type": "application/json" }),
@@ -48,11 +64,11 @@ export async function sendAccountRequest(
   );
 }
 
-export function useAccountRequest() {
+export function useApiRequest() {
   const { t } = useLanguage();
   const busy = useRef(false);
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState<AccountRequestError | Error | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   async function run(action: () => Promise<void>, onUnauthorized?: () => void) {
     if (busy.current) return;
     busy.current = true;
@@ -62,16 +78,14 @@ export function useAccountRequest() {
       await action();
     } catch (failure) {
       if (
-        failure instanceof AccountRequestError &&
+        failure instanceof ApiRequestError &&
         failure.status === 401 &&
         onUnauthorized
       ) {
         onUnauthorized();
       } else {
         setError(
-          failure instanceof Error
-            ? failure
-            : new Error("Account request failed"),
+          failure instanceof Error ? failure : new Error("API request failed"),
         );
       }
     } finally {
@@ -79,7 +93,7 @@ export function useAccountRequest() {
       setPending(false);
     }
   }
-  const detail = error instanceof AccountRequestError ? error.detail : null;
+  const detail = error instanceof ApiRequestError ? error.detail : null;
   return {
     pending,
     run,
@@ -92,3 +106,5 @@ export function useAccountRequest() {
     fields: detail?.fields ?? {},
   };
 }
+
+export { useApiRequest as useAccountRequest };

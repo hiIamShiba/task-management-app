@@ -66,6 +66,7 @@ export function TaskDetailsEditor({
     ...(current.status !== draft.status ? { status: draft.status } : {}),
   };
   const dirty = Object.keys(patch).length > 0;
+  const saveBlocked = pending || (dirty && code === "VERSION_CONFLICT");
   const titleError = taskTitleError(draft.title);
   const longDescription = Array.from(draft.description).length > 10_000;
 
@@ -77,7 +78,11 @@ export function TaskDetailsEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!dirty) return;
+    if (saveBlocked) return;
+    if (!dirty) {
+      onClose();
+      return;
+    }
     setTried(true);
     if (titleError || longDescription) {
       event.currentTarget
@@ -274,7 +279,7 @@ export function TaskDetailsEditor({
             <button
               type="submit"
               className="button button--primary"
-              disabled={pending || code === "VERSION_CONFLICT"}
+              disabled={saveBlocked}
             >
               {t(pending ? "common.saving" : "common.save")}
             </button>

@@ -160,6 +160,7 @@ for (const locale of ["vi", "en"] as const) {
     page,
     viewport,
   }) => {
+    await page.clock.install();
     await page.goto("/preview");
     if (locale === "en") await setEnglish(page);
     const sampleRow = page.getByRole("button", { name: new RegExp(t.sample) });
@@ -218,6 +219,9 @@ for (const locale of ["vi", "en"] as const) {
     });
     await expect(updatedRow).toBeFocused();
     await expect(page.getByRole("status")).toHaveText(t.saved);
+    await page.clock.fastForward(5_500);
+    await expect(page.getByText(t.saved, { exact: true })).toHaveCount(0);
+    await expect(updatedRow).toBeFocused();
     await noOverflow(page);
     await page.reload();
     await expect(sampleRow).toBeVisible();

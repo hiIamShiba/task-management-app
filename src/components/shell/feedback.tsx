@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { useLanguage } from "@/messages/provider";
 import { type MessageKey } from "@/messages/catalog";
 import { Icon } from "./icon";
@@ -84,11 +84,30 @@ export function Field({
   );
 }
 
+export function useToast() {
+  const [notice, setNotice] = useState<{ message: MessageKey }>();
+  const show = useCallback((message: MessageKey) => setNotice({ message }), []);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => {
+      setNotice((current) => (current === notice ? undefined : current));
+    }, 5000);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
+
+  return {
+    message: notice?.message,
+    show,
+    dismiss: () => setNotice(undefined),
+  };
+}
+
 export function Toast({
   message,
   onDismiss,
 }: {
-  message: string;
+  message: MessageKey | undefined;
   onDismiss: () => void;
 }) {
   const { t } = useLanguage();
@@ -103,7 +122,7 @@ export function Toast({
         {message && (
           <>
             <Icon name="completed" />
-            {message}
+            {t(message)}
           </>
         )}
       </div>

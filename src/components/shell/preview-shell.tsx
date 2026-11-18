@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { formatCalendarDate, formatDateTime } from "@/messages/format";
 import { useLanguage } from "@/messages/provider";
-import { Toast } from "./feedback";
+import { Toast, useToast } from "./feedback";
 import { Icon } from "./icon";
 import { LanguageSwitch } from "./language-switch";
 import { DiscardDialog, Modal } from "./modal";
@@ -86,7 +86,7 @@ export function PreviewShell({
   const [edits, setEdits] = useState<Record<number, Partial<TaskFields>>>({});
   const [draft, setDraft] = useState<Partial<TaskFields>>({});
   const [discard, setDiscard] = useState<{ after: () => void } | null>(null);
-  const [toast, setToast] = useState(false);
+  const toast = useToast();
   const editorTrigger = useRef<HTMLButtonElement>(null);
   const drawerTrigger = useRef<HTMLButtonElement>(null);
   const bypassUnload = useRef(false);
@@ -152,7 +152,7 @@ export function PreviewShell({
     }
     const open = () => {
       editorTrigger.current = trigger;
-      setToast(false);
+      toast.dismiss();
       setDraft({});
       setEditorIndex(index);
     };
@@ -191,7 +191,7 @@ export function PreviewShell({
     if (updated.description !== original.description)
       changes.description = updated.description;
     setEdits({ ...edits, [editorIndex]: changes });
-    setToast(true);
+    toast.show("shell.sampleSaved");
     closeEditor();
   }
 
@@ -341,9 +341,9 @@ export function PreviewShell({
         }}
       />
       <Toast
-        message={toast ? t("shell.sampleSaved") : ""}
+        message={toast.message}
         onDismiss={() => {
-          setToast(false);
+          toast.dismiss();
           main.current?.focus();
         }}
       />

@@ -43,6 +43,7 @@ for (const locale of ["vi", "en"] as const) {
         })
       ).status(),
     ).toBe(200);
+    await page.clock.install();
     await page.goto("/app/inbox");
     await expect(page.locator("html")).toHaveAttribute("lang", locale);
     await expect(
@@ -108,6 +109,20 @@ for (const locale of ["vi", "en"] as const) {
     ).json();
     const task = inbox.items[0];
     expect(task).toMatchObject({ title, priority: "medium", status: "todo" });
+    const taskCreated = page
+      .getByRole("status")
+      .filter({ hasText: t["task.created"] });
+    await expect(taskCreated).toBeVisible();
+    await page.clock.fastForward(3_000);
+    await quickTitle.fill("Second task");
+    await add.click();
+    await expect(
+      page.getByRole("link").filter({ hasText: "Second task" }),
+    ).toBeVisible();
+    await page.clock.fastForward(2_500);
+    await expect(taskCreated).toBeVisible();
+    await page.clock.fastForward(3_000);
+    await expect(taskCreated).toHaveCount(0);
     await page.reload();
     await expect(row).toBeVisible();
 
@@ -126,6 +141,15 @@ for (const locale of ["vi", "en"] as const) {
     await expect(
       page.getByRole("heading", { name: "Planning", level: 1 }),
     ).toBeVisible();
+    const listRenamed = page
+      .getByRole("status")
+      .filter({ hasText: t["list.renamed"] });
+    await expect(listRenamed).toBeVisible();
+    await page
+      .locator(".toast-region")
+      .getByRole("button", { name: t["common.close"] })
+      .click();
+    await expect(listRenamed).toHaveCount(0);
     await page.getByRole("link", { name: t["nav.inbox"] }).click();
 
     await row.click();
@@ -140,6 +164,13 @@ for (const locale of ["vi", "en"] as const) {
         ),
       ).toBe(true);
     }
+    await editor.getByRole("button", { name: t["common.save"] }).click();
+    await expect(editor).toHaveCount(0);
+    await expect(row).toBeFocused();
+    expect(
+      (await page.request.get(`/api/v1/tasks/${task.id}`)).headers().etag,
+    ).toBe('"1"');
+    await row.click();
     await editor.getByLabel(t["task.description"]).fill("Unsaved notes");
     await editor.getByRole("button", { name: t["common.back"] }).click();
     const discard = page.getByRole("dialog", { name: t["task.discardTitle"] });

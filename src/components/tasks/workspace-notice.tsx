@@ -1,22 +1,17 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
-import { Toast } from "@/components/shell/feedback";
+import { createContext, useContext, type ReactNode } from "react";
+import { Toast, useToast } from "@/components/shell/feedback";
 import type { MessageKey } from "@/messages/catalog";
-import { useLanguage } from "@/messages/provider";
 
 const Notice = createContext<(message: MessageKey) => void>(() => {});
 
 export function WorkspaceNotice({ children }: { children: ReactNode }) {
-  const { t } = useLanguage();
-  const [message, setMessage] = useState<MessageKey>();
+  const toast = useToast();
   return (
-    <Notice value={setMessage}>
+    <Notice value={toast.show}>
       {children}
-      <Toast
-        message={message ? t(message) : ""}
-        onDismiss={() => setMessage(undefined)}
-      />
+      <Toast message={toast.message} onDismiss={toast.dismiss} />
     </Notice>
   );
 }

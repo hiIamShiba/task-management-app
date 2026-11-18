@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { loopbackHosts } from "./auth/config.ts";
 
 const connectionString = z.string().refine((value) => {
   try {
@@ -33,7 +34,13 @@ export function readServerEnvironment(
   if (!result.success)
     throw new Error("Invalid server environment; see .env.example");
   const url = new URL(result.data.DATABASE_URL);
-  if (result.data.NODE_ENV === "production") {
+  const localOrigin = URL.parse(source.APP_ORIGIN ?? "");
+  const local =
+    source.TASK_APP_LOCAL === "1" &&
+    localOrigin?.protocol === "http:" &&
+    loopbackHosts.includes(localOrigin.hostname) &&
+    loopbackHosts.includes(url.hostname);
+  if (result.data.NODE_ENV === "production" && !local) {
     if (
       result.data.CURSOR_SECRET === "local-only-cursor-key-change-before-deploy"
     )

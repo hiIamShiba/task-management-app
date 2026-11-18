@@ -3,6 +3,7 @@ import { z } from "zod";
 export const errorDefinitions = {
   BAD_REQUEST: [400, "error.badRequest"],
   UNAUTHORIZED: [401, "error.unauthorized"],
+  INVALID_CREDENTIALS: [401, "auth.invalidCredentials"],
   FORBIDDEN: [403, "error.forbidden"],
   NOT_FOUND: [404, "error.notFound"],
   VERSION_CONFLICT: [409, "error.versionConflict"],

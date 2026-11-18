@@ -1,42 +1,52 @@
+import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
 import { copyFile, readFile, writeFile } from "node:fs/promises";
 
+const examplePath = new URL("../.env.example", import.meta.url);
+const target = new URL("../.env", import.meta.url);
 try {
-  await copyFile(
-    new URL("../.env.example", import.meta.url),
-    new URL("../.env", import.meta.url),
-    constants.COPYFILE_EXCL,
-  );
+  await copyFile(examplePath, target, constants.COPYFILE_EXCL);
   console.log("Created .env with local development settings.");
 } catch (error) {
   if (error.code !== "EEXIST") throw error;
-  const target = new URL("../.env", import.meta.url);
-  let current = await readFile(target, "utf8");
-  const example = await readFile(
-    new URL("../.env.example", import.meta.url),
-    "utf8",
-  );
-  // Upgrade only M01's exact published local default, never custom credentials.
-  current = current.replace(
-    /^DATABASE_URL=postgresql:\/\/task_app:task_management_local@localhost:5433\/task_management\r?$/m,
-    "DATABASE_URL=postgresql://task_app_runtime:runtime_local_only@localhost:5433/task_management",
-  );
-  for (const key of [
-    "MIGRATION_DATABASE_URL",
-    "TEST_DATABASE_ADMIN_URL",
-    "DB_POOL_MAX",
-    "CURSOR_SECRET",
-  ]) {
-    if (!new RegExp(`^${key}=`, "m").test(current))
-      current += `\n${example.match(new RegExp(`^${key}=.*$`, "m"))[0]}\n`;
-  }
-  if (current !== (await readFile(target, "utf8"))) {
-    await writeFile(target, current);
-    console.log(
-      "Updated M01 local defaults and added missing M02 configuration. Custom values preserved.",
-    );
-  } else console.log("Existing .env preserved.");
 }
+
+const [original, example] = await Promise.all([
+  readFile(target, "utf8"),
+  readFile(examplePath, "utf8"),
+]);
+// Upgrade only the exact published local M01 database default.
+let current = original.replace(
+  /^DATABASE_URL=postgresql:\/\/task_app:task_management_local@localhost:5433\/task_management\r?$/m,
+  "DATABASE_URL=postgresql://task_app_runtime:runtime_local_only@localhost:5433/task_management",
+);
+const hasKey = (key) =>
+  new RegExp(`^[ \\t]*(?:export[ \\t]+)?${key}[ \\t]*=`, "m").test(current);
+for (const key of [
+  "MIGRATION_DATABASE_URL",
+  "TEST_DATABASE_ADMIN_URL",
+  "DB_POOL_MAX",
+  "CURSOR_SECRET",
+  "APP_ORIGIN",
+]) {
+  if (!hasKey(key))
+    current += `\n${example.match(new RegExp(`^${key}=.*$`, "m"))[0]}\n`;
+}
+const emptyAuthSecret = /^(AUTH_SECRET=)[ \t]*(\r?)$/m;
+if (!hasKey("AUTH_SECRET")) current += "\nAUTH_SECRET=\n";
+if (emptyAuthSecret.test(current)) {
+  const secret = randomBytes(32).toString("hex");
+  current = current.replace(
+    emptyAuthSecret,
+    (_, key, tail) => `${key}${secret}${tail}`,
+  );
+}
+if (current !== original) {
+  await writeFile(target, current);
+  console.log(
+    "Updated local setup defaults and added missing configuration. Custom values preserved.",
+  );
+} else console.log("Existing .env preserved.");
 
 console.log(
   "Start PostgreSQL with npm run db:up, then db:provision and db:migrate. See database/README.md for custom credentials.",

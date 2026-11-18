@@ -354,6 +354,16 @@
   ],
   "infrastructure_checks": [
     {
+      "id": "M04-ACCOUNTS",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/auth.test.ts",
+        "tests/e2e/accounts.spec.ts"
+      ],
+      "scope": "Partial AT-01, AT-02, AT-16 and AT-17. Verifies registration without automatic sign-in, duplicate registration, generic credential errors, session rotation/revocation/expiry, access guards, Origin/CSRF, shared throttling, safe returns and persisted bilingual profile flows. Email, reset, and per-resource ownership checks follow in later milestones.",
+      "evidence": "docs/implementation-evidence.md"
+    },
+    {
       "id": "M03-SHELL",
       "status": "implemented",
       "implemented_files": [
@@ -377,7 +387,7 @@
       "id": "SETUP-SMOKE",
       "status": "implemented",
       "implemented_files": ["tests/e2e/setup.spec.ts"],
-      "scope": "Production root response, initial Vietnamese document language and CSS at desktop, 768px tablet, and 360px mobile.",
+      "scope": "Production preview response, initial Vietnamese document language and CSS at desktop, 768px tablet, and 360px mobile.",
       "evidence": "docs/implementation-evidence.md"
     }
   ]

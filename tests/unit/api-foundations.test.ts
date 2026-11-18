@@ -232,10 +232,16 @@ describe("concurrency and pagination contracts", () => {
         expect.objectContaining({ code: "VALIDATION_ERROR" }),
       );
   });
-  it("generates strict initial OpenAPI schemas without exposing unimplemented paths", () => {
+  it("generates strict OpenAPI schemas and publishes only implemented paths", () => {
     const api = generateOpenApi();
     expect(api.openapi).toBe("3.1.0");
-    expect(api.paths).toEqual({});
+    expect(Object.keys(api.paths)).toEqual([
+      "/auth/csrf",
+      "/auth/register",
+      "/auth/login",
+      "/auth/logout",
+      "/me",
+    ]);
     expect(api.components.schemas.TaskTitlePatch.additionalProperties).toBe(
       false,
     );

@@ -1,18 +1,165 @@
 import { z } from "zod";
+import {
+  csrfSchema,
+  loginResultSchema,
+  loginSchema,
+  mePatchSchema,
+  meSchema,
+  registrationResultSchema,
+  registrationSchema,
+} from "./auth.ts";
 import { errorDefinitions, errorEnvelopeSchema } from "./errors.ts";
+import type { ErrorCode } from "./errors.ts";
 import { schemas } from "./resources.ts";
+
+const content = (name: string) => ({
+  "application/json": { schema: { $ref: `#/components/schemas/${name}` } },
+});
+const body = (name: string) => ({ required: true, content: content(name) });
+const response = (description: string, name?: string, etag = false) => ({
+  description,
+  headers: {
+    "Cache-Control": { schema: { const: "no-store" } },
+    "X-Request-ID": { schema: { type: "string", format: "uuid" } },
+    ...(etag ? { ETag: { schema: { type: "string" } } } : {}),
+  },
+  ...(name ? { content: content(name) } : {}),
+});
+const errors = (...codes: ErrorCode[]) =>
+  Object.fromEntries(
+    codes.map((code) => [
+      errorDefinitions[code][0],
+      { $ref: `#/components/responses/${code}` },
+    ]),
+  );
+const jsonErrors = [
+  "BAD_REQUEST",
+  "PAYLOAD_TOO_LARGE",
+  "UNSUPPORTED_MEDIA_TYPE",
+  "VALIDATION_ERROR",
+] as const;
+const sessionSecurity = [{ sessionCookie: [] }];
+const csrf = {
+  name: "X-CSRF-Token",
+  in: "header",
+  required: true,
+  schema: { type: "string" },
+};
+const ifMatch = {
+  name: "If-Match",
+  in: "header",
+  required: true,
+  schema: { type: "string", pattern: '^"[1-9]\\d{0,9}"$' },
+};
 
 export function generateOpenApi() {
   return {
     openapi: "3.1.0",
     info: {
-      title: "Task Management API foundations",
-      version: "0.2.0",
+      title: "Task Management API",
+      version: "0.4.0",
       description:
-        "M02 shared contracts and internal service schemas. Public paths are added with implemented feature routes in M04 onward.",
+        "Accounts, sessions, profile preferences, and shared resource contracts.",
     },
     servers: [{ url: "/api/v1" }],
-    paths: {},
+    paths: {
+      "/auth/csrf": {
+        get: {
+          summary: "Bootstrap an anonymous or session-bound CSRF token",
+          security: [{}, ...sessionSecurity],
+          responses: {
+            200: response(
+              "Token and anonymous bootstrap cookie when needed",
+              "Csrf",
+            ),
+            ...errors("FORBIDDEN", "INTERNAL_ERROR"),
+          },
+        },
+      },
+      "/auth/register": {
+        post: {
+          summary: "Accept a registration without starting a session",
+          parameters: [csrf],
+          requestBody: body("Registration"),
+          responses: {
+            202: response(
+              "Same acceptance for new and existing addresses",
+              "RegistrationResult",
+            ),
+            ...errors(
+              ...jsonErrors,
+              "FORBIDDEN",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/auth/login": {
+        post: {
+          summary: "Verify credentials and issue a new session cookie",
+          parameters: [csrf],
+          requestBody: body("Login"),
+          responses: {
+            200: response(
+              "Account, session cookie, and session-bound CSRF token",
+              "LoginResult",
+            ),
+            ...errors(
+              ...jsonErrors,
+              "INVALID_CREDENTIALS",
+              "FORBIDDEN",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/auth/logout": {
+        post: {
+          summary: "Revoke the current session and expire its cookie",
+          security: sessionSecurity,
+          parameters: [csrf],
+          responses: {
+            204: response("Session revoked"),
+            ...errors(
+              "BAD_REQUEST",
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/me": {
+        get: {
+          summary: "Get the signed-in account and its version",
+          security: sessionSecurity,
+          responses: {
+            200: response("Current account", "Me", true),
+            ...errors("UNAUTHORIZED", "INTERNAL_ERROR"),
+          },
+        },
+        patch: {
+          summary:
+            "Update the signed-in account's display name, language, or timezone",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          requestBody: body("MePatch"),
+          responses: {
+            200: response("Updated account", "Me", true),
+            ...errors(
+              ...jsonErrors,
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "VERSION_CONFLICT",
+              "PRECONDITION_REQUIRED",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+    },
     "x-internal-services": {
       readTask: {
         output: "#/components/schemas/Task",
@@ -33,16 +180,33 @@ export function generateOpenApi() {
       concurrency:
         'Mutable resource responses use ETag: "<version>". If-Match accepts exactly one positive integer strong ETag; weak tags, wildcard, and lists are rejected. Missing/other-owner lookup precedes version checks.',
       transport:
-        "64 KiB JSON maximum measured from streamed bytes, application/json, server-issued UUID request ID, no-store on success and failure. Auth/Origin/CSRF adapters arrive in M04; internal owner arguments are never accepted from client JSON.",
+        "64 KiB JSON maximum measured from streamed bytes, application/json, server-issued UUID request ID, no-store on success and failure. Mutations require an exact same-origin Origin and X-CSRF-Token. The server derives owner identity from a verified session.",
     },
     components: {
+      securitySchemes: {
+        sessionCookie: {
+          type: "apiKey",
+          in: "cookie",
+          name: "__Host-task_session",
+          description:
+            "Opaque HttpOnly session cookie. Loopback HTTP uses task_session_dev.",
+        },
+      },
       schemas: Object.fromEntries(
-        Object.entries({ ...schemas, Error: errorEnvelopeSchema }).map(
-          ([name, schema]) => [
-            name,
-            z.toJSONSchema(schema, { target: "draft-2020-12", io: "input" }),
-          ],
-        ),
+        Object.entries({
+          ...schemas,
+          Csrf: csrfSchema,
+          Login: loginSchema,
+          LoginResult: loginResultSchema,
+          Me: meSchema,
+          MePatch: mePatchSchema,
+          Registration: registrationSchema,
+          RegistrationResult: registrationResultSchema,
+          Error: errorEnvelopeSchema,
+        }).map(([name, schema]) => [
+          name,
+          z.toJSONSchema(schema, { target: "draft-2020-12", io: "input" }),
+        ]),
       ),
       responses: Object.fromEntries(
         Object.entries(errorDefinitions).map(([code, [status, key]]) => [

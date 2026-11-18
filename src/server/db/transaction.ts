@@ -20,12 +20,21 @@ export async function withOwnerTransaction<T>(
   action: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const key = ownerLockKey(ownerId);
+  return withTransaction(pool, async (client) => {
+    // Lock order: owner -> lists -> series -> tasks -> jobs. Sort sibling UUIDs.
+    await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [key]);
+    return action(client);
+  });
+}
+
+export async function withTransaction<T>(
+  pool: Pool,
+  action: (client: PoolClient) => Promise<T>,
+): Promise<T> {
   const client = await pool.connect();
   let discard = false;
   try {
     await client.query("BEGIN");
-    // Lock order: owner -> lists -> series -> tasks -> jobs. Sort sibling UUIDs.
-    await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [key]);
     const result = await action(client);
     await client.query("COMMIT");
     return result;

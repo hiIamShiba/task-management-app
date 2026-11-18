@@ -1,7 +1,5 @@
-import { PreviewShell } from "@/components/shell/preview-shell";
-import { getPreviewView } from "@/components/shell/preview-views";
+import { redirect } from "next/navigation";
 
-export default async function HomePage({ searchParams }: PageProps<"/">) {
-  const view = getPreviewView((await searchParams).view);
-  return <PreviewShell view={view} />;
+export default function HomePage() {
+  redirect("/app/inbox");
 }

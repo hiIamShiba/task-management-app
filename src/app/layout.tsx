@@ -7,7 +7,10 @@ import "./globals.css";
 export async function generateMetadata(): Promise<Metadata> {
   const messages = catalogs[await getRequestLocale()];
   return {
-    title: `${messages["shell.preview"]} | ${messages["app.name"]}`,
+    title: {
+      default: messages["app.name"],
+      template: `%s | ${messages["app.name"]}`,
+    },
     robots: { index: false, follow: false },
   };
 }

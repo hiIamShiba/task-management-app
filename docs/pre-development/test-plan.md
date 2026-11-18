@@ -60,4 +60,6 @@ Use barriers/latches around read/lock/commit/send boundaries instead of timing s
 
 `npm run check:handoff` verifies the authored mapping and copy deck. M03 adds [production shell smoke tests](../../tests/e2e/setup.spec.ts) and [preview interaction tests](../../tests/e2e/shell.spec.ts) at desktop, tablet, and mobile widths. Those checks provide partial AT-16/17 evidence. UAT-23 requires real product flows.
 
+M04 adds [account integration](../../tests/integration/auth.test.ts) and [browser account flows](../../tests/e2e/accounts.spec.ts) for partial AT-01/02/16/17. Both suites use disposable PostgreSQL databases. Full onboarding and per-resource authorization coverage arrive over later milestones.
+
 For each implemented slice: acceptance assertions run, negative ownership tests pass, the manifest gains real file references, and CI captures results for the current revision. Release still requires all P0 UAT, reviewed concurrency results, completed bilingual/accessibility checks, zero critical/high defects, and stakeholder release acceptance. PM capacity is not a substitute for those gates.

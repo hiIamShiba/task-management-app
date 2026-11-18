@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **18 November 2026**. **M00–M03 are complete.** M04–M18 are pending. M03 adds the bilingual responsive shell preview.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **18 November 2026**. **M00–M04 are complete.** M05–M18 are pending.
 
 ## Baseline and authority
 
@@ -10,7 +10,7 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification covers runtime catalogs, the shell in desktop, tablet, and mobile Chromium, API contracts, and isolated PostgreSQL integration. See [implementation evidence](implementation-evidence.md) for commands, results, and scope. Hosted CI awaits a Git remote. There are **zero fully implemented P0 stories**.
+Current verification covers runtime catalogs, account flows and the shell in desktop, tablet, and mobile Chromium, API contracts, and isolated PostgreSQL integration. Hosted CI awaits a Git remote. There are **zero fully implemented P0 stories**. [Implementation evidence](implementation-evidence.md)
 
 ## Delivery rules
 
@@ -25,7 +25,7 @@ Current verification covers runtime catalogs, the shell in desktop, tablet, and 
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M04.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M05.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -33,7 +33,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete |
 | M02 | Database, API, ownership, and test foundations                   | M01                | A                  | Complete |
 | M03 | Bilingual responsive application shell                           | M02                | A                  | Complete |
-| M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | L        |
+| M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | Complete |
 | M05 | Password recovery and durable account email                      | M04                | A                  | M        |
 | M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | L        |
 | M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | L        |
@@ -90,6 +90,8 @@ Completed on 18 November 2026. See [M03 evidence](implementation-evidence.md) fo
 **Exit:** the shell works at 360px, tablet, and desktop in both languages, with keyboard navigation, readable long content, labeled controls, modal focus behavior, and no horizontal overflow. Runtime catalog tests pass. This is partial AT-16/17 evidence, not completion of those stories.
 
 ### M04 — Deliver secure accounts and sessions
+
+Completed on 18 November 2026. Registration and sessions passed the M04 checks. Full onboarding acceptance includes the email and recovery work in M05. [M04 evidence](implementation-evidence.md#m04--secure-accounts-and-sessions)
 
 - Implement registration/login/logout, CSRF bootstrap, protected `/app` routes and APIs, `/me`, and safe login return paths. Registration returns generic 202 for new/existing addresses, creates no automatic session, and creates one Inbox/default preferences atomically for a new user.
 - Use benchmarked Argon2id, hashed opaque session tokens, rotation/revocation, production cookie attributes, exact-origin/CSRF controls, shared PostgreSQL throttling, expiry, bounded requests, and secret-free logs.
@@ -270,4 +272,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M04 — Secure accounts and sessions**. Branch it from `codex/m03-bilingual-shell` and use the approved W-07 flows.
+The next milestone is **M05 — Password recovery and durable account email**. Branch it from `codex/m04-secure-accounts` and use the approved W-07 flows.

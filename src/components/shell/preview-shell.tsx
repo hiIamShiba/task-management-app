@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import Link from "next/link";
 import { formatCalendarDate, formatDateTime } from "@/messages/format";
 import { useLanguage } from "@/messages/provider";
 import { Toast } from "./feedback";
@@ -72,7 +73,13 @@ function Navigation({
   );
 }
 
-export function PreviewShell({ view }: { view: PreviewView }) {
+export function PreviewShell({
+  view,
+  signedIn,
+}: {
+  view: PreviewView;
+  signedIn: boolean;
+}) {
   const { locale, t } = useLanguage();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editorIndex, setEditorIndex] = useState<number | null>(null);
@@ -215,7 +222,13 @@ export function PreviewShell({ view }: { view: PreviewView }) {
           </span>
           <span className="brand-name">{t("app.name")}</span>
         </div>
-        <LanguageSwitch />
+        {signedIn ? (
+          <Link href="/app/settings/profile" className="button">
+            {t("nav.language")}
+          </Link>
+        ) : (
+          <LanguageSwitch />
+        )}
       </header>
 
       <aside className="shell-sidebar">

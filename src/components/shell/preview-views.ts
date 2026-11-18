@@ -26,5 +26,5 @@ export function getPreviewView(value: unknown): PreviewView {
 }
 
 export function previewHref(view: PreviewView): string {
-  return `${view === "inbox" ? "/" : `/?view=${view}`}#main-content`;
+  return `/preview${view === "inbox" ? "" : `?view=${view}`}#main-content`;
 }

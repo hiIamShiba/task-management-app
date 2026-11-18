@@ -1,6 +1,20 @@
-# M02 API contracts
+# API contracts
 
-[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits; `npm run api:check` (in `check` and CI) rejects drift. The initial document has no public paths: M02 delivers schemas/common responses and declares internal task read/title-update seams. Add paths with real endpoints from M04 onward, including auth/Origin/CSRF enforcement.
+[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift. Public `/api/v1` routes cover `/auth/csrf`, `/auth/register`, `/auth/login`, `/auth/logout`, and `/me`.
+
+## Accounts and sessions
+
+Bootstrap with `GET /auth/csrf`, then send the returned value in `X-CSRF-Token` on each mutation with the matching same-origin cookies. The pre-sign-in CSRF cookie lasts ten minutes. A successful login rotates the presented active session and returns the current account and its session-bound CSRF token. A session lasts at most seven days and expires after 24 idle hours. The server revokes it on logout. Changing the shared authentication secret invalidates existing sessions and CSRF tokens.
+
+Registration accepts new and existing email addresses with the same `202` envelope and creates an account without a session. The database trigger creates the Inbox and notification defaults atomically with a new account. The registration page confirms receipt. M05 adds account-access email and password recovery.
+
+`GET /me` reads the signed-in account. Use its ETag as `If-Match` on `PATCH /me` to change the display name, language, or IANA timezone. The server uses the verified session to choose the account. A saved locale takes precedence over the anonymous language cookie. Timezone-driven schedule changes follow in M07.
+
+Set `APP_ORIGIN` to the browser-facing origin, including the port if non-default. On HTTPS, configure `AUTH_CLIENT_IP_HEADER` with a dedicated header name and have the reverse proxy replace it with a single validated peer address. Route all application traffic through that proxy. Share the same random `AUTH_SECRET` across web instances. HTTPS uses host-prefixed Secure, HttpOnly, SameSite=Lax cookies. `TASK_APP_LOCAL=1` supports the production-build tests with explicit HTTP and PostgreSQL loopback configuration.
+
+Login limits are 10 failures per normalized address and 30 per peer IP in a 15-minute window. Registration allows five attempts per address and 20 per IP in an hour. PostgreSQL reserves attempts across instances before password hashing and releases a login reservation after valid credentials. The application caps concurrent Argon2id work at four per process. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+
+## Shared resource contracts
 
 Task DTOs include server-populated state and nullable fields. Owner identity is never writable or returned in task responses. Internal title mutation accepts exactly `{title}`; unknown keys/null fail. Titles trim at the boundary and allow 1–200 Unicode code points, matching database length checks. Descriptions are nullable/bounded to 10,000 code points. Future PATCH validators distinguish omission (preserve) from explicit null (clear only nullable fields). A response schema does not imply full create/edit support.
 
@@ -12,4 +26,4 @@ Mutable responses return `ETag: "<version>"`. Mutations check ownership/existenc
 
 Pagination uses limit 50 by default/max 100, `{items,next_cursor}`, and null when exhausted. Cursors are bounded to 4,096 characters. The codec HMAC-SHA256 signs a versioned owner/filter-fingerprint/sort-tuple payload. Callers must pass normalized filters including sort/order; tampering or owner/filter mismatch returns 422. M09 supplies normalization, sort-specific tuples, null/tie behavior, and actual collection SQL. Traversal does not imply snapshot isolation during edits.
 
-The API harness invokes production adapters/services through Request/Response against real PostgreSQL without a public test route. This is boundary integration evidence, not browser/session acceptance. Scaffold E2E checks still cover infrastructure only.
+Integration tests invoke production adapters against disposable PostgreSQL databases. The browser suite exercises account and session transport against the production build. [Implementation evidence](implementation-evidence.md)

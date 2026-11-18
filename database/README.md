@@ -24,8 +24,10 @@ The runtime role has application DML, insert/select on metadata-only audit event
 
 Normal completion and failed tests run cleanup. A forcibly killed process may leave a disposable database; confirm its generated name and that no test process uses it before administrator removal. Never expose test administrator credentials to the web process. CI starts a local PostgreSQL 18 service and runs the same integration command; hosted execution remains pending while no Git remote is configured.
 
+`test:e2e` uses the same harness for the production browser suite. The Next.js process receives the disposable runtime URL and an ephemeral authentication secret. The launcher retains the administrator connection for cleanup.
+
 ## Verification and boundaries
 
 The suite covers fresh/repeated migrations, runtime privileges, protected Inbox/default preferences, composite ownership, title/state/deadline checks, missing/other-owner 404s, ETag preconditions, concurrent edits, parameterized SQL, redacted audit records, nested-write failure rollback, and transactional cascades. See [implementation evidence](../docs/implementation-evidence.md).
 
-Authorization lives in server-only services/repositories: every resource query includes the authenticated owner. The runtime database identity is shared across owners; row-level security is not installed. Never expose this role to browsers or accept an owner from client JSON. Composite foreign keys stop inconsistent relationships; they do not replace authorization. M04 adds session/Origin/CSRF and public routes; M06/M08 deliver task/list lifecycle and cycle-safe hierarchy services; M07 implements calendar resolution. Date/time shape constraints do not prove that a stored instant matches its wall time under the approved DST policy.
+Server-only services derive the owner from the verified session and qualify resource queries by owner. The database runtime role is shared across accounts. Composite foreign keys enforce consistent ownership across related rows. M06 and M08 deliver task and list lifecycle and cycle-safe hierarchy services. M07 implements calendar resolution for the approved DST policy.

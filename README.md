@@ -1,6 +1,6 @@
 # Task Management App
 
-Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). M03 adds a responsive Vietnamese and English shell preview with sample tasks, an editor, and interface states. Account and task data will arrive in later milestones.
+Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Register, log in, and manage your profile in Vietnamese or English. Task management starts in M06.
 
 ## Local setup
 
@@ -15,7 +15,7 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) to review the shell. You can run `npm run dev -- --webpack` on its own after installing dependencies because the preview uses local sample data. The full setup creates or upgrades `.env` while preserving custom values. Docker publishes PostgreSQL on localhost:5433. See [database setup](database/README.md) for custom connections. Keep `.env` out of Git.
+Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell preview](http://localhost:3000/preview) uses sample data and works with `npm run dev -- --webpack` after installing dependencies. Setup creates or upgrades `.env` while preserving custom values and generates a local `AUTH_SECRET` when missing. If you change the host or port, set `APP_ORIGIN` to match the address you use in the browser. Docker publishes PostgreSQL on localhost:5433. See [database setup](database/README.md) for custom connections. Keep `.env` out of Git.
 
 `npm run db:down` stops services and retains the volume. For Docker errors, start Docker Desktop's Linux engine and rerun `npm run db:up`. M02 adds seven application tables and a versioned migration; runtime and migration roles are separate.
 
@@ -29,7 +29,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`check` runs ESLint, route type generation, strict TypeScript, handoff validation, generated OpenAPI drift checks, and Prettier. `test:unit` covers API, environment, and localization contracts. `test:integration` creates and removes its own random local database to test migrations, constraints, ownership, concurrency, and rollback. `test:e2e` builds and serves on port 3100 and checks the production shell at 360px, 768px, and desktop widths.
+`check` runs ESLint, route type generation, strict TypeScript, handoff validation, generated OpenAPI drift checks, and Prettier. `test:unit` covers API, environment, and localization contracts. `test:integration` and `test:e2e` each provision and remove a disposable local PostgreSQL database. The browser suite serves a production build on port 3100 and checks the account flows and shell at 360px, 768px, and desktop widths.
 
 Production builds explicitly use Next.js's supported Webpack option. On the verified Windows environment, Turbopack's CSS subprocess exits before connecting, even after a clean install and outside the sandbox. Use a normal host terminal for build/browser and Docker checks: the restricted Codex sandbox also blocks a prerender directory operation and Docker access. Development still defaults to Turbopack; if it encounters the same subprocess error, use `npm run dev -- --webpack`. See [M01 evidence](docs/implementation-evidence.md) for diagnosis, exact results, and prerequisites.
 
@@ -45,18 +45,18 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 | Path                           | Responsibility                                                              |
 | ------------------------------ | --------------------------------------------------------------------------- |
-| `src/app/`                     | Next.js App Router shell; future UI and `/api/v1` route adapters            |
-| `src/server/`                  | Boundary reserved for server-only application and data services             |
+| `src/app/`                     | Next.js pages and `/api/v1` account route adapters                          |
+| `src/server/`                  | Server-only application and data services                                   |
 | `src/messages/`                | Runtime Vietnamese and English catalogs and formatters                      |
 | `database/`                    | Physical schema, restricted-role provisioning, and versioned SQL migrations |
 | `workers/`                     | Independent background worker design; no scheduler yet                      |
-| `tests/e2e/`                   | Production browser smoke and shell interaction checks                       |
+| `tests/e2e/`                   | Production browser account flows and shell interaction checks               |
 | `docs/planning-documentation/` | Product baseline and evidence-linked handoff checklist                      |
 | `docs/pre-development/`        | Prepared engineering/UX/QA drafts and remaining approval/capacity inputs    |
 | `docs/project-setup.md`        | Technical setup choices, review findings, and implementation gates          |
 
-Read [the setup review](docs/project-setup.md) before beginning a feature. The SRS governs business behavior; [physical schema](database/schema.md) and [API foundation contracts](docs/api-foundations.md) record the implemented M02 subset. Future logical/API proposals remain design direction.
+The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. M00–M03 are complete with [recorded evidence](docs/implementation-evidence.md). M04, accounts and sessions, is next.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M04. Account email and password recovery follow in M05.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

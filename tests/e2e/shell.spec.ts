@@ -77,7 +77,7 @@ async function noOverflow(page: Page) {
 test("language survives reload and leaves the current preview view selected", async ({
   page,
 }) => {
-  await page.goto("/?view=upcoming");
+  await page.goto("/preview?view=upcoming");
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await setEnglish(page);
   await expect(page.getByRole("heading", { name: "Upcoming" })).toBeVisible();
@@ -99,7 +99,7 @@ for (const locale of ["vi", "en"] as const) {
     page,
     viewport,
   }) => {
-    await page.goto("/");
+    await page.goto("/preview");
     if (locale === "en") await setEnglish(page);
     await expect(
       page.getByRole("heading", { name: t.inbox, level: 1 }),
@@ -160,7 +160,7 @@ for (const locale of ["vi", "en"] as const) {
     page,
     viewport,
   }) => {
-    await page.goto("/");
+    await page.goto("/preview");
     if (locale === "en") await setEnglish(page);
     const sampleRow = page.getByRole("button", { name: new RegExp(t.sample) });
     const row = await sampleRow.boundingBox();
@@ -242,7 +242,7 @@ for (const locale of ["vi", "en"] as const) {
   test(`${locale} loading, empty, retry, conflict and session examples use localized feedback`, async ({
     page,
   }) => {
-    await page.goto("/?view=states");
+    await page.goto("/preview?view=states");
     if (locale === "en") await setEnglish(page);
     await expect(page.getByRole("heading", { name: t.states })).toBeVisible();
     const picker = page.getByRole("combobox", { name: t.state });

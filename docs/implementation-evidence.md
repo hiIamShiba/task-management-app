@@ -141,3 +141,32 @@ Windows 11 with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Web
 The [traceability record](pre-development/test-traceability.json) links this as partial evidence for AT-16 and AT-17. M04 covers sign-in and authenticated preference persistence. Full product-flow checks, screen-reader review, and owner UAT remain pending. Hosted CI awaits a configured remote.
 
 For local review after installing dependencies, run `npm run dev -- --webpack` and open [localhost:3000](http://localhost:3000). Switch languages, open a sample task, and try the editor or the Interface states view. The preview runs without a database connection.
+
+## M04 — Secure accounts and sessions
+
+Completed on 18 November 2026 in Asia/Saigon. Branch `codex/m04-secure-accounts` starts at M03 commit `98c2156`. The code and evidence are in the milestone commit identified below.
+
+```sh
+git log -1 --format=%H --grep="^feat: deliver M04 secure accounts and sessions$"
+```
+
+- Vietnamese and English registration and login, guarded `/app` pages, and safe post-login return paths. The product entry point is `/`. The M03 sample shell moved to `/preview`.
+- Public CSRF, registration, login, logout, and `/me` endpoints. Registration creates the account, Inbox, and default preferences in one database operation. New and existing addresses receive the same acknowledgement without an automatic session.
+- Argon2id password hashing, SHA-256 hashes of opaque session tokens, session rotation and revocation, 24-hour idle and seven-day absolute expiry, exact-origin and CSRF enforcement, and shared PostgreSQL rate limits.
+- Profile preferences for display name, VI/EN language, and validated IANA timezone persist across sessions. The timezone affects calendar and automation behavior from M07 onward. [API and deployment configuration](api-foundations.md)
+
+### Executed verification
+
+Windows 11 and PowerShell with Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Webpack, and PostgreSQL 18 in Docker Desktop. Integration and browser tests each used a disposable PostgreSQL database. The Chromium matrix covered desktop, 768px tablet, and 360px mobile.
+
+| Command                    | Result                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run setup`            | Added local origin and a generated authentication secret. A repeat run preserved the configuration.                                                |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                         |
+| `npm run test:unit`        | 18 passed. Covers shared API contracts and bilingual runtime messages.                                                                             |
+| `npm run test:integration` | 33 passed, including eight M04 tests for registration races, enumeration, session expiry and revocation, CSRF, rate limits, and profile ownership. |
+| `npm run test:e2e`         | 30 passed, including six M04 flows for registration, sign-in, protected return, saved profile, logout, and sign-in in a fresh context.             |
+
+The Argon2id baseline uses 19 MiB per derivation, two passes, one lane, a random 16-byte salt, and a 32-byte tag. After warm-up, eight local serial samples measured 35 ms median and 36 ms p95. Thirty-two samples in groups of four measured 56 ms median and 75 ms p95 with 74 MiB peak process RSS. The application permits four concurrent derivations per process. This benchmark covers the development host. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+
+For local review, use the [setup commands](../README.md#local-setup), then register, log in, and open **Settings** to change the language or timezone. Registration reports that the request was received. M05 adds account-access email, password recovery, and the remaining onboarding checks. [Traceability](pre-development/test-traceability.json) records partial AT-01/02/16/17 coverage. Owner UAT, screen-reader review, and hosted HTTPS verification remain pending.

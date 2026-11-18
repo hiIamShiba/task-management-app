@@ -3,6 +3,25 @@ import type { z } from "zod";
 import { ApiError } from "./errors.ts";
 import { MAX_JSON_BYTES } from "./http.ts";
 
+export async function requireEmptyBody(request: Request): Promise<void> {
+  if (!request.body) return;
+  const reader = request.body.getReader();
+  try {
+    // Next.js supplies a stream even for a POST with zero bytes.
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      if (value.byteLength === 0) continue;
+      await reader.cancel().catch(() => {});
+      throw new ApiError("BAD_REQUEST");
+    }
+  } catch {
+    throw new ApiError("BAD_REQUEST");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function parseJson<T>(
   request: Request,
   schema: z.ZodType<T>,

@@ -11,7 +11,9 @@ export async function setLanguage(formData: FormData) {
     httpOnly: true,
     path: "/",
     sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
+    secure:
+      process.env.APP_ORIGIN?.startsWith("https:") ??
+      process.env.NODE_ENV === "production",
     maxAge: 365 * 24 * 60 * 60,
   });
 }

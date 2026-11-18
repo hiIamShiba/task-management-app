@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAuthHandlers } from "../../src/server/auth/handlers.ts";
@@ -17,6 +17,7 @@ const config = {
   ipHeader: "x-task-client-ip",
 };
 const password = "A different strong phrase 🌿";
+const mailKey = randomBytes(32);
 const address = () => `${randomUUID()}@example.test`;
 const registration = (email: string) => ({
   email,
@@ -32,6 +33,7 @@ describe("M04 accounts against PostgreSQL", () => {
   const routes = createAuthHandlers(
     async () => database.pool,
     () => config,
+    () => mailKey,
   );
 
   beforeAll(async () => {

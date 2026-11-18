@@ -37,6 +37,7 @@ export async function createDisposableDatabase(env) {
   const admin = new pg.Client({ connectionString: config.admin.href });
   let created = false;
   let pool;
+  const connections = new Set();
   try {
     await admin.connect();
     await provisionRoles(admin, config.migration, config.runtime);
@@ -61,6 +62,11 @@ export async function createDisposableDatabase(env) {
       statement_timeout: 10000,
       lock_timeout: 5000,
     });
+    pool.on("connect", (client) => {
+      const ended = new Promise((resolve) => client.once("end", resolve));
+      connections.add(ended);
+      void ended.then(() => connections.delete(ended));
+    });
     return {
       name,
       pool,
@@ -68,6 +74,8 @@ export async function createDisposableDatabase(env) {
       applied: migrations.length,
       async dispose() {
         await pool.end();
+        // pg-pool can finish before the sockets have disconnected on the server.
+        await Promise.all(connections);
         await dropCreatedDatabase();
         await admin.end();
       },

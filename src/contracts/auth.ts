@@ -58,4 +58,12 @@ export const loginResultSchema = csrfSchema.extend({ user: meSchema });
 export const registrationResultSchema = z.strictObject({
   message_key: z.literal("auth.checkEmail"),
 });
+export const resetRequestSchema = z.strictObject({ email });
+export const resetConfirmSchema = z.strictObject({
+  token: z.string().regex(/^[\w-]{43}$/),
+  password: password(15),
+});
+export const resetRequestResultSchema = z.strictObject({
+  message_key: z.literal("auth.resetRequested"),
+});
 export type Account = z.infer<typeof meSchema>;

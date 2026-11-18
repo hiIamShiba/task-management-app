@@ -21,7 +21,13 @@ async function expectSuccess(response: Response): Promise<Response> {
 }
 
 export async function sendAccountRequest(
-  path: "auth/login" | "auth/logout" | "auth/register" | "me",
+  path:
+    | "auth/login"
+    | "auth/logout"
+    | "auth/register"
+    | "auth/password-reset/request"
+    | "auth/password-reset/confirm"
+    | "me",
   input?: unknown,
   version?: number,
 ) {
@@ -77,6 +83,7 @@ export function useAccountRequest() {
   return {
     pending,
     run,
+    code: detail?.code,
     message: detail
       ? t(detail.message_key, detail.params)
       : error

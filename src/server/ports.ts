@@ -7,13 +7,19 @@ export interface Calendar {
   localDate(instant: string, timezone: string): string;
   resolve(localDate: string, localTime: string, timezone: string): string;
 }
+export type MailMessage = {
+  to: string;
+  subject: string;
+  text: string;
+  idempotencyKey: string;
+  expiresAt: Date;
+};
+export type MailOutcome = {
+  state: "accepted" | "retryable" | "rejected" | "unknown";
+};
 export interface Mail {
-  send(message: {
-    to: string;
-    subject: string;
-    text: string;
-    idempotencyKey: string;
-  }): Promise<{ reference: string }>;
+  // Use retryable only when the adapter can establish that nothing was accepted.
+  send(message: MailMessage, signal: AbortSignal): Promise<MailOutcome>;
 }
 export interface Push {
   send(message: {

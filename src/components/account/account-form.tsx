@@ -10,10 +10,12 @@ export function AccountForm({
   mode,
   returnTo,
   expired,
+  resetComplete,
 }: {
   mode: "login" | "register";
   returnTo: string;
   expired?: boolean;
+  resetComplete?: boolean;
 }) {
   const { t, locale } = useLanguage();
   const { pending, run, message, fields } = useAccountRequest();
@@ -32,6 +34,7 @@ export function AccountForm({
         >
           {t("auth.registrationReceived")}
         </p>
+        <p>{t("auth.registrationFollowUp")}</p>
         <Link className="button button--primary" href={loginHref}>
           {t("auth.login")}
         </Link>
@@ -66,6 +69,7 @@ export function AccountForm({
       }}
     >
       {expired ? <p role="status">{t("auth.sessionExpired")}</p> : null}
+      {resetComplete ? <p role="status">{t("auth.resetComplete")}</p> : null}
       {registering ? (
         <AccountField
           name="display_name"
@@ -95,6 +99,9 @@ export function AccountForm({
         errors={fields}
         required
       />
+      {!registering ? (
+        <Link href="/forgot-password">{t("auth.forgotPassword")}</Link>
+      ) : null}
       {message ? (
         <p className="account-error" role="alert">
           {message}

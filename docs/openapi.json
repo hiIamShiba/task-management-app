@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.4.0",
-    "description": "Accounts, sessions, profile preferences, and shared resource contracts."
+    "version": "0.5.0",
+    "description": "Accounts, sessions, password recovery, profile preferences, and shared resource contracts."
   },
   "servers": [{ "url": "/api/v1" }],
   "paths": {
@@ -71,7 +71,8 @@
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "429": { "$ref": "#/components/responses/RATE_LIMITED" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/MAIL_UNAVAILABLE" }
         }
       }
     },
@@ -116,6 +117,104 @@
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "429": { "$ref": "#/components/responses/RATE_LIMITED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
+    "/auth/password-reset/request": {
+      "post": {
+        "summary": "Accept a password recovery request",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordResetRequest" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Same acceptance for known and unknown addresses",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasswordResetRequestResult"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "429": { "$ref": "#/components/responses/RATE_LIMITED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/MAIL_UNAVAILABLE" }
+        }
+      }
+    },
+    "/auth/password-reset/confirm": {
+      "post": {
+        "summary": "Consume a one-use reset token, replace the password, and revoke sessions",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/PasswordResetConfirm" }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Password replaced and all account sessions revoked",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": {
+            "description": "Invalid request or expired, used, or unrecognized reset link",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
           "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
         }
       }
@@ -747,6 +846,34 @@
         "required": ["message_key"],
         "additionalProperties": false
       },
+      "PasswordResetRequest": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "email": { "format": "email", "type": "string", "maxLength": 320 }
+        },
+        "required": ["email"],
+        "additionalProperties": false
+      },
+      "PasswordResetRequestResult": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "message_key": { "type": "string", "const": "auth.resetRequested" }
+        },
+        "required": ["message_key"],
+        "additionalProperties": false
+      },
+      "PasswordResetConfirm": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "token": { "type": "string", "pattern": "^[\\w-]{43}$" },
+          "password": { "type": "string", "minLength": 15, "maxLength": 128 }
+        },
+        "required": ["token", "password"],
+        "additionalProperties": false
+      },
       "Error": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -767,9 +894,11 @@
                   "PAYLOAD_TOO_LARGE",
                   "UNSUPPORTED_MEDIA_TYPE",
                   "VALIDATION_ERROR",
+                  "RESET_LINK_INVALID",
                   "PRECONDITION_REQUIRED",
                   "RATE_LIMITED",
-                  "INTERNAL_ERROR"
+                  "INTERNAL_ERROR",
+                  "MAIL_UNAVAILABLE"
                 ]
               },
               "message_key": {
@@ -785,9 +914,11 @@
                   "error.requestTooLarge",
                   "error.unsupportedMediaType",
                   "error.validation",
+                  "auth.resetInvalid",
                   "error.preconditionRequired",
                   "error.rateLimited",
-                  "error.generic"
+                  "error.generic",
+                  "auth.mailUnavailable"
                 ]
               },
               "params": {
@@ -954,6 +1085,18 @@
           }
         }
       },
+      "RESET_LINK_INVALID": {
+        "description": "422 auth.resetInvalid",
+        "headers": {
+          "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
+          "Cache-Control": { "schema": { "const": "no-store" } }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
       "PRECONDITION_REQUIRED": {
         "description": "428 error.preconditionRequired",
         "headers": {
@@ -981,6 +1124,18 @@
       },
       "INTERNAL_ERROR": {
         "description": "500 error.generic",
+        "headers": {
+          "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
+          "Cache-Control": { "schema": { "const": "no-store" } }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "MAIL_UNAVAILABLE": {
+        "description": "503 auth.mailUnavailable",
         "headers": {
           "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
           "Cache-Control": { "schema": { "const": "no-store" } }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "coverage_plan_only",
+  "status": "partial_coverage",
   "stories": [
     {
       "id": "US-01",
@@ -31,12 +31,15 @@
       "decisions": ["D-01"],
       "check_id": "AT-02",
       "levels": ["integration", "api", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/auth.test.ts",
         "tests/integration/account-onboarding.test.ts",
         "tests/e2e/account-recovery.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md",
+      "follow_up": "M17 verifies mailbox receipt with the chosen external provider. Owner UAT remains at M18.",
       "assertions": [
         "Valid registration persists a password hash and exactly one Inbox; invalid email and password are rejected.",
         "Concurrent duplicate registrations cannot create duplicate accounts; public responses do not enumerate accounts.",
@@ -353,6 +356,16 @@
     }
   ],
   "infrastructure_checks": [
+    {
+      "id": "M05-ACCOUNT-MAIL",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/account-onboarding.test.ts",
+        "tests/e2e/account-recovery.spec.ts"
+      ],
+      "scope": "AT-02 and partial AT-01, AT-16, and AT-17. Verifies encrypted durable enqueue, rollback, token expiry and concurrent consumption, session revocation, localized recovery, and the local dispatcher with mail acceptance, retry exhaustion, expiration, and lease ambiguity.",
+      "evidence": "docs/implementation-evidence.md"
+    },
     {
       "id": "M04-ACCOUNTS",
       "status": "implemented",

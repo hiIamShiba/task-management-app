@@ -12,7 +12,7 @@ export async function reserveAttempt(
   db: Pool,
   config: AuthConfig,
   headers: Headers,
-  action: "login" | "register",
+  action: "login" | "register" | "password-reset",
   email: string,
 ): Promise<Attempt[]> {
   const clientIp = config.ipHeader ? headers.get(config.ipHeader) : "127.0.0.1";

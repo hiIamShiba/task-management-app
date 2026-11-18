@@ -170,3 +170,31 @@ Windows 11 and PowerShell with Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with 
 The Argon2id baseline uses 19 MiB per derivation, two passes, one lane, a random 16-byte salt, and a 32-byte tag. After warm-up, eight local serial samples measured 35 ms median and 36 ms p95. Thirty-two samples in groups of four measured 56 ms median and 75 ms p95 with 74 MiB peak process RSS. The application permits four concurrent derivations per process. This benchmark covers the development host. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 
 For local review, use the [setup commands](../README.md#local-setup), then register, log in, and open **Settings** to change the language or timezone. Registration reports that the request was received. M05 adds account-access email, password recovery, and the remaining onboarding checks. [Traceability](pre-development/test-traceability.json) records partial AT-01/02/16/17 coverage. Owner UAT, screen-reader review, and hosted HTTPS verification remain pending.
+
+## M05 — Password recovery and durable account email
+
+Completed on 19 November 2026 in Asia/Saigon. Branch `codex/m05-password-recovery` starts at M04 commit `77d9407`. The code and evidence are in the milestone commit identified below.
+
+```sh
+git log -1 --format=%H --grep="^feat: deliver M05 password recovery and account email$"
+```
+
+- New and repeat registrations receive the same public acknowledgement. Vietnamese and English welcome, account-access, and reset emails use the saved account language. Account creation and token issuance commit with their encrypted mail jobs.
+- Recovery uses 30-minute one-use tokens. Confirmation replaces the password, invalidates outstanding reset links, and revokes every session for the account in one transaction. The login path rechecks the verified password hash under the same owner lock.
+- The independent dispatcher captures local mail, retries confirmed temporary failures, tracks uncertain acceptance, and clears terminal job payloads. [Worker and provider configuration](../workers/README.md)
+
+### Executed verification
+
+Windows 11 with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Webpack, and PostgreSQL 18 in Docker Desktop. Tests used disposable PostgreSQL databases. Production Chromium ran at desktop, 768px tablet, and 360px mobile widths.
+
+| Command                    | Result                                                                                                                                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run setup`            | Generated the local outbox key and preserved it on a repeat run.                                                                                                              |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                    |
+| `npm run test:unit`        | 18 passed.                                                                                                                                                                    |
+| `npm run test:integration` | 40 passed, including seven M05 cases for queue durability, rollback, normalized recovery requests, token expiry, session revocation, retry exhaustion, and lease ambiguity.   |
+| `npm run test:e2e`         | 36 passed, including six M05 recovery flows that opened links captured by the local worker, reset passwords, verified session revocation, and exercised the used-link screen. |
+
+[AT-02](pre-development/test-traceability.json) has executable coverage across the [account integration suite](../tests/integration/account-onboarding.test.ts) and [browser recovery suite](../tests/e2e/account-recovery.spec.ts). Browser checks cover both languages, confirmation focus, horizontal overflow, reset URL cleanup, and the referrer policy. Real mailbox delivery and hosted HTTPS remain for M17. Full screen-reader review and owner UAT remain for M16 and M18.
+
+For local review, run the [setup commands](../README.md#local-setup) and start `npm run mail:dispatch -- --watch`. Register, sign in, and request a reset using **Forgot password?** in a private window. Open the corresponding capture under `.local-mail/`. Use its link to reset the password, then sign in with the new password and check that the old session and reset link have expired.

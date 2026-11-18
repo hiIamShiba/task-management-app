@@ -5,11 +5,14 @@ import {
   loginSchema,
   mePatchSchema,
   registrationSchema,
+  resetConfirmSchema,
+  resetRequestSchema,
 } from "../../contracts/auth.ts";
 import { parseJson, requireEmptyBody } from "../api/body.ts";
 import { ApiError } from "../api/errors.ts";
 import { handleApi, jsonResponse } from "../api/http.ts";
 import { getPool } from "../db/pool.ts";
+import { readMailKey } from "../mail/outbox.ts";
 import {
   createSession,
   findCredentials,
@@ -23,6 +26,7 @@ import {
 import { readAuthConfig, type AuthConfig } from "./config.ts";
 import { csrfCookie, sessionCookie, setAuthCookie } from "./cookies.ts";
 import { verifyPassword } from "./password.ts";
+import { requestPasswordReset, resetPassword } from "./password-reset.ts";
 import { refundAttempt, reserveAttempt } from "./rate-limit.ts";
 import {
   anonymousMaxAge,
@@ -65,6 +69,7 @@ type AuthHandler = (
 export function createAuthHandlers(
   db: () => Promise<Pool>,
   getConfig = readAuthConfig,
+  getMailKey = readMailKey,
 ) {
   const route = (handler: AuthHandler) => (request: NextRequest) =>
     handleApi(request, async () => handler(request, getConfig()));
@@ -93,6 +98,15 @@ export function createAuthHandlers(
     const session = await loadSession(pool, token, config.secret, touch);
     if (!session) throw new ApiError("UNAUTHORIZED");
     return { pool, token, session };
+  }
+
+  async function queueAccountMail(action: (mailKey: Buffer) => Promise<void>) {
+    try {
+      await action(getMailKey());
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError("MAIL_UNAVAILABLE");
+    }
   }
 
   return {
@@ -129,8 +143,30 @@ export function createAuthHandlers(
         "register",
         input.email,
       );
-      await registerAccount(pool, input);
+      await queueAccountMail((key) => registerAccount(pool, input, key));
       return jsonResponse({ message_key: "auth.checkEmail" }, 202);
+    }),
+    requestReset: route(async (request, config) => {
+      await requireCsrf(request, config);
+      const { email } = await parseJson(request, resetRequestSchema);
+      const pool = await db();
+      await reserveAttempt(
+        pool,
+        config,
+        request.headers,
+        "password-reset",
+        email,
+      );
+      await queueAccountMail((key) => requestPasswordReset(pool, email, key));
+      return jsonResponse({ message_key: "auth.resetRequested" }, 202);
+    }),
+    confirmReset: route(async (request, config) => {
+      await requireCsrf(request, config);
+      const input = await parseJson(request, resetConfirmSchema);
+      await resetPassword(await db(), input.token, input.password);
+      const response = new Response(null, { status: 204 });
+      setAuthCookie(response, config, "session", "", 0);
+      return response;
     }),
     login: route(async (request, config) => {
       const previous = await requireCsrf(request, config);
@@ -150,14 +186,15 @@ export function createAuthHandlers(
       );
       if (!credentials || !valid) throw new ApiError("INVALID_CREDENTIALS");
       await refundAttempt(pool, attempts);
-      const { token, csrf } = await createSession(
+      const { user, token, csrf } = await createSession(
         pool,
         credentials.user.id,
+        credentials.passwordHash,
         config.secret,
         previous,
       );
       const response = jsonResponse({
-        user: credentials.user,
+        user,
         csrf_token: csrf,
       });
       setAuthCookie(response, config, "session", token, sessionMaxAge);
@@ -166,7 +203,7 @@ export function createAuthHandlers(
         response,
         config,
         "locale",
-        credentials.user.locale,
+        user.locale,
         365 * 24 * 60 * 60,
       );
       return response;

@@ -33,7 +33,7 @@ describe("M02 real PostgreSQL foundations", () => {
 
   it("applies migrations to an empty random database, then does nothing on repeat", async () => {
     expect(database.name).toMatch(/^task_app_test_[a-f0-9]{32}$/);
-    expect(database.applied).toBe(1);
+    expect(database.applied).toBe(2);
     expect(await migrate(database.migrationUrl)).toHaveLength(0);
     expect(
       (await db().query("SELECT current_database() AS name")).rows[0].name,
@@ -45,7 +45,9 @@ describe("M02 real PostgreSQL foundations", () => {
       "audit_events",
       "auth_rate_limit_buckets",
       "auth_sessions",
+      "email_jobs",
       "notification_preferences",
+      "password_reset_tokens",
       "task_lists",
       "tasks",
       "users",

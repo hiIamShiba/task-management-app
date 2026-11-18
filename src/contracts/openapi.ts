@@ -7,6 +7,9 @@ import {
   meSchema,
   registrationResultSchema,
   registrationSchema,
+  resetConfirmSchema,
+  resetRequestResultSchema,
+  resetRequestSchema,
 } from "./auth.ts";
 import { errorDefinitions, errorEnvelopeSchema } from "./errors.ts";
 import type { ErrorCode } from "./errors.ts";
@@ -57,9 +60,9 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.4.0",
+      version: "0.5.0",
       description:
-        "Accounts, sessions, profile preferences, and shared resource contracts.",
+        "Accounts, sessions, password recovery, profile preferences, and shared resource contracts.",
     },
     servers: [{ url: "/api/v1" }],
     paths: {
@@ -91,6 +94,7 @@ export function generateOpenApi() {
               "FORBIDDEN",
               "RATE_LIMITED",
               "INTERNAL_ERROR",
+              "MAIL_UNAVAILABLE",
             ),
           },
         },
@@ -111,6 +115,48 @@ export function generateOpenApi() {
               "FORBIDDEN",
               "RATE_LIMITED",
               "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/auth/password-reset/request": {
+        post: {
+          summary: "Accept a password recovery request",
+          parameters: [csrf],
+          requestBody: body("PasswordResetRequest"),
+          responses: {
+            202: response(
+              "Same acceptance for known and unknown addresses",
+              "PasswordResetRequestResult",
+            ),
+            ...errors(
+              ...jsonErrors,
+              "FORBIDDEN",
+              "RATE_LIMITED",
+              "INTERNAL_ERROR",
+              "MAIL_UNAVAILABLE",
+            ),
+          },
+        },
+      },
+      "/auth/password-reset/confirm": {
+        post: {
+          summary:
+            "Consume a one-use reset token, replace the password, and revoke sessions",
+          parameters: [csrf],
+          requestBody: body("PasswordResetConfirm"),
+          responses: {
+            204: response("Password replaced and all account sessions revoked"),
+            ...errors(
+              "BAD_REQUEST",
+              "PAYLOAD_TOO_LARGE",
+              "UNSUPPORTED_MEDIA_TYPE",
+              "FORBIDDEN",
+              "INTERNAL_ERROR",
+            ),
+            422: response(
+              "Invalid request or expired, used, or unrecognized reset link",
+              "Error",
             ),
           },
         },
@@ -202,6 +248,9 @@ export function generateOpenApi() {
           MePatch: mePatchSchema,
           Registration: registrationSchema,
           RegistrationResult: registrationResultSchema,
+          PasswordResetRequest: resetRequestSchema,
+          PasswordResetRequestResult: resetRequestResultSchema,
+          PasswordResetConfirm: resetConfirmSchema,
           Error: errorEnvelopeSchema,
         }).map(([name, schema]) => [
           name,

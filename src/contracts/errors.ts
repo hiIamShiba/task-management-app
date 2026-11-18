@@ -11,9 +11,11 @@ export const errorDefinitions = {
   PAYLOAD_TOO_LARGE: [413, "error.requestTooLarge"],
   UNSUPPORTED_MEDIA_TYPE: [415, "error.unsupportedMediaType"],
   VALIDATION_ERROR: [422, "error.validation"],
+  RESET_LINK_INVALID: [422, "auth.resetInvalid"],
   PRECONDITION_REQUIRED: [428, "error.preconditionRequired"],
   RATE_LIMITED: [429, "error.rateLimited"],
   INTERNAL_ERROR: [500, "error.generic"],
+  MAIL_UNAVAILABLE: [503, "auth.mailUnavailable"],
 } as const;
 
 export type ErrorCode = keyof typeof errorDefinitions;

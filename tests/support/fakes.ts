@@ -27,11 +27,10 @@ export class FakeCalendar implements Calendar {
 }
 export class FakeMail implements Mail {
   readonly sent: Parameters<Mail["send"]>[0][] = [];
-  failure?: Error;
+  result: Awaited<ReturnType<Mail["send"]>> = { state: "accepted" };
   async send(message: Parameters<Mail["send"]>[0]) {
-    if (this.failure) throw this.failure;
     this.sent.push(structuredClone(message));
-    return { reference: `fake-mail-${this.sent.length}` };
+    return this.result;
   }
 }
 export class FakePush implements Push {

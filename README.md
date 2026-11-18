@@ -1,6 +1,6 @@
 # Task Management App
 
-Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Register, log in, and manage your profile in Vietnamese or English. Task management starts in M06.
+Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Register, log in, recover your password, and manage your profile in Vietnamese or English. Task management starts in M06.
 
 ## Local setup
 
@@ -15,9 +15,11 @@ npm run db:migrate
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell preview](http://localhost:3000/preview) uses sample data and works with `npm run dev -- --webpack` after installing dependencies. Setup creates or upgrades `.env` while preserving custom values and generates a local `AUTH_SECRET` when missing. If you change the host or port, set `APP_ORIGIN` to match the address you use in the browser. Docker publishes PostgreSQL on localhost:5433. See [database setup](database/README.md) for custom connections. Keep `.env` out of Git.
+Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell preview](http://localhost:3000/preview) uses sample data and works with `npm run dev -- --webpack` after installing dependencies. Setup creates or upgrades `.env` and generates separate local `AUTH_SECRET` and `MAIL_OUTBOX_KEY` values when missing. If you change the host or port, set `APP_ORIGIN` to match the address you use in the browser. Docker publishes PostgreSQL on localhost:5433. See [database setup](database/README.md) for custom connections. Keep `.env` out of Git.
 
 `npm run db:down` stops services and retains the volume. For Docker errors, start Docker Desktop's Linux engine and rerun `npm run db:up`. M02 adds seven application tables and a versioned migration; runtime and migration roles are separate.
+
+Run `npm run mail:dispatch -- --watch` in a second terminal to capture account mail locally. Register or choose **Forgot password?** on the login page, then open the matching JSON capture under `.local-mail/`. Open the reset link from its `text` field to choose a new password. [Account mail worker](workers/README.md)
 
 ## Verification
 
@@ -33,7 +35,7 @@ npm run test:e2e
 
 Production builds explicitly use Next.js's supported Webpack option. On the verified Windows environment, Turbopack's CSS subprocess exits before connecting, even after a clean install and outside the sandbox. Use a normal host terminal for build/browser and Docker checks: the restricted Codex sandbox also blocks a prerender directory operation and Docker access. Development still defaults to Turbopack; if it encounters the same subprocess error, use `npm run dev -- --webpack`. See [M01 evidence](docs/implementation-evidence.md) for diagnosis, exact results, and prerequisites.
 
-Vitest uses UTC and separate unit/integration patterns; empty suites now fail. The GitHub Actions workflow supplies PostgreSQL 18 and runs both suites plus production browser smoke checks. Hosted execution remains unverified because no remote is configured. No complete business story/UAT is claimed by foundation tests.
+Vitest uses UTC and separate unit and integration patterns. The GitHub Actions workflow supplies PostgreSQL 18 and runs both suites plus production browser checks. Hosted CI awaits a configured Git remote. Owner UAT is tracked in the implementation plan.
 
 `npm run format` formats source, setup files, and handoff addenda. The original planning documents are excluded from automatic reformatting; their checklist/index have targeted handoff-status updates while confirmed decisions are preserved.
 
@@ -49,7 +51,7 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 | `src/server/`                  | Server-only application and data services                                   |
 | `src/messages/`                | Runtime Vietnamese and English catalogs and formatters                      |
 | `database/`                    | Physical schema, restricted-role provisioning, and versioned SQL migrations |
-| `workers/`                     | Independent background worker design; no scheduler yet                      |
+| `workers/`                     | Independent account mail dispatcher and future automation boundary          |
 | `tests/e2e/`                   | Production browser account flows and shell interaction checks               |
 | `docs/planning-documentation/` | Product baseline and evidence-linked handoff checklist                      |
 | `docs/pre-development/`        | Prepared engineering/UX/QA drafts and remaining approval/capacity inputs    |
@@ -57,6 +59,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M04. Account email and password recovery follow in M05.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M05.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

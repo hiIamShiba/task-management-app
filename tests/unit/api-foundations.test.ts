@@ -239,6 +239,8 @@ describe("concurrency and pagination contracts", () => {
       "/auth/csrf",
       "/auth/register",
       "/auth/login",
+      "/auth/password-reset/request",
+      "/auth/password-reset/confirm",
       "/auth/logout",
       "/me",
     ]);

@@ -32,14 +32,16 @@ for (const key of [
   if (!hasKey(key))
     current += `\n${example.match(new RegExp(`^${key}=.*$`, "m"))[0]}\n`;
 }
-const emptyAuthSecret = /^(AUTH_SECRET=)[ \t]*(\r?)$/m;
-if (!hasKey("AUTH_SECRET")) current += "\nAUTH_SECRET=\n";
-if (emptyAuthSecret.test(current)) {
-  const secret = randomBytes(32).toString("hex");
-  current = current.replace(
-    emptyAuthSecret,
-    (_, key, tail) => `${key}${secret}${tail}`,
-  );
+for (const key of ["AUTH_SECRET", "MAIL_OUTBOX_KEY"]) {
+  if (!hasKey(key)) current += `\n${key}=\n`;
+  const emptySecret = new RegExp(`^(${key}=)[ \\t]*(\\r?)$`, "m");
+  if (emptySecret.test(current)) {
+    const secret = randomBytes(32).toString("hex");
+    current = current.replace(
+      emptySecret,
+      (_, prefix, tail) => `${prefix}${secret}${tail}`,
+    );
+  }
 }
 if (current !== original) {
   await writeFile(target, current);

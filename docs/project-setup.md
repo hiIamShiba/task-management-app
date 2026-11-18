@@ -65,7 +65,7 @@ No P0 business scenario is claimed complete by the setup smoke tests. CI will ne
 
 ## Setup verification
 
-The [implementation evidence](implementation-evidence.md) records checks through M04 for account flows, the Webpack production shell, Vietnamese and English resources, desktop through 360px Chromium layouts, and isolated PostgreSQL integration. See [physical schema](../database/schema.md) and [API contracts](api-foundations.md) for implemented server behavior. Hosted CI awaits a Git remote. Full story and UAT suites are pending.
+The [implementation evidence](implementation-evidence.md) records checks through M05 for account recovery with local mail, the Webpack production shell, Vietnamese and English resources, desktop through 360px Chromium layouts, and isolated PostgreSQL integration. The [physical schema](../database/schema.md) and [API contracts](api-foundations.md) describe the current server behavior. Hosted CI awaits a Git remote and owner UAT remains pending.
 
 The following is the **historical initial setup verification on 17 November 2026**, not the latest result. It was verified locally on Windows with Node.js 24.11.0 and npm 11.6.1:
 

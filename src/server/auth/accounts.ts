@@ -10,6 +10,7 @@ import type {
 import { ApiError } from "../api/errors.ts";
 import { requireVersion } from "../api/preconditions.ts";
 import { withOwnerTransaction, withTransaction } from "../db/transaction.ts";
+import { enqueueMail } from "../mail/outbox.ts";
 import { hashPassword } from "./password.ts";
 import {
   equalToken,
@@ -75,24 +76,49 @@ async function validateTimezone(
 export async function registerAccount(
   db: Pool,
   input: z.infer<typeof registrationSchema>,
+  mailKey: Buffer,
 ): Promise<void> {
   const [timezone, password] = await Promise.all([
     validateTimezone(db, input.timezone),
     hashPassword(input.password),
   ]);
-  // users_initialize creates the protected Inbox and default preferences in this insert.
-  await db.query(
-    `INSERT INTO app.users (id, email, password_hash, display_name, locale, timezone)
-      VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (email) DO NOTHING`,
-    [
-      randomUUID(),
-      input.email,
-      password,
-      input.display_name,
-      input.locale,
-      timezone,
-    ],
-  );
+  await withTransaction(db, async (client) => {
+    // users_initialize creates the Inbox and preferences in this same transaction.
+    const {
+      rows: [created],
+    } = await client.query<Pick<Account, "id" | "locale">>(
+      `INSERT INTO app.users (id, email, password_hash, display_name, locale, timezone)
+        VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (email) DO NOTHING
+        RETURNING id, locale`,
+      [
+        randomUUID(),
+        input.email,
+        password,
+        input.display_name,
+        input.locale,
+        timezone,
+      ],
+    );
+    // A fresh snapshot sees the winner when a concurrent insert caused the conflict.
+    const account =
+      created ??
+      (
+        await client.query<Pick<Account, "id" | "locale">>(
+          "SELECT id, locale FROM app.users WHERE email = $1",
+          [input.email],
+        )
+      ).rows[0];
+    await enqueueMail(
+      client,
+      mailKey,
+      account.id,
+      created ? "welcome" : "account_access",
+      {
+        to: input.email,
+        locale: account.locale,
+      },
+    );
+  });
 }
 
 export async function findCredentials(db: Pool, email: string) {
@@ -113,20 +139,30 @@ export const sessionCsrf = (secret: string, token: string) =>
 export async function createSession(
   db: Pool,
   userId: string,
+  passwordHash: string,
   secret: string,
   previous?: string,
 ) {
   const token = randomToken();
   const csrf = sessionCsrf(secret, token);
-  await withTransaction(db, async (client) => {
+  const user = await withOwnerTransaction(db, userId, async (client) => {
+    // Recheck under the same owner lock used by password reset.
+    const {
+      rows: [account],
+    } = await client.query<Account>(
+      `SELECT ${accountColumns} FROM app.users WHERE id = $1 AND password_hash = $2`,
+      [userId, passwordHash],
+    );
+    if (!account) throw new ApiError("INVALID_CREDENTIALS");
     if (previous) await revokeSession(client, previous);
     await client.query(
       `INSERT INTO app.auth_sessions (id, user_id, token_hash, csrf_hash, expires_at)
       VALUES ($1, $2, $3, $4, transaction_timestamp() + interval '168 hours')`,
       [randomUUID(), userId, tokenHash(token), tokenHash(csrf)],
     );
+    return account;
   });
-  return { token, csrf };
+  return { user, token, csrf };
 }
 
 export async function revokeSession(

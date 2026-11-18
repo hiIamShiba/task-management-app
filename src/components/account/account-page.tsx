@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { Icon } from "@/components/shell/icon";
 import { LanguageSwitch } from "@/components/shell/language-switch";
@@ -15,13 +16,34 @@ export async function AccountPage({
   mode,
   returnTo: target,
   expired,
+  resetComplete,
 }: {
   mode: "login" | "register";
   returnTo: unknown;
   expired?: boolean;
+  resetComplete?: boolean;
 }) {
   const returnTo = safeReturnPath(target);
   if (await getPageSession()) redirect(returnTo);
+  return (
+    <AccountLayout title={mode === "login" ? "auth.login" : "auth.register"}>
+      <AccountForm
+        mode={mode}
+        returnTo={returnTo}
+        expired={expired}
+        resetComplete={resetComplete}
+      />
+    </AccountLayout>
+  );
+}
+
+export async function AccountLayout({
+  title,
+  children,
+}: {
+  title: MessageKey;
+  children: ReactNode;
+}) {
   const copy = catalogs[await getRequestLocale()];
   return (
     <div className="account-layout">
@@ -38,8 +60,8 @@ export async function AccountPage({
         <LanguageSwitch />
       </header>
       <main className="account-panel" id="main-content" tabIndex={-1}>
-        <h1>{copy[mode === "login" ? "auth.login" : "auth.register"]}</h1>
-        <AccountForm mode={mode} returnTo={returnTo} expired={expired} />
+        <h1>{copy[title]}</h1>
+        {children}
       </main>
     </div>
   );

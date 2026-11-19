@@ -227,3 +227,19 @@ Windows with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Webpac
 [AT-03](pre-development/test-traceability.json) has executable coverage. The [integration suite](../tests/integration/task-lists.test.ts) and [browser suite](../tests/e2e/task-lists.spec.ts) also cover core AT-07 and portions of AT-01, AT-04, AT-16, and AT-17. Deadline editing starts in M07, subtask creation in M08, and automation cancellation and race verification in M11–M15. Full screen-reader review and owner UAT remain at M16 and M18.
 
 For local review, run the [setup commands](../README.md#local-setup), including `npm run db:migrate`. Sign in, add a task from Inbox, create a list, and open the task to edit and move it. Return to the custom list, open **Delete list**, and review the task count before confirming. The app returns to Inbox after the deletion commits.
+
+## M07 — Deadlines and timezones
+
+Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m07-deadlines-timezones` starts from fixes commit `332d5ee`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M07 deadlines and timezones$"`.
+
+| Verification               | Result                                                                                                                                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run test:unit`        | 25 passed. Fixed fixtures cover gaps and overlaps in New York and Berlin, Vietnam midnight, a 23-hour day and a skipped calendar date. [Calendar tests](../tests/unit/calendar.test.ts)                                                                                                    |
+| `npm run test:integration` | 55 passed on disposable PostgreSQL databases. Route tests verify validation, clearing, timezone changes, stale writes, revision increments and immutable occurrence boundaries. [Task API tests](../tests/integration/task-lists.test.ts)                                                  |
+| `npm run test:e2e`         | Production Webpack build and 42 Chromium tests passed. Vietnamese and English Inbox rows became overdue across local midnight while open. Editors saved timed, date-only and cleared deadlines on desktop, 768px tablet and 360px mobile. [Browser tests](../tests/e2e/task-lists.spec.ts) |
+| `npm run db:migrate`       | Applied one migration to the local development database. The integration suite also verified a fresh installation and a repeat migration.                                                                                                                                                  |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift and formatting passed.                                                                                                                                                                                                  |
+
+To review, open a task in Inbox and give it a due date. Add a time, save, then change the profile timezone. The row shows its recorded zone. Clear its time to make it due through the end of the selected day in the new profile zone. [Deadline API](api-foundations.md#deadlines)
+
+Automated coverage includes the deadline portions of AT-04 and scenarios UAT-04/24. M14 covers reminder selection, cancellation and dispatch. Owner UAT remains scheduled for M18.

@@ -12,7 +12,7 @@ Registration accepts new and existing email addresses with the same `202` envelo
 
 `POST /auth/password-reset/confirm` accepts `{token,password}` and returns `204` after committing the password replacement, revoking all account sessions, and closing outstanding reset links. The token expires 30 minutes after issuance. A used, expired, or unrecognized token returns `422` with `RESET_LINK_INVALID`. On the website, the reset link carries its token in the browser fragment. The page removes that fragment from the current history entry and sends the token only in the confirmation request body. The reset page sends `Referrer-Policy: no-referrer`. [Account mail worker](../workers/README.md)
 
-`GET /me` reads the signed-in account. Use its ETag as `If-Match` on `PATCH /me` to change the display name, language, or IANA timezone. The server uses the verified session to choose the account. A saved locale takes precedence over the anonymous language cookie. Timezone-driven schedule changes follow in M07.
+`GET /me` reads the signed-in account. Use its ETag as `If-Match` on `PATCH /me` to change the display name, language, or IANA timezone. The server uses the verified session to choose the account. A saved locale takes precedence over the anonymous language cookie. Changing the timezone advances the digest schedule revision and the versions and schedule revisions of the owner's standalone date-only tasks in the same transaction.
 
 Set `APP_ORIGIN` to the browser-facing origin, including the port if non-default. On HTTPS, configure `AUTH_CLIENT_IP_HEADER` with a dedicated header name and have the reverse proxy replace it with a single validated peer address. Route all application traffic through that proxy. Share the same random `AUTH_SECRET` across web instances. HTTPS uses host-prefixed Secure, HttpOnly, SameSite=Lax cookies. `TASK_APP_LOCAL=1` supports the production-build tests with explicit HTTP and PostgreSQL loopback configuration.
 
@@ -22,9 +22,17 @@ Login limits are 10 failures per normalized address and 30 per peer IP in a 15-m
 
 - `GET /lists` returns owned lists in `{items}` with Inbox first. `POST /lists` accepts `{name}` and returns the created list and its ETag. `GET /lists/{id}` returns the list's current `task_count` and ETag. With that version, `PATCH` renames the list and `DELETE` returns 204 after the cascade and audit commit. The protected Inbox rejects rename and deletion with `409 SYSTEM_LIST_PROTECTED`. Clients localize its name using `is_system`.
 - `GET /tasks` returns an owner's tasks newest first. Scope it with either `view=inbox` or `list_id`. The `status` defaults to `active` and also accepts `completed`, `all`, `todo`, and `in_progress`. Tasks with stored dates stay in their lists.
-- `POST /tasks` requires `title`. Writable fields are `title`, `description`, `list_id`, `priority`, and `status`. The server defaults to Inbox, medium, and to do. Titles and list names trim to 1–200 Unicode code points. Descriptions allow up to 10,000 code points. The session supplies ownership and the server supplies completion timestamps.
+- `POST /tasks` requires `title`. Writable fields are `title`, `description`, `list_id`, `priority`, `status`, `due_date`, `due_time`, and `due_timezone`. The server defaults to Inbox, medium, and to do. Titles and list names trim to 1–200 Unicode code points. Descriptions allow up to 10,000 code points. The session supplies ownership and the server supplies completion timestamps.
 - `GET /tasks/{id}` returns `{task,task_count}` and the task ETag. The count includes the selected task and every descendant. `PATCH` accepts a nonempty subset of the creation fields. Omitted fields keep their values and `description: null` clears the description. `DELETE` returns 204 after the owned subtree and audit commit.
 - Task insertions, moves, and removals advance the affected list versions. Hierarchy membership changes also advance the affected ancestors' task versions. Refresh the count and require a new confirmation after a deletion conflict. The shared deletion service runs the cancellation hook inside the owner transaction before cascading, ready for task automation tables in later milestones.
+
+## Deadlines
+
+Send a calendar date as `YYYY-MM-DD` and an optional local time as `HH:mm`. A time requires a date. Supply an IANA zone for a timed task or let creation use the saved profile zone. The server stores the entered wall time and resolves its UTC instant. In a DST gap it uses the first valid instant after the gap. In an overlap it uses the earlier instant.
+
+On PATCH, changing the wall date or time keeps the recorded zone. A timed edit with `due_timezone: null` selects the current profile zone. Clearing the time keeps the date. Clearing the date also clears its time, zone, and instant.
+
+Task responses include `due_boundary_utc`, the instant at which an unfinished task becomes overdue. It is null for undated tasks. A date-only deadline ends at the start of the next local date in the current profile zone, and a timed deadline ends at its recorded instant. The Inbox includes all three deadline shapes.
 
 ## Shared transport contracts
 

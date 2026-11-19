@@ -10,6 +10,7 @@ import type {
 import { ApiError } from "../api/errors.ts";
 import { requireVersion } from "../api/preconditions.ts";
 import { withOwnerTransaction, withTransaction } from "../db/transaction.ts";
+import { validateTimezone } from "../db/timezone.ts";
 import { enqueueMail } from "../mail/outbox.ts";
 import { hashPassword } from "./password.ts";
 import {
@@ -52,25 +53,6 @@ export async function loadSession(
   if (!row) return null;
   const { csrf_hash: csrfHash, ...user } = row;
   return { user, csrfHash };
-}
-
-async function validateTimezone(
-  db: Database,
-  timezone: string,
-): Promise<string> {
-  const {
-    rows: [zone],
-  } = await db.query<{ name: string }>(
-    `
-    SELECT name FROM pg_catalog.pg_timezone_names
-    WHERE lower(name) = lower($1) ORDER BY name = $1 DESC LIMIT 1`,
-    [timezone],
-  );
-  if (!zone)
-    throw new ApiError("VALIDATION_ERROR", {
-      timezone: { message_key: "error.invalidField", params: {} },
-    });
-  return zone.name;
 }
 
 export async function registerAccount(

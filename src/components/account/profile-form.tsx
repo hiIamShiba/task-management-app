@@ -125,7 +125,7 @@ export function ProfileForm({ user }: { user: Account }) {
       <AccountField
         name="timezone"
         label={t("profile.timezone")}
-        hint={t("profile.timezoneHint")}
+        hint={`${t("profile.timezoneHint")} ${t("profile.timezoneImpact")}`}
         errors={fields}
         value={draft.timezone}
         onChange={(event) => {

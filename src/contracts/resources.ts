@@ -56,6 +56,12 @@ export const taskSchema = z
     due_time: timeSchema.nullable(),
     due_timezone: timezoneSchema.nullable(),
     due_at_utc: instantSchema.nullable(),
+    due_boundary_utc: z
+      .union([
+        instantSchema,
+        z.string().regex(/^\+010000-01-01T\d{2}:\d{2}:\d{2}\.000Z$/),
+      ])
+      .nullable(),
     completed_at: instantSchema.nullable(),
   })
   .superRefine((task, context) => {
@@ -108,6 +114,12 @@ export const taskSchema = z
 export type Task = z.infer<typeof taskSchema>;
 export const taskTitlePatchSchema = z.strictObject({ title: titleSchema });
 const taskFields = {
+  due_date: dateSchema
+    .refine((value) => !value.startsWith("0000"))
+    .nullable()
+    .optional(),
+  due_time: timeSchema.nullable().optional(),
+  due_timezone: timezoneSchema.nullable().optional(),
   title: titleSchema,
   description: descriptionSchema.optional(),
   list_id: idSchema.optional(),

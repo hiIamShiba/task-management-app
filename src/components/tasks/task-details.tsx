@@ -31,16 +31,20 @@ function taskFields(task: Task) {
     list_id: task.list_id,
     priority: task.priority,
     status: task.status,
+    due_date: task.due_date ?? "",
+    due_time: task.due_time ?? "",
   };
 }
 
 export function TaskDetailsEditor({
   details,
   lists,
+  timezone,
   onClose,
 }: {
   details: TaskDetails;
   lists: CountedList[];
+  timezone: string;
   onClose: () => void;
 }) {
   const { t } = useLanguage();
@@ -55,6 +59,12 @@ export function TaskDetailsEditor({
   const path = `tasks/${details.task.id}`;
   const current = taskFields(base.task);
   const patch: TaskPatch = {
+    ...(current.due_date !== draft.due_date
+      ? { due_date: draft.due_date || null }
+      : {}),
+    ...(current.due_time !== draft.due_time
+      ? { due_time: draft.due_time || null }
+      : {}),
     ...(current.title !== draft.title ? { title: draft.title } : {}),
     ...(current.description !== draft.description
       ? { description: draft.description || null }
@@ -79,6 +89,13 @@ export function TaskDetailsEditor({
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saveBlocked) return;
+    const invalidDeadline = event.currentTarget.querySelector<HTMLInputElement>(
+      'input[type="date"]:invalid, input[type="time"]:invalid',
+    );
+    if (invalidDeadline) {
+      invalidDeadline.reportValidity();
+      return;
+    }
     if (!dirty) {
       onClose();
       return;
@@ -234,6 +251,55 @@ export function TaskDetailsEditor({
               )}
             </Field>
           </div>
+          <div className="workspace-task-options">
+            <Field
+              label={t("task.dueDate")}
+              error={fields.due_date ? t("validation.date") : undefined}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="date"
+                  min="0001-01-01"
+                  max="9999-12-31"
+                  value={draft.due_date}
+                  disabled={pending}
+                  onChange={({ target }) =>
+                    setDraft({
+                      ...draft,
+                      due_date: target.value,
+                      due_time: target.value ? draft.due_time : "",
+                    })
+                  }
+                />
+              )}
+            </Field>
+            <Field
+              label={t("task.dueTime")}
+              error={fields.due_time ? t("error.invalidField") : undefined}
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="time"
+                  step={60}
+                  value={draft.due_time}
+                  disabled={pending || !draft.due_date}
+                  onChange={({ target }) =>
+                    setDraft({ ...draft, due_time: target.value })
+                  }
+                />
+              )}
+            </Field>
+          </div>
+          {draft.due_date && (
+            <p className="muted">
+              {t("task.deadlineZone", {
+                timezone:
+                  (draft.due_time && base.task.due_timezone) || timezone,
+              })}
+            </p>
+          )}
           {base.task_count > 1 && patch.status === "completed" && (
             <p role="status">{t("task.completeChildren")}</p>
           )}

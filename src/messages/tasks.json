@@ -1,5 +1,7 @@
 {
   "en": {
+    "task.overdue": "Overdue",
+    "task.deadlineZone": "Deadline timezone: {timezone}",
     "list.created": "List created.",
     "list.renamed": "List renamed.",
     "list.nameInvalid": "Enter a list name between 1 and {max} characters.",
@@ -14,6 +16,8 @@
     "task.deleteChanged": "This task has changed. Review the updated task count before deleting."
   },
   "vi": {
+    "task.overdue": "Quá hạn",
+    "task.deadlineZone": "Múi giờ của hạn chót: {timezone}",
     "list.created": "Đã tạo danh sách.",
     "list.renamed": "Đã đổi tên danh sách.",
     "list.nameInvalid": "Nhập tên danh sách từ 1 đến {max} ký tự.",

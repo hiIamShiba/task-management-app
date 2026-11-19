@@ -15,6 +15,7 @@ import { requireVersion } from "../api/preconditions.ts";
 import { lockOwnedResources, withOwnerTransaction } from "../db/transaction.ts";
 import { findOwnedList } from "../repositories/lists.ts";
 import { readServerEnvironment } from "../env.ts";
+import { calendar } from "../calendar.ts";
 import {
   editOwnedTask,
   findOwnedTask,
@@ -33,6 +34,7 @@ export function createTaskService(
   pool: Pool,
   authorize?: (client: PoolClient) => Promise<void>,
   cancel: CancelResourceWork = cancelResourceWork,
+  adapter = calendar,
 ) {
   async function lockTask(
     client: PoolClient,
@@ -41,12 +43,12 @@ export function createTaskService(
     targetList?: string,
   ) {
     await authorize?.(client);
-    const current = await findOwnedTask(client, ownerId, taskId);
+    const current = await findOwnedTask(client, ownerId, taskId, adapter);
     await lockOwnedResources(client, ownerId, {
       lists: targetList ? [current.list_id, targetList] : [current.list_id],
       tasks: [taskId],
     });
-    return findOwnedTask(client, ownerId, taskId);
+    return findOwnedTask(client, ownerId, taskId, adapter);
   }
 
   return {
@@ -77,6 +79,7 @@ export function createTaskService(
         status,
         query.limit,
         after,
+        adapter,
       );
       const last = items.at(-1);
       return {
@@ -88,16 +91,21 @@ export function createTaskService(
       };
     },
     read: (ownerId: string, taskId: string) =>
-      findOwnedTask(pool, idSchema.parse(ownerId), idSchema.parse(taskId)),
+      findOwnedTask(
+        pool,
+        idSchema.parse(ownerId),
+        idSchema.parse(taskId),
+        adapter,
+      ),
     details: (ownerId: string, taskId: string) =>
-      findOwnedTaskDetails(pool, ownerId, taskId),
+      findOwnedTaskDetails(pool, ownerId, taskId, adapter),
     create: (ownerId: string, input: TaskCreate) =>
       withOwnerTransaction(pool, ownerId, async (client) => {
         await authorize?.(client);
         const listId =
           input.list_id ?? (await findOwnedList(client, ownerId)).id;
         await lockOwnedResources(client, ownerId, { lists: [listId] });
-        return insertOwnedTask(client, ownerId, listId, input);
+        return insertOwnedTask(client, ownerId, listId, input, adapter);
       }),
     edit: (
       ownerId: string,
@@ -109,10 +117,16 @@ export function createTaskService(
       withOwnerTransaction(pool, ownerId, async (client) => {
         const current = await lockTask(client, ownerId, taskId, patch.list_id);
         requireVersion(ifMatch, current.version);
-        const task = await editOwnedTask(client, ownerId, current, {
-          ...patch,
-          list_id: patch.list_id?.toLowerCase(),
-        });
+        const task = await editOwnedTask(
+          client,
+          ownerId,
+          current,
+          {
+            ...patch,
+            list_id: patch.list_id?.toLowerCase(),
+          },
+          adapter,
+        );
         if (patch.title !== undefined)
           await auditResource(
             client,
@@ -136,7 +150,13 @@ export function createTaskService(
         const current = await lockTask(client, ownerId, taskId);
         requireVersion(ifMatch, current.version);
         const patch = taskTitlePatchSchema.parse(input);
-        const task = await editOwnedTask(client, ownerId, current, patch);
+        const task = await editOwnedTask(
+          client,
+          ownerId,
+          current,
+          patch,
+          adapter,
+        );
         await auditResource(
           client,
           ownerId,

@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **19 November 2026**. **M00–M06 are complete.** M07–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **20 November 2026**. **M00–M07 are complete.** M08–M18 are pending.
 
 ## Baseline and authority
 
@@ -10,7 +10,7 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification covers bilingual accounts, personal lists, and basic task management in Chromium, API contracts, and isolated PostgreSQL integration. **US-02 onboarding and recovery** and **US-03 task creation** have executable acceptance coverage. Hosted CI awaits a Git remote. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
+Current verification covers bilingual accounts, personal lists, and task and deadline editing in Chromium, fixed-clock DST and midnight fixtures, API contracts, and isolated PostgreSQL integration. **US-02 onboarding and recovery** and **US-03 task creation** have executable acceptance coverage. Hosted CI awaits a Git remote. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
 
 ## Delivery rules
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, and basic task m
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M07.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M08.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -36,7 +36,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | Complete |
 | M05 | Password recovery and durable account email                      | M04                | A                  | Complete |
 | M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | Complete |
-| M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | L        |
+| M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | Complete |
 | M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | L        |
 | M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | L        |
 | M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | M        |
@@ -121,6 +121,8 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 **Exit:** owner-isolated CRUD works through browser/API; dated Inbox membership is supported when M07 adds deadlines; direct database/runtime deletion of Inbox fails; rollback preserves list content. AT-03 and core AT-07 assertions pass with VI/EN and mobile coverage.
 
 ### M07 — Prove calendar semantics and deliver deadlines/timezones
+
+Completed on 20 November 2026. The automated deadline assertions for AT-04 and UAT-04/24 passed. [M07 evidence](implementation-evidence.md#m07--deadlines-and-timezones)
 
 - Implement an injected calendar adapter using supported calendar tooling. Prove D-05's first-valid instant for DST gaps and earlier instant for overlaps before using it in stored deadlines or jobs.
 - Support no deadline, date-only, and date+time; reject time without date. Store input wall time, recorded zone/instant for timed tasks, and immutable scheduled boundaries separately for future occurrences.
@@ -274,4 +276,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M07 — Calendar semantics, deadlines, and timezones**. Branch it from `codex/m06-task-lists`.
+The next milestone is **M08 — Subtask integrity and atomic lifecycle changes**. Branch it from `codex/m07-deadlines-timezones`.

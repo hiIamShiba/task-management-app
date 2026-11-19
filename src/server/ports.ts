@@ -4,6 +4,7 @@ export interface Clock {
   now(): Date;
 }
 export interface Calendar {
+  endOfDate(localDate: string, timezone: string): string;
   localDate(instant: string, timezone: string): string;
   resolve(localDate: string, localTime: string, timezone: string): string;
 }

@@ -6,6 +6,7 @@ import * as pools from "../../src/server/db/pool.ts";
 import { loadTaskWorkspace } from "../../src/server/services/workspace.ts";
 import { createResourceHandlers } from "../../src/server/api/resource-handlers.ts";
 import { createSession } from "../../src/server/auth/accounts.ts";
+import { createAuthHandlers } from "../../src/server/auth/handlers.ts";
 import { createListService } from "../../src/server/services/lists.ts";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
 import { seedOwners } from "../support/fixtures.ts";
@@ -190,7 +191,7 @@ describe("M06 task and list routes against PostgreSQL", () => {
       { title: "Title", description: "a".repeat(10_001) },
       { title: "Title", user_id: b.owner },
       { title: "Title", completed_at: null },
-      { title: "Title", due_date: null },
+      { title: "Title", due_date: null, due_time: "10:30" },
       { title: "Title", parent_task_id: a.child },
       { title: "Title\0" },
       { title: "Title", description: "\uD800" },
@@ -503,6 +504,158 @@ describe("M06 task and list routes against PostgreSQL", () => {
       vi.unstubAllEnvs();
       pool.mockRestore();
     }
+  });
+
+  it("creates, edits and clears deadlines atomically through the task routes", async () => {
+    const created = await call("POST", "tasks", {
+      body: {
+        title: "Wall time",
+        due_date: "2027-03-14",
+        due_time: "02:30",
+        due_timezone: "america/new_york",
+      },
+    });
+    expect(created.status).toBe(201);
+    const task = await created.json();
+    expect(task).toMatchObject({
+      list_id: a.inbox,
+      due_time: "02:30",
+      due_timezone: "America/New_York",
+      due_at_utc: "2027-03-14T07:00:00.000Z",
+      due_boundary_utc: "2027-03-14T07:00:00.000Z",
+    });
+    const path = `tasks/${task.id}`;
+    for (const body of [
+      { due_date: null, due_time: "09:10", title: "Invalid edit" },
+      { due_date: "2027-02-29" },
+      { due_date: "0000-01-01" },
+      { due_time: "24:00" },
+      { due_timezone: "+07:00" },
+      { due_at_utc: null },
+      { scheduled_due_boundary_utc: null },
+    ])
+      expect((await call("PATCH", path, { version: '"1"', body })).status).toBe(
+        422,
+      );
+    expect((await (await call("GET", path)).json()).task).toEqual(task);
+    const dateOnly = await call("PATCH", path, {
+      version: '"1"',
+      body: { due_time: null },
+    });
+    expect(await dateOnly.json()).toMatchObject({
+      due_date: "2027-03-14",
+      due_time: null,
+      due_timezone: null,
+      due_at_utc: null,
+      due_boundary_utc: "2027-03-14T17:00:00.000Z",
+    });
+    const timed = await call("PATCH", path, {
+      version: dateOnly.headers.get("etag"),
+      body: { due_time: "09:15" },
+    });
+    expect(await timed.json()).toMatchObject({
+      due_timezone: "Asia/Ho_Chi_Minh",
+      due_at_utc: "2027-03-14T02:15:00.000Z",
+    });
+    const cleared = await call("PATCH", path, {
+      version: timed.headers.get("etag"),
+      body: { due_date: null },
+    });
+    expect(await cleared.json()).toMatchObject({
+      due_date: null,
+      due_time: null,
+      due_timezone: null,
+      due_at_utc: null,
+      due_boundary_utc: null,
+    });
+    expect(
+      (
+        await database.pool.query(
+          "SELECT schedule_revision FROM app.tasks WHERE id=$1",
+          [task.id],
+        )
+      ).rows[0].schedule_revision,
+    ).toBe(4);
+  });
+
+  it("replans standalone dates and the digest on a profile zone change and preserves occurrence calendars", async () => {
+    const create = async (extra: object) => {
+      const result = await call("POST", "tasks", {
+        body: { title: "Timezone test", due_date: "2027-03-14", ...extra },
+      });
+      expect(result.status).toBe(201);
+      return result.json();
+    };
+    const dated = await create({});
+    const timed = await create({ due_time: "08:00" });
+    const {
+      rows: [occurrence],
+    } = await database.pool.query(
+      `INSERT INTO app.tasks(id, user_id, list_id, title, due_date, scheduled_local_date, scheduled_due_boundary_utc, scheduled_timezone)
+       VALUES(gen_random_uuid(), $1, $2, 'Occurrence', '2027-03-14', '2027-03-13', '2027-03-14T05:00Z', 'America/New_York') RETURNING id`,
+      [a.owner, a.inbox],
+    );
+    const details = async (id: string) =>
+      (await (await call("GET", `tasks/${id}`)).json()).task;
+    const before = await details(occurrence.id);
+    expect(before.due_boundary_utc).toBe("2027-03-15T04:00:00.000Z");
+    await expect(
+      database.pool.query(
+        "UPDATE app.tasks SET scheduled_local_date = due_date WHERE id=$1",
+        [occurrence.id],
+      ),
+    ).rejects.toMatchObject({ code: "23514" });
+    const auth = createAuthHandlers(
+      async () => database.pool,
+      () => config,
+    );
+    const changeZone = (version: number) =>
+      auth.patchMe(
+        new NextRequest(`${config.origin}/api/v1/me`, {
+          method: "PATCH",
+          headers: {
+            Origin: config.origin,
+            Cookie: `__Host-task_session=${session.token}`,
+            "X-CSRF-Token": session.csrf,
+            "If-Match": `"${version}"`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ timezone: "America/New_York" }),
+        }),
+      );
+    expect((await changeZone(session.user.version)).status).toBe(200);
+    expect(await details(dated.id)).toMatchObject({
+      due_at_utc: null,
+      due_boundary_utc: "2027-03-15T04:00:00.000Z",
+      version: dated.version + 1,
+    });
+    expect(await details(timed.id)).toEqual(timed);
+    expect(await details(occurrence.id)).toEqual(before);
+    expect(
+      (
+        await call("PATCH", `tasks/${dated.id}`, {
+          version: '"1"',
+          body: { due_time: "10:00" },
+        })
+      ).status,
+    ).toBe(409);
+    expect((await changeZone(session.user.version + 1)).status).toBe(200);
+    expect(
+      (
+        await database.pool.query(
+          "SELECT schedule_revision FROM app.notification_preferences WHERE user_id=$1",
+          [a.owner],
+        )
+      ).rows[0].schedule_revision,
+    ).toBe(2);
+    expect(
+      (
+        await database.pool.query(
+          "SELECT schedule_revision FROM app.tasks WHERE id=$1",
+          [dated.id],
+        )
+      ).rows[0].schedule_revision,
+    ).toBe(2);
   });
 
   it("pages using a precise and stable cursor bound to owner and filters", async () => {

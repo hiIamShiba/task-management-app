@@ -9,12 +9,20 @@ import {
   type TaskCollectionQuery,
 } from "../../contracts/resources.ts";
 import { ApiError } from "../api/errors.ts";
+import type { Calendar } from "../ports.ts";
+import { calendar } from "../calendar.ts";
+import { resolveDeadline } from "../services/deadlines.ts";
 
 type Queryable = Pool | PoolClient;
 type TaskRow = Omit<
   Task,
-  "created_at" | "updated_at" | "completed_at" | "due_at_utc"
+  | "created_at"
+  | "updated_at"
+  | "completed_at"
+  | "due_at_utc"
+  | "due_boundary_utc"
 > & {
+  calendar_zone: string | null;
   created_at: Date;
   updated_at: Date;
   completed_at: Date | null;
@@ -22,14 +30,21 @@ type TaskRow = Omit<
 };
 const columns = `id, list_id, parent_task_id, title, description, priority, status,
   due_date::text, to_char(due_time, 'HH24:MI') AS due_time, due_timezone, due_at_utc,
+  CASE WHEN due_date IS NOT NULL AND due_time IS NULL THEN
+    COALESCE(scheduled_timezone, (SELECT timezone FROM app.users WHERE id = tasks.user_id)) END AS calendar_zone,
   completed_at, version, created_at, updated_at`;
-function toTask(row: TaskRow): Task {
+function toTask({ calendar_zone, ...row }: TaskRow, adapter: Calendar): Task {
+  const instant = row.due_at_utc?.toISOString() ?? null;
   return taskSchema.parse({
     ...row,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
     completed_at: row.completed_at?.toISOString() ?? null,
-    due_at_utc: row.due_at_utc?.toISOString() ?? null,
+    due_at_utc: instant,
+    due_boundary_utc:
+      row.due_date && calendar_zone
+        ? adapter.endOfDate(row.due_date, calendar_zone)
+        : instant,
   });
 }
 
@@ -37,13 +52,14 @@ export async function findOwnedTask(
   db: Queryable,
   ownerId: string,
   taskId: string,
+  adapter = calendar,
 ): Promise<Task> {
   const { rows } = await db.query<TaskRow>(
     `SELECT ${columns} FROM app.tasks WHERE user_id = $1 AND id = $2`,
     [ownerId, taskId],
   );
   if (!rows[0]) throw new ApiError("NOT_FOUND");
-  return toTask(rows[0]);
+  return toTask(rows[0], adapter);
 }
 
 // UNION also bounds traversal if older data contains a malformed parent cycle.
@@ -59,6 +75,7 @@ export async function findOwnedTaskDetails(
   db: Queryable,
   ownerId: string,
   taskId: string,
+  adapter = calendar,
 ) {
   const {
     rows: [row],
@@ -70,7 +87,7 @@ export async function findOwnedTaskDetails(
   );
   if (!row) throw new ApiError("NOT_FOUND");
   const { task_count, ...task } = row;
-  return { task: toTask(task), task_count };
+  return { task: toTask(task, adapter), task_count };
 }
 
 export async function findOwnedTaskPage(
@@ -80,6 +97,7 @@ export async function findOwnedTaskPage(
   status: TaskCollectionQuery["status"],
   limit: number,
   after: { createdAt: string; id: string } | null,
+  adapter = calendar,
 ) {
   const { rows } = await db.query<TaskRow & { cursor_time: string }>(
     `SELECT ${columns},
@@ -100,7 +118,7 @@ export async function findOwnedTaskPage(
     ],
   );
   const items = rows.slice(0, limit).map(({ cursor_time, ...task }) => ({
-    task: toTask(task),
+    task: toTask(task, adapter),
     cursorTime: cursor_time,
   }));
   return { items, hasMore: rows.length > limit };
@@ -111,13 +129,16 @@ export async function insertOwnedTask(
   ownerId: string,
   listId: string,
   input: TaskCreate,
+  adapter = calendar,
 ) {
+  const deadline = await resolveDeadline(db, ownerId, input, adapter);
   const {
     rows: [row],
   } = await db.query<TaskRow>(
-    `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at)
+    `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at,
+      due_date, due_time, due_timezone, due_at_utc)
      VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'medium'), COALESCE($7, 'todo'),
-       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END)
+       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11)
      RETURNING ${columns}`,
     [
       randomUUID(),
@@ -127,9 +148,13 @@ export async function insertOwnedTask(
       input.description ?? null,
       input.priority ?? null,
       input.status ?? null,
+      deadline.due_date,
+      deadline.due_time,
+      deadline.due_timezone,
+      deadline.due_at_utc,
     ],
   );
-  return toTask(row);
+  return toTask(row, adapter);
 }
 
 export async function editOwnedTask(
@@ -137,7 +162,9 @@ export async function editOwnedTask(
   ownerId: string,
   current: Task,
   patch: TaskPatch,
+  adapter = calendar,
 ): Promise<Task> {
+  const deadline = await resolveDeadline(db, ownerId, patch, adapter, current);
   const listId = patch.list_id ?? current.list_id;
   const status = patch.status ?? current.status;
   if (listId !== current.list_id && current.parent_task_id)
@@ -165,6 +192,9 @@ export async function editOwnedTask(
     rows: [row],
   } = await db.query<TaskRow>(
     `UPDATE app.tasks SET list_id = $3, title = $4, description = $5, priority = $6, status = $7,
+       due_date = $8, due_time = $9, due_timezone = $10,
+       due_at_utc = CASE WHEN (due_date, due_time, due_timezone) IS DISTINCT FROM ($8::date, $9::time, $10::text)
+         THEN $11::timestamptz ELSE due_at_utc END,
        completed_at = CASE WHEN $7 = 'completed' THEN COALESCE(completed_at, transaction_timestamp()) END
      WHERE user_id = $1 AND id = $2 RETURNING ${columns}`,
     [
@@ -175,7 +205,11 @@ export async function editOwnedTask(
       patch.description === undefined ? current.description : patch.description,
       patch.priority ?? current.priority,
       status,
+      deadline.due_date,
+      deadline.due_time,
+      deadline.due_timezone,
+      deadline.due_at_utc,
     ],
   );
-  return toTask(row);
+  return toTask(row, adapter);
 }

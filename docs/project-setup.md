@@ -65,7 +65,7 @@ No P0 business scenario is claimed complete by the setup smoke tests. CI will ne
 
 ## Setup verification
 
-The [implementation evidence](implementation-evidence.md) records checks through M06 for bilingual accounts, tasks, and personal lists, including Chromium at desktop through 360px and isolated PostgreSQL integration. The [physical schema](../database/schema.md) and [API contracts](api-foundations.md) describe the current server behavior. Hosted CI awaits a Git remote and owner UAT remains pending.
+The [implementation evidence](implementation-evidence.md) records checks through M07 for bilingual accounts, tasks, deadlines, and personal lists, including Chromium at desktop through 360px and isolated PostgreSQL integration. The [physical schema](../database/schema.md) and [API contracts](api-foundations.md) describe the current server behavior. Hosted CI awaits a Git remote and owner UAT remains pending.
 
 The following is the **historical initial setup verification on 17 November 2026**, not the latest result. It was verified locally on Windows with Node.js 24.11.0 and npm 11.6.1:
 

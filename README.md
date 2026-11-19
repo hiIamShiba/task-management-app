@@ -1,6 +1,6 @@
 # Task Management App
 
-Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Manage tasks in Inbox and personal lists, recover your password, and change profile settings in Vietnamese or English.
+Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Manage tasks and deadlines in Inbox and personal lists, recover your password, and change profile settings in Vietnamese or English.
 
 ## Local setup
 
@@ -31,7 +31,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`check` runs ESLint, route type generation, strict TypeScript, handoff validation, generated OpenAPI drift checks, and Prettier. `test:unit` covers API, environment, and localization contracts. `test:integration` and `test:e2e` each provision and remove a disposable local PostgreSQL database. The browser suite checks accounts, tasks, and lists on a production build at 360px, 768px, and desktop widths.
+`check` runs ESLint, route type generation, strict TypeScript, handoff validation, generated OpenAPI drift checks, and Prettier. `test:unit` covers API, environment, and localization contracts plus fixed calendar fixtures for midnight and DST. `test:integration` and `test:e2e` each provision and remove a disposable local PostgreSQL database. The browser suite checks accounts, tasks, and lists on a production build at 360px, 768px, and desktop widths.
 
 Production builds explicitly use Next.js's supported Webpack option. On the verified Windows environment, Turbopack's CSS subprocess exits before connecting, even after a clean install and outside the sandbox. Use a normal host terminal for build/browser and Docker checks: the restricted Codex sandbox also blocks a prerender directory operation and Docker access. Development still defaults to Turbopack; if it encounters the same subprocess error, use `npm run dev -- --webpack`. See [M01 evidence](docs/implementation-evidence.md) for diagnosis, exact results, and prerequisites.
 
@@ -59,6 +59,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M06.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M07.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

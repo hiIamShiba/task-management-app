@@ -659,6 +659,10 @@
   font-size: 0.83rem;
 }
 
+.deadline-overdue {
+  color: var(--danger);
+}
+
 .priority {
   padding: 0.12rem 0.5rem;
   border-radius: 0.45rem;

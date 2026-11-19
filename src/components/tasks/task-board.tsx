@@ -17,13 +17,26 @@ import {
   type TaskDetails,
 } from "@/contracts/resources";
 import { useLanguage } from "@/messages/provider";
+import { formatCalendarDate, formatDateTime } from "@/messages/format";
+import { useDeadlineClock } from "./deadline-clock";
 import { useLoginRedirect } from "./use-login-redirect";
 import { ListActions } from "./list-controls";
 import { listHref, statusKeys, taskTitleError } from "./task-copy";
 import { TaskDetailsEditor } from "./task-details";
 import { useWorkspaceNotice } from "./workspace-notice";
 
-type TaskRow = Pick<Task, "id" | "title" | "priority" | "status" | "version">;
+type TaskRow = Pick<
+  Task,
+  | "id"
+  | "title"
+  | "priority"
+  | "status"
+  | "version"
+  | "due_date"
+  | "due_timezone"
+  | "due_at_utc"
+  | "due_boundary_utc"
+>;
 type TaskRowsPage = { items: TaskRow[]; next_cursor: string | null };
 
 export function TaskBoard({
@@ -32,14 +45,18 @@ export function TaskBoard({
   initialPage,
   completed,
   initialDetails,
+  timezone,
+  asOf,
 }: {
   list: CountedList;
   lists: CountedList[];
   initialPage: TaskRowsPage;
   completed: boolean;
   initialDetails?: TaskDetails;
+  timezone: string;
+  asOf: number;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const goToLogin = useLoginRedirect();
   const router = useRouter();
   const notice = useWorkspaceNotice();
@@ -62,6 +79,7 @@ export function TaskBoard({
     ).values(),
   ];
   const href = listHref(list);
+  const now = useDeadlineClock(asOf, tasks);
 
   function openTask(id: string) {
     void detailsRequest.run(async () => {
@@ -189,6 +207,20 @@ export function TaskBoard({
                       {t(`priority.${task.priority}`)}
                     </span>
                     <span>{t(statusKeys[task.status])}</span>
+                    {task.due_date && (
+                      <time dateTime={task.due_at_utc ?? task.due_date}>
+                        {task.due_at_utc && task.due_timezone
+                          ? `${formatDateTime(locale, new Date(task.due_at_utc), task.due_timezone)} (${task.due_timezone})`
+                          : formatCalendarDate(locale, task.due_date)}
+                      </time>
+                    )}
+                    {task.status !== "completed" &&
+                      task.due_boundary_utc &&
+                      now >= Date.parse(task.due_boundary_utc) && (
+                        <strong className="deadline-overdue">
+                          {t("task.overdue")}
+                        </strong>
+                      )}
                   </span>
                 </span>
               </Link>
@@ -240,6 +272,7 @@ export function TaskBoard({
         <TaskDetailsEditor
           key={details.task.id}
           details={details}
+          timezone={timezone}
           lists={lists}
           onClose={closeTask}
         />

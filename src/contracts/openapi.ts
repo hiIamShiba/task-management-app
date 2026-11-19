@@ -168,7 +168,8 @@ export function generateOpenApi() {
         },
         post: {
           summary: "Create a task",
-          description: "Defaults to Inbox, medium priority, and to-do status.",
+          description:
+            "Defaults to Inbox, medium priority, and to-do status. A time requires a date. A timezone requires a timed deadline and defaults to the profile zone.",
           security: sessionSecurity,
           parameters: [csrf],
           requestBody: body("TaskCreate"),
@@ -197,6 +198,8 @@ export function generateOpenApi() {
         },
         patch: {
           summary: "Edit task fields",
+          description:
+            "Omitted fields retain their values. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           requestBody: body("TaskPatch"),

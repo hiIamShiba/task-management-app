@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **20 November 2026**. **M00–M08 are complete.** M09–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **20 November 2026**. **M00–M09 are complete.** M10–M18 are pending.
 
 ## Baseline and authority
 
@@ -10,7 +10,7 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification covers bilingual accounts, personal lists, task and deadline editing, and nested subtasks in Chromium. PostgreSQL integration covers hierarchy integrity and atomic lifecycle changes, and fixed-clock fixtures cover DST and local midnight. **US-02 onboarding and recovery** and **US-03 task creation** have executable acceptance coverage. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
+Current verification covers bilingual accounts, personal lists, task editing, nested subtasks, planning views, and task discovery in Chromium. PostgreSQL tests cover ownership, hierarchy integrity, local dates, and signed pagination. **US-02 onboarding and recovery**, **US-03 task creation**, **US-08 planning views**, and **US-09 discovery** have executable acceptance coverage. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
 
 ## Delivery rules
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, task and deadlin
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M09.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M10.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -38,7 +38,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | Complete |
 | M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | Complete |
 | M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | Complete |
-| M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | L        |
+| M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | Complete |
 | M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | M        |
 | M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | L        |
 | M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | L        |
@@ -276,4 +276,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M09 — Planning and discovery views**. Branch it from `codex/m08-subtasks`.
+The next milestone is **M10 — Dashboard and personal settings**. Branch it from `codex/m09-planning-discovery`.

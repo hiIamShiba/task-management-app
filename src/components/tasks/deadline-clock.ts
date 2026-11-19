@@ -8,11 +8,12 @@ import type { Task } from "@/contracts/resources";
 export function useDeadlineClock(
   asOf: number,
   rows: Pick<Task, "due_boundary_utc" | "status">[],
+  refreshAt?: number,
 ) {
   const [tick, setTick] = useState({ asOf, now: asOf });
   const start = useRef(0);
   const now = tick.asOf === asOf ? tick.now : asOf;
-  let next = Infinity;
+  let next = refreshAt && refreshAt > now ? refreshAt : Infinity;
   for (const task of rows) {
     if (!task.due_boundary_utc || task.status === "completed") continue;
     const boundary = Date.parse(task.due_boundary_utc);

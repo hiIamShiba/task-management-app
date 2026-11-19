@@ -248,6 +248,7 @@ for (const locale of ["vi", "en"] as const) {
     if (isMobile) await menu.click();
     await page.getByRole("link", { name: "Planning", exact: true }).click();
     await page
+      .getByRole("main")
       .getByRole("link", { name: t["status.completed"], exact: true })
       .click();
     await expect(
@@ -363,6 +364,11 @@ for (const locale of ["vi", "en"] as const) {
         "datetime",
         tomorrow.toString(),
       );
+      // The server-rendered row is visible before the client clock starts.
+      await deadlineRow.click();
+      await expect(editor).toBeVisible();
+      await editor.getByRole("button", { name: t["common.back"] }).click();
+      await expect(editor).toHaveCount(0);
       await page.clock.fastForward(boundary - Date.now() - 60_000);
       await expect(overdue).toHaveCount(0);
       await page.clock.fastForward(61_000);

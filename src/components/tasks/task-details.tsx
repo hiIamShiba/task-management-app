@@ -25,6 +25,7 @@ import { useLoginRedirect } from "./use-login-redirect";
 import { DeletionDialog } from "./deletion-dialog";
 import { statusKeys, taskTitleError } from "./task-copy";
 import { TaskSubtasks } from "./task-subtasks";
+import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
 
 function taskFields(task: Task) {
@@ -537,34 +538,14 @@ export function TaskDetailsEditor({
         />
       )}
       {dialog?.kind === "complete" && (
-        <Modal
-          open
-          title={t("task.completeSubtreeTitle")}
+        <TaskCompletionDialog
           onDismiss={() => setDialog(undefined)}
-        >
-          <p>{t("task.completeChildren")}</p>
-          <div className="actions">
-            <button
-              type="button"
-              className="button"
-              data-initial-focus
-              onClick={() => setDialog(undefined)}
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="button"
-              className="button button--primary"
-              onClick={() => {
-                const { task } = dialog;
-                setDialog(undefined);
-                runHierarchy(() => changeSubtaskStatus(task, "completed"));
-              }}
-            >
-              {t("task.complete")}
-            </button>
-          </div>
-        </Modal>
+          onComplete={() => {
+            const { task } = dialog;
+            setDialog(undefined);
+            runHierarchy(() => changeSubtaskStatus(task, "completed"));
+          }}
+        />
       )}
     </>
   );

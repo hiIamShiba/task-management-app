@@ -2,7 +2,7 @@ import "server-only";
 import type { PoolClient } from "pg";
 import type { Task, TaskPatch } from "../../contracts/resources.ts";
 import { ApiError } from "../api/errors.ts";
-import { validateTimezone } from "../db/timezone.ts";
+import { readOwnerTimezone, validateTimezone } from "../db/timezone.ts";
 import type { Calendar } from "../ports.ts";
 
 type Deadline = Pick<
@@ -48,15 +48,7 @@ export async function resolveDeadline(
   if (patch.due_timezone && patch.due_timezone !== current?.due_timezone) {
     zone = await validateTimezone(db, patch.due_timezone, "due_timezone");
   }
-  if (!zone) {
-    const {
-      rows: [owner],
-    } = await db.query<{ timezone: string }>(
-      "SELECT timezone FROM app.users WHERE id = $1",
-      [ownerId],
-    );
-    zone = owner.timezone;
-  }
+  if (!zone) zone = await readOwnerTimezone(db, ownerId);
   if (
     current &&
     date === current.due_date &&

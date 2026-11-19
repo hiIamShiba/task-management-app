@@ -160,12 +160,13 @@
       "decisions": ["D-02", "D-04", "D-05"],
       "check_id": "AT-08",
       "levels": ["integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "tests/integration/task-views.test.ts",
-        "tests/e2e/views.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/task-planning.test.ts",
+        "tests/e2e/planning.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md#m09--planning-and-discovery-views",
       "assertions": [
         "Inbox membership remains after adding a due date; Today and Upcoming aggregate only the owner's active tasks.",
         "Local-date boundaries place tasks correctly across lists and zones; undated and completed tasks are excluded as agreed.",
@@ -180,12 +181,13 @@
       "decisions": ["D-04"],
       "check_id": "AT-09",
       "levels": ["integration", "api", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "tests/integration/task-query.test.ts",
-        "tests/e2e/search-filter.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/task-planning.test.ts",
+        "tests/e2e/planning.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md#m09--planning-and-discovery-views",
       "assertions": [
         "Search title/description and combined status/priority/list/date filters never leak another owner.",
         "Due/priority/created sorting is deterministic with nulls/ties, cursor pages do not duplicate static fixtures, and invalid cursors fail.",

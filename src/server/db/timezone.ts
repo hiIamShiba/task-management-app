@@ -2,6 +2,20 @@ import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { ApiError } from "../api/errors.ts";
 
+export async function readOwnerTimezone(
+  db: Pool | PoolClient,
+  ownerId: string,
+) {
+  const {
+    rows: [owner],
+  } = await db.query<{ timezone: string }>(
+    "SELECT timezone FROM app.users WHERE id = $1",
+    [ownerId],
+  );
+  if (!owner) throw new ApiError("NOT_FOUND");
+  return owner.timezone;
+}
+
 export async function validateTimezone(
   db: Pool | PoolClient,
   timezone: string,

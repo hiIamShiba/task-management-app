@@ -25,7 +25,16 @@
     "task.completeSubtreeTitle": "Complete task and subtasks?",
     "task.completeNamed": "Mark {title} complete",
     "task.reopenNamed": "Reopen {title}",
-    "task.moveChildren": "Saving this list change also moves all subtasks."
+    "task.moveChildren": "Saving this list change also moves all subtasks.",
+    "task.createdInbox": "Task added to Inbox.",
+    "search.order": "Order",
+    "search.anyStatus": "Any status",
+    "search.anyPriority": "Any priority",
+    "search.anyList": "All lists",
+    "search.apply": "Apply filters",
+    "search.clear": "Clear filters",
+    "search.invalidDates": "Enter an end date on or after the start date.",
+    "search.invalidFilters": "Some filters are invalid. Update or clear the filters to see results."
   },
   "vi": {
     "task.overdue": "Quá hạn",
@@ -53,6 +62,15 @@
     "task.completeSubtreeTitle": "Hoàn thành công việc và các công việc con?",
     "task.completeNamed": "Đánh dấu {title} đã hoàn thành",
     "task.reopenNamed": "Mở lại {title}",
-    "task.moveChildren": "Khi lưu thay đổi danh sách, tất cả công việc con cũng sẽ được chuyển."
+    "task.moveChildren": "Khi lưu thay đổi danh sách, tất cả công việc con cũng sẽ được chuyển.",
+    "task.createdInbox": "Đã thêm công việc vào Hộp thư đến.",
+    "search.order": "Thứ tự",
+    "search.anyStatus": "Mọi trạng thái",
+    "search.anyPriority": "Mọi mức ưu tiên",
+    "search.anyList": "Tất cả danh sách",
+    "search.apply": "Áp dụng bộ lọc",
+    "search.clear": "Xóa bộ lọc",
+    "search.invalidDates": "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
+    "search.invalidFilters": "Một số bộ lọc không hợp lệ. Hãy sửa hoặc xóa bộ lọc để xem kết quả."
   }
 }

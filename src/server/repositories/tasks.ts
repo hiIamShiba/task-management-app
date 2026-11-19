@@ -33,6 +33,7 @@ const columns = `id, list_id, parent_task_id, title, description, priority, stat
   CASE WHEN due_date IS NOT NULL AND due_time IS NULL THEN
     COALESCE(scheduled_timezone, (SELECT timezone FROM app.users WHERE id = tasks.user_id)) END AS calendar_zone,
   completed_at, version, created_at, updated_at`;
+const cursorTime = `to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 function toTask({ calendar_zone, ...row }: TaskRow, adapter: Calendar): Task {
   const instant = row.due_at_utc?.toISOString() ?? null;
   return taskSchema.parse({
@@ -117,41 +118,138 @@ export async function isOwnedOccurrence(
   return rowCount === 1;
 }
 
-export async function findOwnedTaskPage(
+type TaskPosition = { createdAt: string; id: string };
+
+export async function findOwnedSubtaskPage(
   db: Queryable,
   ownerId: string,
-  listId: string | null,
-  status: TaskCollectionQuery["status"],
+  parentId: string,
   limit: number,
-  after: { createdAt: string; id: string } | null,
+  after: TaskPosition | null,
   adapter = calendar,
-  parentId: string | null = null,
 ) {
   const { rows } = await db.query<TaskRow & { cursor_time: string }>(
-    `SELECT ${columns},
-       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
+    `SELECT ${columns}, ${cursorTime} AS cursor_time
      FROM app.tasks
-     WHERE user_id = $1 AND ($2::uuid IS NULL OR list_id = $2)
-       AND ($3::text = 'all' OR ($3 = 'active' AND status <> 'completed') OR status = $3)
-       AND ($4::timestamptz IS NULL OR (created_at, id) < ($4, $5::uuid))
-       AND ($7::uuid IS NULL OR parent_task_id = $7)
+     WHERE user_id = $1 AND parent_task_id = $2
+       AND ($3::timestamptz IS NULL OR (created_at, id) < ($3, $4::uuid))
      ORDER BY created_at DESC, id DESC
-     LIMIT $6`,
-    [
-      ownerId,
-      listId,
-      status,
-      after?.createdAt ?? null,
-      after?.id ?? null,
-      limit + 1,
-      parentId,
-    ],
+     LIMIT $5`,
+    [ownerId, parentId, after?.createdAt ?? null, after?.id ?? null, limit + 1],
   );
   const items = rows.slice(0, limit).map(({ cursor_time, ...task }) => ({
     task: toTask(task, adapter),
     cursorTime: cursor_time,
   }));
   return { items, hasMore: rows.length > limit };
+}
+
+export type TaskQueryScope = {
+  view: NonNullable<TaskCollectionQuery["view"]> | null;
+  listId: string | null;
+  today: string | null;
+  status: NonNullable<TaskCollectionQuery["status"]>;
+  priority: NonNullable<TaskCollectionQuery["priority"]> | null;
+  search: string | null;
+  dateFrom: string | null;
+  dateTo: string | null;
+  sort: NonNullable<TaskCollectionQuery["sort"]>;
+  order: NonNullable<TaskCollectionQuery["order"]>;
+};
+export type TaskCollectionPosition = TaskPosition & {
+  key: string | number | null;
+};
+
+const priorityRank = `CASE priority WHEN 'low' THEN 1 WHEN 'medium' THEN 2 WHEN 'high' THEN 3 ELSE 4 END`;
+
+export async function findOwnedTaskCollection(
+  db: Queryable,
+  ownerId: string,
+  scope: TaskQueryScope,
+  limit: number,
+  after: TaskCollectionPosition | null,
+  adapter = calendar,
+) {
+  const values: (string | number | null)[] = [ownerId];
+  function bind(value: (typeof values)[number]) {
+    return `$${values.push(value)}`;
+  }
+  const where = ["user_id = $1"];
+  if (scope.listId) where.push(`list_id = ${bind(scope.listId)}`);
+  if (scope.view === "completed") where.push("status = 'completed'");
+  if (scope.today) {
+    where.push("status <> 'completed'");
+    const comparison = scope.view === "today" ? "=" : ">";
+    where.push(`due_date ${comparison} ${bind(scope.today)}::date`);
+  }
+  if (scope.status === "active") where.push("status <> 'completed'");
+  else if (scope.status !== "all") where.push(`status = ${bind(scope.status)}`);
+  if (scope.priority) where.push(`priority = ${bind(scope.priority)}`);
+  if (scope.dateFrom) where.push(`due_date >= ${bind(scope.dateFrom)}::date`);
+  if (scope.dateTo) where.push(`due_date <= ${bind(scope.dateTo)}::date`);
+  if (scope.search) {
+    const term = bind(scope.search);
+    where.push(`(strpos(lower(title), lower(${term})) > 0
+      OR strpos(lower(COALESCE(description, '')), lower(${term})) > 0)`);
+  }
+
+  const dueSort = scope.sort === "due_date";
+  const prioritySort = scope.sort === "priority";
+  const sortKey = dueSort
+    ? "tasks.due_date"
+    : prioritySort
+      ? priorityRank
+      : null;
+  // Every interpolated SQL expression/direction is chosen above or below from literals.
+  const direction = scope.order === "asc" ? "ASC" : "DESC";
+  if (after) {
+    const comparison = direction === "ASC" ? ">" : "<";
+    const time = bind(after.createdAt);
+    const id = bind(after.id);
+    const tie = `(created_at, id) ${comparison} (${time}::timestamptz, ${id}::uuid)`;
+    if (!sortKey) where.push(tie);
+    else if (dueSort && after.key === null)
+      where.push(`tasks.due_date IS NULL AND ${tie}`);
+    else {
+      const key = bind(after.key);
+      const afterKey = `(${sortKey}, created_at, id) ${comparison}
+          (${key}::${dueSort ? "date" : "int"}, ${time}::timestamptz, ${id}::uuid)`;
+      where.push(
+        dueSort ? `(tasks.due_date IS NULL OR ${afterKey})` : afterKey,
+      );
+    }
+  }
+  const primaryOrder = sortKey
+    ? `${sortKey} ${direction}${dueSort ? " NULLS LAST" : ""}, `
+    : "";
+  const { rows } = await db.query<
+    TaskRow & {
+      cursor_time: string;
+      cursor_key: TaskCollectionPosition["key"];
+      total_count: number | null;
+    }
+  >(
+    `SELECT ${columns}, ${cursorTime} AS cursor_time,
+       ${dueSort ? "tasks.due_date::text" : (sortKey ?? "NULL")} AS cursor_key,
+       ${after ? "NULL" : "count(*) OVER ()::int"} AS total_count
+     FROM app.tasks
+     WHERE ${where.join(" AND ")}
+     ORDER BY ${primaryOrder}created_at ${direction}, id ${direction}
+     LIMIT ${bind(limit + 1)}`,
+    values,
+  );
+  const items = rows
+    .slice(0, limit)
+    .map(({ cursor_time, cursor_key, total_count, ...task }) => ({
+      task: toTask(task, adapter),
+      position: { createdAt: cursor_time, id: task.id, key: cursor_key },
+      totalCount: total_count,
+    }));
+  return {
+    items,
+    hasMore: rows.length > limit,
+    count: items[0]?.totalCount ?? 0,
+  };
 }
 
 export async function insertOwnedTask(

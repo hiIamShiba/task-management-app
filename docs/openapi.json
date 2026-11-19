@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.8.0",
-    "description": "Personal lists, nested task management, accounts, and profile preferences."
+    "version": "0.9.0",
+    "description": "Personal lists, planning views, task discovery, nested tasks, accounts, and profile preferences."
   },
   "servers": [{ "url": "/api/v1" }],
   "paths": {
@@ -228,8 +228,8 @@
     },
     "/tasks": {
       "get": {
-        "summary": "Get a page of owned tasks",
-        "description": "Newest first. Status defaults to active. Supply either a list_id or view=inbox for a list; otherwise query all owned lists.",
+        "summary": "Discover owned tasks and planning views",
+        "description": "Today and Upcoming contain unfinished tasks by due date in the account's current timezone. Completed contains completed tasks. Inbox uses system list membership and cannot be combined with list_id. All other views accept an owned list_id. Search is a case-insensitive literal substring of the title or description. Date bounds are inclusive. Default sort is created_at descending. Due dates sort ascending by default with nulls last in both directions. Creation timestamp and UUID break ties. The first page includes total_count.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
           {
@@ -257,16 +257,63 @@
             }
           },
           {
-            "name": "view",
-            "in": "query",
-            "schema": { "type": "string", "const": "inbox" }
-          },
-          {
             "name": "status",
             "in": "query",
             "schema": {
               "type": "string",
               "enum": ["active", "completed", "all", "todo", "in_progress"]
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "urgent"]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["due_date", "priority", "created_at"]
+            }
+          },
+          {
+            "name": "order",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["asc", "desc"] }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["inbox", "today", "upcoming", "completed"]
             }
           }
         ],
@@ -281,7 +328,7 @@
             },
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/TaskPage" }
+                "schema": { "$ref": "#/components/schemas/TaskCollectionPage" }
               }
             }
           },
@@ -1919,6 +1966,190 @@
         "required": ["items", "next_cursor"],
         "additionalProperties": false
       },
+      "TaskCollectionPage": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "list_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "parent_task_id": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "title": { "minLength": 1, "maxLength": 200, "type": "string" },
+                "description": {
+                  "anyOf": [
+                    { "type": "string", "maxLength": 10000 },
+                    { "type": "null" }
+                  ]
+                },
+                "priority": {
+                  "type": "string",
+                  "enum": ["low", "medium", "high", "urgent"]
+                },
+                "status": {
+                  "type": "string",
+                  "enum": ["todo", "in_progress", "completed"]
+                },
+                "due_date": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "due_time": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "due_timezone": {
+                  "anyOf": [
+                    { "type": "string", "minLength": 1, "maxLength": 100 },
+                    { "type": "null" }
+                  ]
+                },
+                "due_at_utc": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "due_boundary_utc": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "date-time",
+                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                        },
+                        {
+                          "type": "string",
+                          "pattern": "^\\+010000-01-01T\\d{2}:\\d{2}:\\d{2}\\.000Z$"
+                        }
+                      ]
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "completed_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "version",
+                "created_at",
+                "updated_at",
+                "list_id",
+                "parent_task_id",
+                "title",
+                "description",
+                "priority",
+                "status",
+                "due_date",
+                "due_time",
+                "due_timezone",
+                "due_at_utc",
+                "due_boundary_utc",
+                "completed_at"
+              ],
+              "additionalProperties": false,
+              "allOf": [
+                {
+                  "if": { "properties": { "due_time": { "type": "null" } } },
+                  "then": {
+                    "properties": {
+                      "due_timezone": { "type": "null" },
+                      "due_at_utc": { "type": "null" }
+                    }
+                  },
+                  "else": {
+                    "properties": {
+                      "due_date": { "type": "string" },
+                      "due_timezone": { "type": "string" },
+                      "due_at_utc": { "type": "string" }
+                    }
+                  }
+                },
+                {
+                  "if": {
+                    "properties": { "status": { "const": "completed" } }
+                  },
+                  "then": {
+                    "properties": { "completed_at": { "type": "string" } }
+                  },
+                  "else": {
+                    "properties": { "completed_at": { "type": "null" } }
+                  }
+                }
+              ]
+            }
+          },
+          "next_cursor": { "type": ["string", "null"] },
+          "total_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["items", "next_cursor"],
+        "additionalProperties": false
+      },
       "TaskCollectionQuery": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -1935,10 +2166,33 @@
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
           },
-          "view": { "type": "string", "const": "inbox" },
           "status": {
             "type": "string",
             "enum": ["active", "completed", "all", "todo", "in_progress"]
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["low", "medium", "high", "urgent"]
+          },
+          "search": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "sort": {
+            "type": "string",
+            "enum": ["due_date", "priority", "created_at"]
+          },
+          "order": { "type": "string", "enum": ["asc", "desc"] },
+          "view": {
+            "type": "string",
+            "enum": ["inbox", "today", "upcoming", "completed"]
           }
         },
         "additionalProperties": false

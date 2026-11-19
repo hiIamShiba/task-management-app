@@ -261,3 +261,20 @@ The editor can create and open nested subtasks in Vietnamese and English. It loa
 To review, open a task in Inbox, add a subtask, then open it and add a grandchild. Complete the grandchild and check that its ancestors stay active. Reopen the grandchild, complete its root from the editor, then reopen the root and check that the descendants stay completed. Move the root to another list and check the full subtree moves with it.
 
 Automated checks cover core AT-05/06 behavior and the UAT-07/08 scenarios. The failure-injection test verifies that the cancellation hook shares the transaction. M12 covers recurrence cloning, M14 covers live reminder cancellation, and M15 covers digest exclusion. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json)
+
+## M09 — Planning and discovery views
+
+Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m09-planning-discovery` starts from M08 commit `70d3bc5`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M09 planning and discovery views$"`.
+
+Today, Upcoming, and Completed aggregate across owned lists. Dated tasks still appear in Inbox when they belong to it. Search and filters are reflected in the view URL, and Load more uses a signed cursor bound to that query. The first page provides the matching count. Filters survive retries and reloads. Quick add in Today and Upcoming creates a title-only task in Inbox. [API behavior](api-foundations.md#planning-and-discovery)
+
+| Verification               | Result                                                                                                                                                                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                                                                                                              |
+| `npm run test:unit`        | 25 passed, including cursor signing and contract generation.                                                                                                                                                                                                                            |
+| `npm run test:integration` | 64 passed on disposable PostgreSQL databases. M09 covers owner isolation, Vietnam midnight and New York's local date, literal search, combined filters, and every sort direction with nulls and microsecond ties. [Integration tests](../tests/integration/task-planning.test.ts)       |
+| `npm run test:e2e`         | Production Webpack build and 60 Chromium tests passed. Twelve M09 cases cover planning, completion and reopen, stale and expired links, filters, paging, and retry in Vietnamese and English on desktop, 768px tablet, and 360px mobile. [Browser tests](../tests/e2e/planning.spec.ts) |
+
+To review, add dates to tasks in Inbox and a personal list. Open Today, narrow the results to one list, and copy the URL to reopen the same query. Complete a task from Today, open Completed, and reopen it. A task with children displays a completion confirmation before changing its subtree.
+
+Automated checks cover AT-08, AT-09, and the UAT-21 scenario. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json)

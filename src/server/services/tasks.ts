@@ -1,10 +1,12 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import {
+  dateSchema,
   idSchema,
   instantSchema,
   taskTitlePatchSchema,
   type SubtaskCreate,
+  type TaskCollectionPage,
   type TaskCollectionQuery,
   type TaskCreate,
   type TaskDetailsQuery,
@@ -17,19 +19,24 @@ import { requireVersion } from "../api/preconditions.ts";
 import {
   lockOwnedResources,
   withOwnerTransaction,
-  withTransaction,
+  withReadSnapshot,
 } from "../db/transaction.ts";
+import { readOwnerTimezone } from "../db/timezone.ts";
 import { findOwnedList } from "../repositories/lists.ts";
 import { readServerEnvironment } from "../env.ts";
 import { calendar } from "../calendar.ts";
+import { systemClock } from "../ports.ts";
 import {
   editOwnedTask,
   findOwnedTask,
   findOwnedTaskDetails,
-  findOwnedTaskPage,
+  findOwnedTaskCollection,
+  findOwnedSubtaskPage,
   findOwnedSubtree,
   insertOwnedTask,
   isOwnedOccurrence,
+  type TaskCollectionPosition,
+  type TaskQueryScope,
 } from "../repositories/tasks.ts";
 import {
   auditResource,
@@ -44,11 +51,39 @@ function invalidHierarchy(field: "list_id" | "parent_task_id") {
   });
 }
 
+function cursorPosition(tuple: readonly unknown[]) {
+  const createdAt = instantSchema.safeParse(tuple[0]);
+  const id = idSchema.safeParse(tuple[1]);
+  if (!createdAt.success || !id.success) throw new ApiError("VALIDATION_ERROR");
+  return { createdAt: createdAt.data, id: id.data };
+}
+
+function collectionPosition(
+  tuple: (string | number | null)[],
+  sort: TaskQueryScope["sort"],
+): TaskCollectionPosition {
+  const position = cursorPosition(tuple);
+  const key = tuple[2];
+  const valid =
+    sort === "created_at"
+      ? tuple.length === 2
+      : tuple.length === 3 &&
+        (sort === "due_date"
+          ? key === null || dateSchema.safeParse(key).success
+          : typeof key === "number" &&
+            Number.isInteger(key) &&
+            key >= 1 &&
+            key <= 4);
+  if (!valid) throw new ApiError("VALIDATION_ERROR");
+  return { ...position, key: key ?? null };
+}
+
 export function createTaskService(
   pool: Pool,
   authorize?: (client: PoolClient) => Promise<void>,
   cancel: CancelResourceWork = cancelResourceWork,
   adapter = calendar,
+  clock = systemClock,
 ) {
   async function lockTask(
     client: PoolClient,
@@ -88,36 +123,27 @@ export function createTaskService(
     };
   }
 
-  async function readPage(
-    db: Pool | PoolClient,
+  async function readSubtasks(
+    db: PoolClient,
     ownerId: string,
-    query: { limit: number; cursor?: string },
-    scope:
-      | {
-          listId: string | null;
-          status: NonNullable<TaskCollectionQuery["status"]>;
-        }
-      | { parentId: string },
+    parentId: string,
+    query: TaskDetailsQuery,
   ): Promise<TaskPage> {
     const codec = createCursorCodec(readServerEnvironment().CURSOR_SECRET);
+    const scope = { parentId };
     let after = null;
-    if (query.cursor) {
-      const tuple = codec.decode(query.cursor, ownerId, scope);
-      const createdAt = instantSchema.safeParse(tuple[0]);
-      const id = idSchema.safeParse(tuple[1]);
-      if (tuple.length !== 2 || !createdAt.success || !id.success)
-        throw new ApiError("VALIDATION_ERROR");
-      after = { createdAt: createdAt.data, id: id.data };
+    if (query.subtask_cursor) {
+      const tuple = codec.decode(query.subtask_cursor, ownerId, scope);
+      if (tuple.length !== 2) throw new ApiError("VALIDATION_ERROR");
+      after = cursorPosition(tuple);
     }
-    const { items, hasMore } = await findOwnedTaskPage(
+    const { items, hasMore } = await findOwnedSubtaskPage(
       db,
       ownerId,
-      "listId" in scope ? scope.listId : null,
-      "status" in scope ? scope.status : "all",
+      parentId,
       query.limit,
       after,
       adapter,
-      "parentId" in scope ? scope.parentId : null,
     );
     const last = items.at(-1);
     return {
@@ -130,19 +156,65 @@ export function createTaskService(
   }
 
   return {
-    async collection(
+    collection: (
       ownerId: string,
       query: TaskCollectionQuery,
-    ): Promise<TaskPage> {
-      const listId =
-        query.list_id || query.view
-          ? (await findOwnedList(pool, ownerId, query.list_id)).id
+    ): Promise<TaskCollectionPage> =>
+      withReadSnapshot(pool, async (client) => {
+        const view = query.view ?? null;
+        const listId =
+          query.list_id || view === "inbox"
+            ? (await findOwnedList(client, ownerId, query.list_id)).id
+            : null;
+        const today =
+          view === "today" || view === "upcoming"
+            ? adapter.localDate(
+                clock.now().toISOString(),
+                await readOwnerTimezone(client, ownerId),
+              )
+            : null;
+        const sort = query.sort ?? "created_at";
+        const scope: TaskQueryScope = {
+          view,
+          listId,
+          today,
+          status:
+            query.status ?? (view === "completed" ? "completed" : "active"),
+          priority: query.priority ?? null,
+          search: query.search ?? null,
+          dateFrom: query.date_from ?? null,
+          dateTo: query.date_to ?? null,
+          sort,
+          order: query.order ?? (sort === "due_date" ? "asc" : "desc"),
+        };
+        const codec = createCursorCodec(readServerEnvironment().CURSOR_SECRET);
+        const after = query.cursor
+          ? collectionPosition(codec.decode(query.cursor, ownerId, scope), sort)
           : null;
-      return readPage(pool, ownerId, query, {
-        listId,
-        status: query.status ?? "active",
-      });
-    },
+        const { items, hasMore, count } = await findOwnedTaskCollection(
+          client,
+          ownerId,
+          scope,
+          query.limit,
+          after,
+          adapter,
+        );
+        const last = items.at(-1)?.position;
+        return {
+          items: items.map(({ task }) => task),
+          next_cursor:
+            hasMore && last
+              ? codec.encode(
+                  ownerId,
+                  scope,
+                  sort === "created_at"
+                    ? [last.createdAt, last.id]
+                    : [last.createdAt, last.id, last.key],
+                )
+              : null,
+          ...(after ? {} : { total_count: count }),
+        };
+      }),
     read: (ownerId: string, taskId: string) =>
       findOwnedTask(
         pool,
@@ -155,21 +227,18 @@ export function createTaskService(
       taskId: string,
       query: TaskDetailsQuery = { limit: 50 },
     ) =>
-      withTransaction(pool, async (client) => {
-        await client.query(
-          "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
-        );
+      withReadSnapshot(pool, async (client) => {
         const details = await findOwnedTaskDetails(
           client,
           ownerId,
           taskId,
           adapter,
         );
-        const subtasks = await readPage(
+        const subtasks = await readSubtasks(
           client,
           ownerId,
-          { limit: query.limit, cursor: query.subtask_cursor },
-          { parentId: details.task.id },
+          details.task.id,
+          query,
         );
         return { ...details, subtasks };
       }),

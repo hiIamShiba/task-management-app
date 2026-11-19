@@ -84,9 +84,9 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.8.0",
+      version: "0.9.0",
       description:
-        "Personal lists, nested task management, accounts, and profile preferences.",
+        "Personal lists, planning views, task discovery, nested tasks, accounts, and profile preferences.",
     },
     servers: [{ url: "/api/v1" }],
     paths: {
@@ -157,13 +157,13 @@ export function generateOpenApi() {
       },
       "/tasks": {
         get: {
-          summary: "Get a page of owned tasks",
+          summary: "Discover owned tasks and planning views",
           description:
-            "Newest first. Status defaults to active. Supply either a list_id or view=inbox for a list; otherwise query all owned lists.",
+            "Today and Upcoming contain unfinished tasks by due date in the account's current timezone. Completed contains completed tasks. Inbox uses system list membership and cannot be combined with list_id. All other views accept an owned list_id. Search is a case-insensitive literal substring of the title or description. Date bounds are inclusive. Default sort is created_at descending. Due dates sort ascending by default with nulls last in both directions. Creation timestamp and UUID break ties. The first page includes total_count.",
           security: sessionSecurity,
           parameters: queryParameters(schemas.TaskCollectionQuery),
           responses: {
-            200: response("Page of owned tasks", "TaskPage"),
+            200: response("Page of owned tasks", "TaskCollectionPage"),
             ...errors(...readResourceErrors),
           },
         },

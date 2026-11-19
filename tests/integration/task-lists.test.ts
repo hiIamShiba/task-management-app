@@ -139,7 +139,7 @@ describe("M06 task and list routes against PostgreSQL", () => {
       ] as const) {
         for (const id of [foreign, randomUUID()]) {
           await expect(
-            loadTaskWorkspace(a.owner, kind, id, false),
+            loadTaskWorkspace(a.owner, kind, id, {}),
           ).rejects.toMatchObject({ code: "NOT_FOUND" });
         }
       }
@@ -482,12 +482,9 @@ describe("M06 task and list routes against PostgreSQL", () => {
     );
     const pool = vi.spyOn(pools, "getPool").mockResolvedValue(database.pool);
     try {
-      const { page } = await loadTaskWorkspace(
-        a.owner,
-        "lists",
-        list.id,
-        false,
-      );
+      const { page } = await loadTaskWorkspace(a.owner, "lists", list.id, {});
+      expect(page).not.toBeNull();
+      if (!page) throw new Error("Workspace failed to load its first page");
       expect(page.items).toHaveLength(50);
       expect(page.next_cursor).toBeTruthy();
       const path = `tasks?list_id=${list.id}&cursor=${page.next_cursor}`;

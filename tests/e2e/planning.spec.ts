@@ -1,0 +1,377 @@
+import { randomUUID } from "node:crypto";
+import { expect, test, type Page } from "@playwright/test";
+import { Temporal } from "temporal-polyfill";
+import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
+import resources from "../../src/messages/tasks.json" with { type: "json" };
+import account from "../../src/messages/auth.json" with { type: "json" };
+import {
+  countedListSchema,
+  taskSchema,
+  type TaskCreate,
+} from "../../src/contracts/resources";
+
+const timezone = "Asia/Ho_Chi_Minh";
+
+async function signIn(page: Page, baseURL: string, locale: "vi" | "en") {
+  const email = `${randomUUID()}@example.test`;
+  const password = "Planning browser verification password";
+  async function headers() {
+    const response = await page.request.get("/api/v1/auth/csrf");
+    expect(response.status()).toBe(200);
+    const { csrf_token } = await response.json();
+    return { Origin: baseURL, "X-CSRF-Token": String(csrf_token) };
+  }
+  expect(
+    (
+      await page.request.post("/api/v1/auth/register", {
+        headers: await headers(),
+        data: {
+          email,
+          password,
+          display_name: "Planning Owner",
+          locale,
+          timezone,
+        },
+      })
+    ).status(),
+  ).toBe(202);
+  expect(
+    (
+      await page.request.post("/api/v1/auth/login", {
+        headers: await headers(),
+        data: { email, password },
+      })
+    ).status(),
+  ).toBe(200);
+  return headers();
+}
+
+async function task(
+  page: Page,
+  headers: Record<string, string>,
+  data: TaskCreate,
+) {
+  const response = await page.request.post("/api/v1/tasks", { headers, data });
+  expect(response.status()).toBe(201);
+  return taskSchema.parse(await response.json());
+}
+
+for (const locale of ["vi", "en"] as const) {
+  const t = { ...baseline[locale], ...resources[locale], ...account[locale] };
+
+  test(`${locale} plans across lists, completes and reopens, and guards stale task links`, async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    test.setTimeout(45_000);
+    const headers = await signIn(page, baseURL!, locale);
+    const today = Temporal.Now.plainDateISO(timezone);
+    const list = countedListSchema.parse(
+      await (
+        await page.request.post("/api/v1/lists", {
+          headers,
+          data: { name: "Launch planning" },
+        })
+      ).json(),
+    );
+    const current = await task(page, headers, {
+      title: "Today from Inbox",
+      due_date: today.toString(),
+    });
+    const currentList = await task(page, headers, {
+      title: "Today from another list",
+      list_id: list.id,
+      due_date: today.toString(),
+    });
+    const later = await task(page, headers, {
+      title: "Later from another list",
+      list_id: list.id,
+      due_date: today.add({ days: 1 }).toString(),
+    });
+    const undated = await task(page, headers, { title: "Unscheduled Inbox" });
+    const older = await task(page, headers, {
+      title: "Overdue Inbox",
+      due_date: today.subtract({ days: 1 }).toString(),
+    });
+    const child = taskSchema.parse(
+      await (
+        await page.request.post(`/api/v1/tasks/${current.id}/subtasks`, {
+          headers,
+          data: { title: "Unscheduled child" },
+        })
+      ).json(),
+    );
+
+    const main = page.getByRole("main");
+    const row = (title: string) =>
+      main.getByRole("link").filter({ hasText: title });
+    async function navigate(
+      view: "today" | "upcoming" | "completed" | "inbox",
+    ) {
+      if (isMobile)
+        await page.getByRole("button", { name: t["nav.menu"] }).click();
+      const navigation = isMobile
+        ? page.getByRole("dialog", { name: t["nav.menu"] })
+        : page.getByRole("navigation", { name: t["workspace.navigation"] });
+      await navigation
+        .getByRole("link", { name: t[`nav.${view}`], exact: true })
+        .click();
+      await expect(
+        main.getByRole("heading", { name: t[`nav.${view}`], level: 1 }),
+      ).toBeVisible();
+    }
+
+    await page.goto("/app/today");
+    await expect(
+      main.getByRole("heading", { name: t["nav.today"], level: 1 }),
+    ).toBeVisible();
+    await expect(row(current.title)).toBeVisible();
+    await expect(row(currentList.title)).toContainText(list.name);
+    for (const hidden of [later, older, undated, child])
+      await expect(row(hidden.title)).toHaveCount(0);
+    await navigate("upcoming");
+    await expect(row(later.title)).toBeVisible();
+    await expect(row(current.title)).toHaveCount(0);
+    await navigate("completed");
+    await expect(main.getByText(t["empty.completed"])).toBeVisible();
+    await navigate("inbox");
+    await expect(row(current.title)).toBeVisible();
+    await expect(row(undated.title)).toBeVisible();
+    await expect(row(older.title)).toBeVisible();
+    await expect(row(currentList.title)).toHaveCount(0);
+    await navigate("today");
+
+    await main
+      .getByRole("button", {
+        name: t["task.completeNamed"].replace("{title}", current.title),
+      })
+      .click();
+    const confirmation = page.getByRole("dialog", {
+      name: t["task.completeSubtreeTitle"],
+    });
+    await expect(
+      confirmation.getByText(t["task.completeChildren"]),
+    ).toBeVisible();
+    await confirmation
+      .getByRole("button", { name: t["task.complete"], exact: true })
+      .click();
+    await expect(row(current.title)).toHaveCount(0);
+    await navigate("completed");
+    await expect(row(current.title)).toBeVisible();
+    await expect(row(child.title)).toBeVisible();
+    await main
+      .getByRole("button", {
+        name: t["task.reopenNamed"].replace("{title}", current.title),
+      })
+      .click();
+    await expect(row(current.title)).toHaveCount(0);
+    await expect(row(child.title)).toBeVisible();
+    await navigate("today");
+    await expect(row(current.title)).toBeVisible();
+
+    const taskPath = `/app/tasks/${later.id}`;
+    await page.goto(taskPath);
+    await expect(
+      page
+        .getByRole("dialog", { name: t["task.details"] })
+        .getByRole("textbox", {
+          name: t["task.title"],
+          exact: true,
+        }),
+    ).toHaveValue(later.title);
+    const listPath = "/app/upcoming";
+    await page.goto(listPath);
+    await expect(row(later.title)).toBeVisible();
+    const deleted = await page.request.delete(`/api/v1/tasks/${later.id}`, {
+      headers: { ...headers, "If-Match": `"${later.version}"` },
+    });
+    expect(deleted.status()).toBe(204);
+    await row(later.title).click();
+    await expect(main.getByRole("alert")).toContainText(t["error.notFound"]);
+    await main.getByRole("button", { name: t["common.reload"] }).click();
+    await expect(main.getByText(t["empty.upcoming"])).toBeVisible();
+    await page.goto(taskPath);
+    await expect(
+      page.getByRole("heading", { name: t["error.notFound"] }),
+    ).toBeVisible();
+
+    const session = (await page.context().cookies()).find(
+      ({ name }) => name === "task_session_dev",
+    );
+    expect(session).toBeDefined();
+    expect(
+      (await page.request.post("/api/v1/auth/logout", { headers })).status(),
+    ).toBe(204);
+    await page.context().addCookies([session!]);
+    const returnPath = `/app/tasks/${current.id}`;
+    await page.goto(returnPath);
+    await expect(page).toHaveURL(/\/login\?/);
+    const loginParams = new URL(page.url()).searchParams;
+    expect(loginParams.get("returnTo")).toBe(returnPath);
+    expect(loginParams.get("expired")).toBe("1");
+  });
+
+  test(`${locale} combines filters, pages explicitly, and retries without losing the query`, async ({
+    page,
+    baseURL,
+    isMobile,
+  }) => {
+    test.setTimeout(60_000);
+    const headers = await signIn(page, baseURL!, locale);
+    const date = Temporal.Now.plainDateISO(timezone).toString();
+    const list = countedListSchema.parse(
+      await (
+        await page.request.post("/api/v1/lists", {
+          headers,
+          data: { name: "Filtered work" },
+        })
+      ).json(),
+    );
+    const query = {
+      description: "find this 100%_",
+      due_date: date,
+      status: "in_progress",
+      priority: "urgent",
+      list_id: list.id,
+    } as const;
+    for (let offset = 0; offset < 52; offset += 8) {
+      const count = Math.min(8, 52 - offset);
+      await Promise.all(
+        Array.from({ length: count }, (_, i) =>
+          task(page, headers, {
+            ...query,
+            title: `Batch task ${offset + i + 1}`,
+          }),
+        ),
+      );
+    }
+    await task(page, headers, {
+      ...query,
+      title: "Another list",
+      list_id: undefined,
+    });
+    await task(page, headers, {
+      ...query,
+      title: "Another priority",
+      priority: "low",
+    });
+    await task(page, headers, {
+      ...query,
+      title: "Another status",
+      status: "todo",
+    });
+    await task(page, headers, {
+      ...query,
+      title: "Another search",
+      description: "find this 100xy",
+    });
+
+    await page.goto("/app/today");
+    const main = page.getByRole("main");
+    const form = main.getByRole("search", { name: t["search.label"] });
+    const toggle = (key: "search.label" | "search.filters") =>
+      form.getByRole("button", { name: t[key], exact: true });
+    if (isMobile) {
+      await toggle("search.label").click();
+      await expect(toggle("search.label")).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      await toggle("search.filters").click();
+    }
+    const search = form.getByRole("searchbox", { name: t["search.label"] });
+    const listFilter = form.getByLabel(t["task.list"], { exact: true });
+    const status = form.getByLabel(t["task.status"], { exact: true });
+    const priority = form.getByLabel(t["task.priority"], { exact: true });
+    const dateFrom = form.getByLabel(t["search.dateFrom"], { exact: true });
+    const dateTo = form.getByLabel(t["search.dateTo"], { exact: true });
+    const sort = form.getByLabel(t["search.sort"], { exact: true });
+    await search.fill("FIND THIS 100%_");
+    await listFilter.selectOption(list.id);
+    await status.selectOption("in_progress");
+    await priority.selectOption("urgent");
+    await dateFrom.fill(date);
+    await dateTo.fill(date);
+    await sort.selectOption("priority");
+    await form.getByRole("button", { name: t["search.apply"] }).click();
+    await expect(
+      main.getByText(t["search.results"].replace("{count}", "52")),
+    ).toBeVisible();
+    const rows = main.locator(".workspace-task-rows").getByRole("link");
+    await expect(rows).toHaveCount(50);
+    await expect(main.getByText("Another priority")).toHaveCount(0);
+    const filteredURL = page.url();
+    expect(new URL(filteredURL).searchParams.get("list_id")).toBe(list.id);
+    if (isMobile) {
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+
+    const release = Promise.withResolvers<void>();
+    let attempts = 0;
+    const filterRoute = "**/api/v1/tasks?**";
+    await page.route(filterRoute, async (route) => {
+      attempts++;
+      if (attempts > 1) return route.continue();
+      await release.promise;
+      await route.fulfill({
+        status: 503,
+        json: {
+          error: {
+            code: "INTERNAL_ERROR",
+            message_key: "error.generic",
+            params: {},
+            fields: {},
+          },
+          request_id: randomUUID(),
+        },
+      });
+    });
+    try {
+      await main.getByRole("button", { name: t["common.loadMore"] }).click();
+      await expect(
+        main.getByRole("status").filter({ hasText: t["common.loading"] }),
+      ).toBeVisible();
+    } finally {
+      release.resolve();
+    }
+    await expect(main.getByRole("alert")).toContainText(t["error.generic"]);
+    await expect(rows).toHaveCount(50);
+    await expect(search).toHaveValue("FIND THIS 100%_");
+    await expect(listFilter).toHaveValue(list.id);
+    await expect(status).toHaveValue("in_progress");
+    await expect(priority).toHaveValue("urgent");
+    await expect(dateFrom).toHaveValue(date);
+    await expect(dateTo).toHaveValue(date);
+    await expect(sort).toHaveValue("priority");
+    await main.getByRole("button", { name: t["common.retry"] }).click();
+    await expect(rows).toHaveCount(52);
+    expect(
+      new Set(
+        await rows.evaluateAll((links) =>
+          links.map((link) => link.getAttribute("href")),
+        ),
+      ).size,
+    ).toBe(52);
+    await expect(page).toHaveURL(filteredURL);
+    await page.unroute(filterRoute);
+
+    await page.reload();
+    await expect(search).toHaveValue("FIND THIS 100%_");
+    await expect(listFilter).toHaveValue(list.id);
+    await expect(rows).toHaveCount(50);
+    await search.fill("No row has this text");
+    await search.press("Enter");
+    await expect(main.getByText(t["empty.search"])).toBeVisible();
+    await form.getByRole("button", { name: t["search.clear"] }).click();
+    await expect(search).toHaveValue("");
+    await expect(
+      main.getByText(t["search.results"].replace("{count}", "56")),
+    ).toBeVisible();
+    await expect(page).toHaveURL("/app/today");
+  });
+}

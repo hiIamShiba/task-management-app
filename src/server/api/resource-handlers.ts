@@ -16,6 +16,7 @@ import { authenticateRequest, requireOrigin } from "../auth/request-session.ts";
 import { getPool } from "../db/pool.ts";
 import { createListService } from "../services/lists.ts";
 import { createTaskService } from "../services/tasks.ts";
+import { systemClock } from "../ports.ts";
 import { parseJson, requireEmptyBody } from "./body.ts";
 import { ApiError } from "./errors.ts";
 import { handleApi, jsonResponse } from "./http.ts";
@@ -34,6 +35,7 @@ function readQuery(request: NextRequest) {
 export function createResourceHandlers(
   db: () => Promise<Pool>,
   getConfig = readAuthConfig,
+  clock = systemClock,
 ) {
   async function sessionContext(request: NextRequest, write: boolean) {
     const config = getConfig();
@@ -58,7 +60,7 @@ export function createResourceHandlers(
     return {
       owner: session.user.id,
       lists: createListService(pool, authorize),
-      tasks: createTaskService(pool, authorize),
+      tasks: createTaskService(pool, authorize, undefined, undefined, clock),
     };
   }
 

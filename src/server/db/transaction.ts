@@ -50,6 +50,18 @@ export async function withTransaction<T>(
   }
 }
 
+export function withReadSnapshot<T>(
+  pool: Pool,
+  action: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  return withTransaction(pool, async (client) => {
+    await client.query(
+      "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+    );
+    return action(client);
+  });
+}
+
 // Call only inside withOwnerTransaction. Extend the fixed order with series/jobs in M11.
 export async function lockOwnedResources(
   client: PoolClient,

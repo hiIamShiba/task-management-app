@@ -8,11 +8,5 @@ export default async function ListPage({
   searchParams,
 }: PageProps<"/app/lists/[id]">) {
   const [{ id }, query] = await Promise.all([params, searchParams]);
-  return (
-    <TaskWorkspace
-      kind="lists"
-      id={id}
-      completed={query.status === "completed"}
-    />
-  );
+  return <TaskWorkspace kind="lists" id={id} params={query} />;
 }

@@ -197,17 +197,46 @@ export const taskCollectionStatusSchema = z.enum([
   "todo",
   "in_progress",
 ]);
-const taskCollectionScope = {
+export const planningViewSchema = z.enum(["today", "upcoming", "completed"]);
+export const taskViewSchema = z.enum(["inbox", ...planningViewSchema.options]);
+export const taskSortSchema = z.enum(["due_date", "priority", "created_at"]);
+const filterDate = dateSchema.refine((value) => !value.startsWith("0000"));
+const taskFilterFields = {
   list_id: idSchema.optional(),
-  view: z.literal("inbox").optional(),
   status: taskCollectionStatusSchema.optional(),
+  priority: prioritySchema.optional(),
+  search: z.string().trim().min(1).max(200).pipe(databaseText).optional(),
+  date_from: filterDate.optional(),
+  date_to: filterDate.optional(),
+  sort: taskSortSchema.optional(),
+  order: z.enum(["asc", "desc"]).optional(),
+};
+function validDateRange({ date_from, date_to }: TaskFilters) {
+  return !date_from || !date_to || date_from <= date_to;
+}
+const taskFilterObject = z.strictObject(taskFilterFields);
+export type TaskFilters = z.infer<typeof taskFilterObject>;
+export const taskFiltersSchema = taskFilterObject.refine(validDateRange, {
+  path: ["date_to"],
+});
+const taskCollectionScope = {
+  ...taskFilterFields,
+  view: taskViewSchema.optional(),
 };
 export const taskCollectionQuerySchema = pageQuerySchema
   .extend(taskCollectionScope)
-  .refine(({ list_id, view }) => !(list_id && view));
+  .refine(validDateRange, { path: ["date_to"] })
+  .refine(({ list_id, view }) => !(list_id && view === "inbox"), {
+    path: ["list_id"],
+  });
 export const taskCollectionContractSchema =
   pageContractSchema.extend(taskCollectionScope);
 export type TaskCollectionQuery = z.infer<typeof taskCollectionQuerySchema>;
+export type PlanningView = z.infer<typeof planningViewSchema>;
+export const taskCollectionPageSchema = taskPageSchema.extend({
+  total_count: taskCountSchema.optional(),
+});
+export type TaskCollectionPage = z.infer<typeof taskCollectionPageSchema>;
 
 export const schemas = {
   Task: taskSchema,
@@ -224,5 +253,6 @@ export const schemas = {
   NotificationPreferences: preferencesSchema,
   PageQuery: pageContractSchema,
   TaskPage: taskPageSchema,
+  TaskCollectionPage: taskCollectionPageSchema,
   TaskCollectionQuery: taskCollectionContractSchema,
 };

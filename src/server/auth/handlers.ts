@@ -161,7 +161,11 @@ export function createAuthHandlers(
       const valid = await verifyPassword(
         input.password,
         credentials?.passwordHash,
-      );
+      ).catch(async (error: unknown) => {
+        if (error instanceof ApiError && error.code === "RATE_LIMITED")
+          await refundAttempt(pool, attempts);
+        throw error;
+      });
       if (!credentials || !valid) throw new ApiError("INVALID_CREDENTIALS");
       await refundAttempt(pool, attempts);
       const { user, token, csrf } = await createSession(

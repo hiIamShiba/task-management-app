@@ -2,41 +2,84 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Account } from "@/contracts/auth";
+import { meSchema, type Account } from "@/contracts/auth";
 import { useLanguage } from "@/messages/provider";
 import { AccountField } from "./account-field";
-import { sendAccountRequest, useAccountRequest } from "./account-request";
+import {
+  ApiRequestError,
+  sendApiRequest,
+  useAccountRequest,
+} from "./account-request";
+
+const profileFields = ["display_name", "timezone", "locale"] as const;
+type ProfileField = (typeof profileFields)[number];
+const fieldLabels = {
+  display_name: "profile.displayName",
+  timezone: "profile.timezone",
+  locale: "nav.language",
+} as const;
+const goToLogin = () =>
+  window.location.replace(
+    "/login?returnTo=%2Fapp%2Fsettings%2Fprofile&expired=1",
+  );
 
 export function ProfileForm({ user }: { user: Account }) {
   const { t } = useLanguage();
   const router = useRouter();
   const { pending, run, message, fields } = useAccountRequest();
   const [draft, setDraft] = useState(user);
+  const [base, setBase] = useState(user);
+  const [needsReload, setNeedsReload] = useState(false);
+  const [overlaps, setOverlaps] = useState<ProfileField[]>([]);
   const [saved, setSaved] = useState(false);
+  const edited = profileFields.filter((key) => draft[key] !== base[key]);
+  const patch = Object.fromEntries(edited.map((key) => [key, draft[key]]));
+
+  async function reload() {
+    const current = meSchema.parse(await (await sendApiRequest("me")).json());
+    if (current.id !== base.id) {
+      window.location.reload();
+      return;
+    }
+    setOverlaps(
+      edited.filter(
+        (key) => current[key] !== base[key] && current[key] !== draft[key],
+      ),
+    );
+    setDraft({ ...current, ...patch });
+    setBase(current);
+    setNeedsReload(false);
+    if (current.locale !== base.locale) router.refresh();
+  }
   return (
     <form
       className="account-form profile-form"
       method="post"
       onSubmit={(event) => {
         event.preventDefault();
+        if (needsReload || !edited.length) return;
         setSaved(false);
-        void run(
-          async () => {
-            const { display_name, timezone, locale, version } = draft;
-            const response = await sendAccountRequest(
-              "me",
-              { display_name, timezone, locale },
-              version,
-            );
-            setDraft(await response.json());
-            setSaved(true);
-            router.refresh();
-          },
-          () =>
-            window.location.replace(
-              "/login?returnTo=%2Fapp%2Fsettings%2Fprofile&expired=1",
-            ),
-        );
+        void run(async () => {
+          const response = await sendApiRequest(
+            "me",
+            "PATCH",
+            patch,
+            base.version,
+          ).catch((error: unknown) => {
+            if (
+              error instanceof ApiRequestError &&
+              error.detail.code === "VERSION_CONFLICT"
+            )
+              setNeedsReload(true);
+            throw error;
+          });
+          const current = meSchema.parse(await response.json());
+          setDraft(current);
+          setBase(current);
+          setOverlaps([]);
+          setSaved(true);
+          router.refresh();
+        }, goToLogin);
       }}
     >
       <div className="field">
@@ -99,11 +142,33 @@ export function ProfileForm({ user }: { user: Account }) {
           {message}
         </p>
       ) : null}
+      {needsReload && (
+        <button
+          type="button"
+          className="button"
+          disabled={pending}
+          onClick={() => void run(reload, goToLogin)}
+        >
+          {t("common.reload")}
+        </button>
+      )}
+      {overlaps.length > 0 && (
+        <div role="status">
+          {overlaps.map((key) => (
+            <p key={key}>
+              {t("profile.currentValue", {
+                field: t(fieldLabels[key]),
+                value: base[key],
+              })}
+            </p>
+          ))}
+        </div>
+      )}
       <div className="profile-actions">
         <button
           className="button button--primary"
           type="submit"
-          disabled={pending}
+          disabled={pending || needsReload || !edited.length}
         >
           {t("common.save")}
         </button>

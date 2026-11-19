@@ -126,8 +126,35 @@ for (const locale of ["vi", "en"] as const) {
     await page.reload();
     await expect(row).toBeVisible();
 
+    const menu = page.getByRole("button", { name: t["nav.menu"] });
+    const drawer = page.getByRole("dialog", { name: t["nav.menu"] });
+    if (isMobile) {
+      const close = drawer.getByRole("button", { name: t["common.close"] });
+      await menu.click();
+      await expect(close).toBeFocused();
+      await expect(
+        drawer.getByRole("link", { name: t["nav.inbox"] }),
+      ).toHaveAttribute("aria-current", "page");
+      await close.press("Shift+Tab");
+      await expect(
+        drawer.getByRole("button", { name: t["list.create"] }),
+      ).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeFocused();
+      await menu.click();
+      await close.click();
+      await expect(menu).toBeFocused();
+      await menu.click();
+    }
     await page.getByRole("button", { name: t["list.create"] }).click();
     const create = page.getByRole("dialog", { name: t["list.create"] });
+    if (isMobile) {
+      await page.keyboard.press("Escape");
+      await expect(create).toBeHidden();
+      const trigger = drawer.getByRole("button", { name: t["list.create"] });
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+    }
     await create.getByLabel(t["list.name"]).fill("Launch");
     await create.getByRole("button", { name: t["list.create"] }).click();
     await expect(
@@ -150,6 +177,12 @@ for (const locale of ["vi", "en"] as const) {
       .getByRole("button", { name: t["common.close"] })
       .click();
     await expect(listRenamed).toHaveCount(0);
+    if (isMobile) {
+      await menu.click();
+      await expect(
+        drawer.getByRole("link", { name: "Planning" }),
+      ).toHaveAttribute("aria-current", "page");
+    }
     await page.getByRole("link", { name: t["nav.inbox"] }).click();
 
     await row.click();
@@ -209,6 +242,7 @@ for (const locale of ["vi", "en"] as const) {
     await editor.getByLabel(t["task.status"]).selectOption("completed");
     await editor.getByRole("button", { name: t["common.save"] }).click();
     await expect(editor).toHaveCount(0);
+    if (isMobile) await menu.click();
     await page.getByRole("link", { name: "Planning", exact: true }).click();
     await page
       .getByRole("link", { name: t["status.completed"], exact: true })
@@ -294,6 +328,16 @@ for (const locale of ["vi", "en"] as const) {
     expect((await page.request.get(`/api/v1/lists/${listId}`)).status()).toBe(
       404,
     );
+    for (const path of [`/app/tasks/${task.id}`, `/app/lists/${listId}`]) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("heading", { name: t["error.notFound"] }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: t["nav.inbox"] }).click();
+      await expect(
+        page.getByRole("heading", { name: t["nav.inbox"], level: 1 }),
+      ).toBeVisible();
+    }
     expect(errors).toEqual([]);
   });
 }

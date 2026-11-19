@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createAuthHandlers } from "../../src/server/auth/handlers.ts";
 import { tokenHash } from "../../src/server/auth/tokens.ts";
@@ -269,6 +270,7 @@ describe("M05 account onboarding", () => {
       for (const response of [
         await register(newAddress),
         await call("requestReset", { email: existing }),
+        await call("requestReset", { email: newAddress }),
       ]) {
         expect(response.status).toBe(503);
         expect(await response.json()).toMatchObject({
@@ -287,6 +289,36 @@ describe("M05 account onboarding", () => {
       [existing],
     );
     expect(rowCount).toBe(0);
+  });
+
+  it("returns the same reset failure when PostgreSQL refuses the outbox insert", async () => {
+    const existing = address();
+    expect((await register(existing)).status).toBe(202);
+    const admin = new pg.Client({ connectionString: database.migrationUrl });
+    await admin.connect();
+    try {
+      await admin.query(
+        "REVOKE INSERT ON app.email_jobs FROM task_app_runtime",
+      );
+      for (const email of [existing, address()]) {
+        const result = await call("requestReset", { email }, undefined, {
+          "x-task-client-ip": "192.0.2.155",
+        });
+        expect(result.status).toBe(503);
+        expect((await result.json()).error.code).toBe("MAIL_UNAVAILABLE");
+      }
+    } finally {
+      await admin.query("GRANT INSERT ON app.email_jobs TO task_app_runtime");
+      await admin.end();
+    }
+    expect(
+      (
+        await database.pool.query(
+          "SELECT id FROM app.password_reset_tokens WHERE user_id = (SELECT id FROM app.users WHERE email=$1)",
+          [existing],
+        )
+      ).rowCount,
+    ).toBe(0);
   });
 
   it("rejects an expired token and cancels other outstanding reset links after a successful reset", async () => {

@@ -105,6 +105,16 @@
   padding: clamp(1rem, 4vw, 2.5rem);
 }
 
+@media (width < 768px) {
+  .workspace-grid > .workspace-nav {
+    display: none;
+  }
+  .modal--drawer .workspace-nav {
+    flex-direction: column;
+    font-weight: normal;
+  }
+}
+
 .workspace-empty,
 .profile-form {
   max-width: 38rem;

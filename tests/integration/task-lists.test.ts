@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import * as pools from "../../src/server/db/pool.ts";
+import { loadTaskWorkspace } from "../../src/server/services/workspace.ts";
 import { createResourceHandlers } from "../../src/server/api/resource-handlers.ts";
 import { createSession } from "../../src/server/auth/accounts.ts";
 import { createListService } from "../../src/server/services/lists.ts";
@@ -10,7 +12,7 @@ import { seedOwners } from "../support/fixtures.ts";
 
 const config = {
   origin: "https://tasks.example.test",
-  secret: "task-list-test-secret-at-least-thirty-two-bytes",
+  secret: "界".repeat(16),
   secure: true,
   ipHeader: "x-task-client-ip",
 };
@@ -124,6 +126,24 @@ describe("M06 task and list routes against PostgreSQL", () => {
       expect(
         (await call(method, path, { csrf: otherSession.csrf, body })).status,
       ).toBe(403);
+    }
+  });
+
+  it("reports foreign and missing workspace resources identically", async () => {
+    const pool = vi.spyOn(pools, "getPool").mockResolvedValue(database.pool);
+    try {
+      for (const [kind, foreign] of [
+        ["tasks", b.child],
+        ["lists", b.list],
+      ] as const) {
+        for (const id of [foreign, randomUUID()]) {
+          await expect(
+            loadTaskWorkspace(a.owner, kind, id, false),
+          ).rejects.toMatchObject({ code: "NOT_FOUND" });
+        }
+      }
+    } finally {
+      pool.mockRestore();
     }
   });
 
@@ -449,6 +469,40 @@ describe("M06 task and list routes against PostgreSQL", () => {
     expect(audit.rows).toEqual([
       { event_code: "LIST_DELETED", resource_type: "list" },
     ]);
+  });
+
+  it("continues a workspace page through the API until the cursor key rotates", async () => {
+    const list = await (
+      await call("POST", "lists", { body: { name: "Workspace pagination" } })
+    ).json();
+    const seeded = await database.pool.query<{ id: string }>(
+      "INSERT INTO app.tasks (id,user_id,list_id,title) SELECT gen_random_uuid(),$1,$2,'Task ' || n FROM generate_series(1,53) n RETURNING id",
+      [a.owner, list.id],
+    );
+    const pool = vi.spyOn(pools, "getPool").mockResolvedValue(database.pool);
+    try {
+      const { page } = await loadTaskWorkspace(
+        a.owner,
+        "lists",
+        list.id,
+        false,
+      );
+      expect(page.items).toHaveLength(50);
+      expect(page.next_cursor).toBeTruthy();
+      const path = `tasks?list_id=${list.id}&cursor=${page.next_cursor}`;
+      const next = await call("GET", path);
+      expect(next.status).toBe(200);
+      const rest = await next.json();
+      expect(rest.next_cursor).toBeNull();
+      expect(
+        [...page.items, ...rest.items].map((task) => task.id).sort(),
+      ).toEqual(seeded.rows.map((row) => row.id).sort());
+      vi.stubEnv("CURSOR_SECRET", randomUUID());
+      expect((await call("GET", path)).status).toBe(422);
+    } finally {
+      vi.unstubAllEnvs();
+      pool.mockRestore();
+    }
   });
 
   it("pages using a precise and stable cursor bound to owner and filters", async () => {

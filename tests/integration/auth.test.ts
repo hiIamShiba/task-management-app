@@ -1,6 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import * as passwords from "../../src/server/auth/password.ts";
+import { ApiError } from "../../src/server/api/errors.ts";
 import { createAuthHandlers } from "../../src/server/auth/handlers.ts";
 import {
   keyedToken,
@@ -381,6 +383,39 @@ describe("M04 accounts against PostgreSQL", () => {
       ...patch,
       version: 2,
     });
+  });
+
+  it("refunds both login buckets when the verifier is full", async () => {
+    const email = address();
+    const ip = "192.0.2.154";
+    const headers = { ...(await bootstrap()), "x-task-client-ip": ip };
+    const attempt = () => call("login", { headers, body: { email, password } });
+    const buckets = [
+      tokenHash(keyedToken(config.secret, "limit:login:account", email)),
+      tokenHash(keyedToken(config.secret, "limit:login:ip", ip)),
+    ];
+    const counts = async () =>
+      (
+        await database.pool.query(
+          "SELECT bucket_hash, sum(attempt_count)::int AS count FROM app.auth_rate_limit_buckets WHERE bucket_hash = ANY($1) GROUP BY bucket_hash ORDER BY bucket_hash",
+          [buckets],
+        )
+      ).rows.map((row) => row.count);
+    expect((await attempt()).status).toBe(401);
+    expect(await counts()).toEqual([1, 1]);
+    const verify = vi
+      .spyOn(passwords, "verifyPassword")
+      .mockRejectedValueOnce(new ApiError("RATE_LIMITED", {}, 1));
+    try {
+      const response = await attempt();
+      expect(response.status).toBe(429);
+      expect(response.headers.get("retry-after")).toBe("1");
+      expect(await counts()).toEqual([1, 1]);
+    } finally {
+      verify.mockRestore();
+    }
+    expect((await attempt()).status).toBe(401);
+    expect(await counts()).toEqual([2, 2]);
   });
 
   it("shares scoped throttle counters across handler instances and returns Retry-After", async () => {

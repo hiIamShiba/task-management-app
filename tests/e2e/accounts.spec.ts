@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 
 const copy = {
   vi: {
@@ -88,6 +89,46 @@ for (const locale of ["vi", "en"] as const) {
     await expect(page.getByLabel(t.displayName)).toHaveValue("Casey Nguyễn");
 
     await page.getByLabel(t.displayName).fill("Casey Updated");
+    const secondTab = await page.context().newPage();
+    await secondTab.goto(profilePath);
+    await secondTab.getByLabel(t.displayName).fill("Saved in another tab");
+    await secondTab.getByLabel(t.timezone).fill("Asia/Tokyo");
+    await secondTab.getByRole("button", { name: t.save }).click();
+    await expect(secondTab.getByRole("status")).toHaveText(
+      baseline[locale]["profile.saved"],
+    );
+    await secondTab.close();
+
+    await page.getByRole("button", { name: t.save }).click();
+    const reload = page.getByRole("button", {
+      name: baseline[locale]["common.reload"],
+    });
+    await expect(reload).toBeVisible();
+    await page.route("**/api/v1/me", (route) => route.abort(), { times: 1 });
+    await reload.click();
+    await expect(page.getByRole("main").getByRole("alert")).toHaveText(
+      baseline[locale]["error.generic"],
+    );
+    await expect(page.getByLabel(t.displayName)).toHaveValue("Casey Updated");
+    await reload.click();
+    await expect(page.getByLabel(t.timezone)).toHaveValue("Asia/Tokyo");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Saved in another tab" }),
+    ).toBeVisible();
+    await expect(page.getByLabel(t.displayName)).toHaveValue("Casey Updated");
+    const retry = page.waitForRequest(
+      (request) =>
+        request.method() === "PATCH" && request.url().endsWith("/api/v1/me"),
+    );
+    await page.getByRole("button", { name: t.save }).click();
+    expect((await retry).postDataJSON()).toEqual({
+      display_name: "Casey Updated",
+    });
+    await expect(
+      page
+        .getByRole("status")
+        .filter({ hasText: baseline[locale]["profile.saved"] }),
+    ).toBeVisible();
     await page.getByLabel(t.timezone).fill("Europe/Paris");
     await page.getByLabel(t.language).selectOption(newLocale);
     await page.getByRole("button", { name: t.save }).click();

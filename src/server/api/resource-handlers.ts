@@ -55,7 +55,6 @@ export function createResourceHandlers(
       : undefined;
     return {
       owner: session.user.id,
-      secret: config.secret,
       lists: createListService(pool, authorize),
       tasks: createTaskService(pool, authorize),
     };
@@ -122,10 +121,8 @@ export function createResourceHandlers(
       await lists.delete(owner, id, request.headers.get("if-match"), requestId);
       return new Response(null, { status: 204 });
     }),
-    tasks: collection(false, async (request, { tasks, owner, secret }) =>
-      jsonResponse(
-        await tasks.collection(owner, readCollectionQuery(request), secret),
-      ),
+    tasks: collection(false, async (request, { tasks, owner }) =>
+      jsonResponse(await tasks.collection(owner, readCollectionQuery(request))),
     ),
     createTask: collection(true, async (request, { tasks, owner }) => {
       const input = await parseJson(request, taskCreateSchema);

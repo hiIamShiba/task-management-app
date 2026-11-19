@@ -19,37 +19,47 @@ export async function requestPasswordReset(
     "SELECT id FROM app.users WHERE email = $1",
     [email],
   );
-  if (!account) return;
-
-  await withOwnerTransaction(db, account.id, async (client) => {
+  const owner = account?.id ?? randomUUID();
+  await withOwnerTransaction(db, owner, async (client) => {
     const {
       rows: [user],
     } = await client.query<{ locale: Locale }>(
       "SELECT locale FROM app.users WHERE id = $1 AND email = $2",
-      [account.id, email],
+      [owner, email],
     );
-    if (!user) return;
-
     const token = randomToken();
     const {
-      rows: [reset],
+      rows: [expiry],
     } = await client.query<{ expires_at: Date }>(
-      `INSERT INTO app.password_reset_tokens (id, user_id, token_hash, expires_at)
-        VALUES ($1, $2, $3, clock_timestamp() + interval '30 minutes')
-        RETURNING expires_at`,
-      [randomUUID(), account.id, tokenHash(token)],
+      "SELECT clock_timestamp() + interval '30 minutes' AS expires_at",
     );
+    // Exercise the real outbox for every address. The worker can only see committed jobs.
+    if (!user) {
+      await client.query("SAVEPOINT reset_intake");
+      await client.query(
+        "SET CONSTRAINTS app.email_jobs_user_id_fkey DEFERRED",
+      );
+    }
     await enqueueMail(
       client,
       mailKey,
-      account.id,
+      owner,
       "password_reset",
       {
         to: email,
-        locale: user.locale,
+        locale: user?.locale ?? "vi",
         token,
       },
-      reset.expires_at,
+      expiry.expires_at,
+    );
+    if (!user) {
+      await client.query("ROLLBACK TO SAVEPOINT reset_intake");
+      return;
+    }
+    await client.query(
+      `INSERT INTO app.password_reset_tokens (id, user_id, token_hash, expires_at)
+       VALUES ($1, $2, $3, $4)`,
+      [randomUUID(), owner, tokenHash(token), expiry.expires_at],
     );
   });
 }

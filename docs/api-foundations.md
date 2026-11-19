@@ -16,7 +16,7 @@ Registration accepts new and existing email addresses with the same `202` envelo
 
 Set `APP_ORIGIN` to the browser-facing origin, including the port if non-default. On HTTPS, configure `AUTH_CLIENT_IP_HEADER` with a dedicated header name and have the reverse proxy replace it with a single validated peer address. Route all application traffic through that proxy. Share the same random `AUTH_SECRET` across web instances. HTTPS uses host-prefixed Secure, HttpOnly, SameSite=Lax cookies. `TASK_APP_LOCAL=1` supports the production-build tests with explicit HTTP and PostgreSQL loopback configuration.
 
-Login limits are 10 failures per normalized address and 30 per peer IP in a 15-minute window. Registration allows five attempts per address and 20 per IP in an hour. PostgreSQL reserves attempts across instances before password hashing and releases a login reservation after valid credentials. The application caps concurrent Argon2id work at four per process. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+Login limits are 10 failures per normalized address and 30 per peer IP in a 15-minute window. Registration allows five attempts per address and 20 per IP in an hour. PostgreSQL reserves attempts across instances before password hashing and refunds both login buckets after valid credentials or when the verifier is at capacity. The application caps concurrent Argon2id work at four per process. [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
 
 ## Personal lists and tasks
 
@@ -34,6 +34,6 @@ JSON requires `application/json` (optional charset), no compression, and ≤65,5
 
 Mutable responses return `ETag: "<version>"`. Mutations check ownership/existence under owner lock, lock relevant list/task rows in order, then check If-Match: 428 absent, 422 malformed (weak tags/wildcards/lists/leading zeros unsupported), 409 stale. Missing/other-owner IDs yield identical 404 before version errors. Positive integer versions advance through triggers. A stale write cannot overwrite the current title; audit failure rolls the write back.
 
-Task pagination defaults to 50 rows and accepts up to 100. The `{items,next_cursor}` response uses a null cursor at the end. The server signs the cursor and binds it to the owner, list scope, and status. Its tuple contains the full PostgreSQL creation timestamp and a UUID tie-breaker. Tampered or mismatched cursors return 422. M09 adds discovery queries and additional sort orders.
+Task pagination defaults to 50 rows and accepts up to 100. The `{items,next_cursor}` response uses a null cursor at the end. The workspace and API sign cursors with `CURSOR_SECRET` and bind them to the owner, list scope, and status. Each cursor contains the full PostgreSQL creation timestamp and a UUID tie-breaker. Rotating the key invalidates outstanding cursors. Reloading the list starts a fresh page. Tampered or mismatched cursors return 422. M09 adds discovery queries and additional sort orders.
 
 Integration tests invoke production adapters against disposable PostgreSQL databases. The browser suite exercises account, task, and list flows against the production build. [Implementation evidence](implementation-evidence.md)

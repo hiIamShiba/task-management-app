@@ -14,6 +14,7 @@ import { createCursorCodec } from "../api/pagination.ts";
 import { requireVersion } from "../api/preconditions.ts";
 import { lockOwnedResources, withOwnerTransaction } from "../db/transaction.ts";
 import { findOwnedList } from "../repositories/lists.ts";
+import { readServerEnvironment } from "../env.ts";
 import {
   editOwnedTask,
   findOwnedTask,
@@ -52,7 +53,6 @@ export function createTaskService(
     async collection(
       ownerId: string,
       query: TaskCollectionQuery,
-      secret: string,
     ): Promise<TaskPage> {
       const listId =
         query.list_id || query.view
@@ -60,7 +60,7 @@ export function createTaskService(
           : null;
       const status = query.status ?? "active";
       const filters = { listId, status };
-      const codec = createCursorCodec(secret);
+      const codec = createCursorCodec(readServerEnvironment().CURSOR_SECRET);
       let after = null;
       if (query.cursor) {
         const tuple = codec.decode(query.cursor, ownerId, filters);

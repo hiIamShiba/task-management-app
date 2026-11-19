@@ -127,11 +127,17 @@ const taskFields = {
   status: statusSchema.optional(),
 };
 export const taskCreateSchema = z.strictObject(taskFields);
+export const subtaskCreateSchema = taskCreateSchema.omit({
+  list_id: true,
+  status: true,
+});
 export const taskPatchSchema = taskCreateSchema
+  .extend({ parent_task_id: idSchema.nullable() })
   .partial()
   .refine((value) => Object.keys(value).length > 0)
   .meta({ minProperties: 1 });
 export type TaskCreate = z.infer<typeof taskCreateSchema>;
+export type SubtaskCreate = z.infer<typeof subtaskCreateSchema>;
 export type TaskPatch = z.infer<typeof taskPatchSchema>;
 const taskCountSchema = z.int().nonnegative();
 export const listSchema = z.strictObject({
@@ -146,12 +152,7 @@ export const countedListSchema = listSchema.extend({
 export const listCollectionSchema = z.strictObject({
   items: z.array(countedListSchema),
 });
-export const taskDetailsSchema = z.strictObject({
-  task: taskSchema,
-  task_count: taskCountSchema,
-});
 export type CountedList = z.infer<typeof countedListSchema>;
-export type TaskDetails = z.infer<typeof taskDetailsSchema>;
 export const preferencesSchema = z.strictObject({
   version: versionSchema,
   daily_summary_enabled: z.boolean(),
@@ -176,6 +177,19 @@ export const taskPageSchema = z.strictObject({
   next_cursor: z.string().nullable(),
 });
 export type TaskPage = z.infer<typeof taskPageSchema>;
+export const taskDetailsSchema = z.strictObject({
+  task: taskSchema,
+  task_count: taskCountSchema,
+  subtasks: taskPageSchema,
+});
+export const taskDetailsQuerySchema = pageQuerySchema
+  .omit({ cursor: true })
+  .extend({ subtask_cursor: pageQuerySchema.shape.cursor });
+export const taskDetailsContractSchema = pageContractSchema
+  .omit({ cursor: true })
+  .extend({ subtask_cursor: pageContractSchema.shape.cursor });
+export type TaskDetails = z.infer<typeof taskDetailsSchema>;
+export type TaskDetailsQuery = z.infer<typeof taskDetailsQuerySchema>;
 export const taskCollectionStatusSchema = z.enum([
   "active",
   "completed",
@@ -198,6 +212,7 @@ export type TaskCollectionQuery = z.infer<typeof taskCollectionQuerySchema>;
 export const schemas = {
   Task: taskSchema,
   TaskCreate: taskCreateSchema,
+  SubtaskCreate: subtaskCreateSchema,
   TaskPatch: taskPatchSchema,
   TaskTitlePatch: taskTitlePatchSchema,
   TaskList: listSchema,
@@ -205,6 +220,7 @@ export const schemas = {
   TaskListWrite: listWriteSchema,
   TaskListCollection: listCollectionSchema,
   TaskDetails: taskDetailsSchema,
+  TaskDetailsQuery: taskDetailsContractSchema,
   NotificationPreferences: preferencesSchema,
   PageQuery: pageContractSchema,
   TaskPage: taskPageSchema,

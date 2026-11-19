@@ -188,7 +188,9 @@ for (const locale of ["vi", "en"] as const) {
 
     await row.click();
     const editor = page.getByRole("dialog", { name: t["task.details"] });
-    await expect(editor.getByRole("heading")).toBeFocused();
+    await expect(
+      editor.getByRole("heading", { name: t["task.details"] }),
+    ).toBeFocused();
     if (isMobile) {
       const box = await editor.boundingBox();
       expect(box?.width).toBe(360);

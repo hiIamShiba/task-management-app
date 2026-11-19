@@ -4,8 +4,10 @@ import type { Pool, PoolClient } from "pg";
 import {
   idSchema,
   listWriteSchema,
+  subtaskCreateSchema,
   taskCollectionQuerySchema,
   taskCreateSchema,
+  taskDetailsQuerySchema,
   taskPatchSchema,
 } from "../../contracts/resources.ts";
 import { loadSession, requireSessionCsrf } from "../auth/accounts.ts";
@@ -20,13 +22,13 @@ import { handleApi, jsonResponse } from "./http.ts";
 
 type ItemContext = { params: Promise<{ id: string }> };
 
-function readCollectionQuery(request: NextRequest) {
+function readQuery(request: NextRequest) {
   const query: Record<string, string> = Object.create(null);
   for (const [key, value] of request.nextUrl.searchParams) {
     if (Object.hasOwn(query, key)) throw new ApiError("VALIDATION_ERROR");
     query[key] = value;
   }
-  return taskCollectionQuerySchema.parse(query);
+  return query;
 }
 
 export function createResourceHandlers(
@@ -122,16 +124,30 @@ export function createResourceHandlers(
       return new Response(null, { status: 204 });
     }),
     tasks: collection(false, async (request, { tasks, owner }) =>
-      jsonResponse(await tasks.collection(owner, readCollectionQuery(request))),
+      jsonResponse(
+        await tasks.collection(
+          owner,
+          taskCollectionQuerySchema.parse(readQuery(request)),
+        ),
+      ),
     ),
     createTask: collection(true, async (request, { tasks, owner }) => {
       const input = await parseJson(request, taskCreateSchema);
       const task = await tasks.create(owner, input);
       return jsonResponse(task, 201, task.version);
     }),
-    task: item(false, async (_, { tasks, owner }, id) => {
-      const details = await tasks.details(owner, id);
+    task: item(false, async (request, { tasks, owner }, id) => {
+      const details = await tasks.details(
+        owner,
+        id,
+        taskDetailsQuerySchema.parse(readQuery(request)),
+      );
       return jsonResponse(details, 200, details.task.version);
+    }),
+    createSubtask: item(true, async (request, { tasks, owner }, id) => {
+      const input = await parseJson(request, subtaskCreateSchema);
+      const task = await tasks.createSubtask(owner, id, input);
+      return jsonResponse(task, 201, task.version);
     }),
     editTask: item(true, async (request, { tasks, owner }, id, requestId) => {
       const patch = await parseJson(request, taskPatchSchema);

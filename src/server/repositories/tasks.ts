@@ -90,6 +90,33 @@ export async function findOwnedTaskDetails(
   return { task: toTask(task, adapter), task_count };
 }
 
+export async function findOwnedSubtree(
+  db: PoolClient,
+  ownerId: string,
+  taskId: string,
+) {
+  const { rows } = await db.query<{ id: string; status: Task["status"] }>(
+    `${subtree}
+     SELECT id, status FROM app.tasks WHERE user_id = $1
+       AND id IN (SELECT id FROM subtree) ORDER BY id`,
+    [ownerId, taskId],
+  );
+  return rows;
+}
+
+export async function isOwnedOccurrence(
+  db: PoolClient,
+  ownerId: string,
+  taskId: string,
+) {
+  const { rowCount } = await db.query(
+    `SELECT 1 FROM app.tasks
+     WHERE user_id = $1 AND id = $2 AND scheduled_local_date IS NOT NULL`,
+    [ownerId, taskId],
+  );
+  return rowCount === 1;
+}
+
 export async function findOwnedTaskPage(
   db: Queryable,
   ownerId: string,
@@ -98,6 +125,7 @@ export async function findOwnedTaskPage(
   limit: number,
   after: { createdAt: string; id: string } | null,
   adapter = calendar,
+  parentId: string | null = null,
 ) {
   const { rows } = await db.query<TaskRow & { cursor_time: string }>(
     `SELECT ${columns},
@@ -106,6 +134,7 @@ export async function findOwnedTaskPage(
      WHERE user_id = $1 AND ($2::uuid IS NULL OR list_id = $2)
        AND ($3::text = 'all' OR ($3 = 'active' AND status <> 'completed') OR status = $3)
        AND ($4::timestamptz IS NULL OR (created_at, id) < ($4, $5::uuid))
+       AND ($7::uuid IS NULL OR parent_task_id = $7)
      ORDER BY created_at DESC, id DESC
      LIMIT $6`,
     [
@@ -115,6 +144,7 @@ export async function findOwnedTaskPage(
       after?.createdAt ?? null,
       after?.id ?? null,
       limit + 1,
+      parentId,
     ],
   );
   const items = rows.slice(0, limit).map(({ cursor_time, ...task }) => ({
@@ -130,15 +160,16 @@ export async function insertOwnedTask(
   listId: string,
   input: TaskCreate,
   adapter = calendar,
+  parentId: string | null = null,
 ) {
   const deadline = await resolveDeadline(db, ownerId, input, adapter);
   const {
     rows: [row],
   } = await db.query<TaskRow>(
     `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at,
-      due_date, due_time, due_timezone, due_at_utc)
+      due_date, due_time, due_timezone, due_at_utc, parent_task_id)
      VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'medium'), COALESCE($7, 'todo'),
-       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11)
+       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11, $12)
      RETURNING ${columns}`,
     [
       randomUUID(),
@@ -147,11 +178,12 @@ export async function insertOwnedTask(
       input.title,
       input.description ?? null,
       input.priority ?? null,
-      input.status ?? null,
+      parentId ? null : (input.status ?? null),
       deadline.due_date,
       deadline.due_time,
       deadline.due_timezone,
       deadline.due_at_utc,
+      parentId,
     ],
   );
   return toTask(row, adapter);
@@ -167,10 +199,6 @@ export async function editOwnedTask(
   const deadline = await resolveDeadline(db, ownerId, patch, adapter, current);
   const listId = patch.list_id ?? current.list_id;
   const status = patch.status ?? current.status;
-  if (listId !== current.list_id && current.parent_task_id)
-    throw new ApiError("VALIDATION_ERROR", {
-      list_id: { message_key: "error.invalidField", params: {} },
-    });
   const completeDescendants = patch.status === "completed";
   if (listId !== current.list_id || completeDescendants) {
     // Update descendants in the same transaction and keep both ends of the composite FK consistent.
@@ -195,6 +223,7 @@ export async function editOwnedTask(
        due_date = $8, due_time = $9, due_timezone = $10,
        due_at_utc = CASE WHEN (due_date, due_time, due_timezone) IS DISTINCT FROM ($8::date, $9::time, $10::text)
          THEN $11::timestamptz ELSE due_at_utc END,
+       parent_task_id = $12,
        completed_at = CASE WHEN $7 = 'completed' THEN COALESCE(completed_at, transaction_timestamp()) END
      WHERE user_id = $1 AND id = $2 RETURNING ${columns}`,
     [
@@ -209,6 +238,9 @@ export async function editOwnedTask(
       deadline.due_time,
       deadline.due_timezone,
       deadline.due_at_utc,
+      patch.parent_task_id === undefined
+        ? current.parent_task_id
+        : patch.parent_task_id,
     ],
   );
   return toTask(row, adapter);

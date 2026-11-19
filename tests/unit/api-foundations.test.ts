@@ -259,6 +259,7 @@ describe("concurrency and pagination contracts", () => {
       "/lists/{id}",
       "/tasks",
       "/tasks/{id}",
+      "/tasks/{id}/subtasks",
       "/auth/csrf",
       "/auth/register",
       "/auth/login",

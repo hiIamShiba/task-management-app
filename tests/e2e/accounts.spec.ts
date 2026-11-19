@@ -33,6 +33,7 @@ for (const locale of ["vi", "en"] as const) {
   test(`${locale} registration, guarded return, persisted profile, and logout`, async ({
     page,
     browser,
+    extraHTTPHeaders,
   }) => {
     const t = copy[locale];
     const newLocale = locale === "en" ? "vi" : "en";
@@ -169,6 +170,7 @@ for (const locale of ["vi", "en"] as const) {
 
     const second = await browser.newContext({
       baseURL: new URL(page.url()).origin,
+      extraHTTPHeaders,
     });
     try {
       const reenter = await second.newPage();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import {
   sendApiRequest,
@@ -13,15 +13,18 @@ import {
   prioritySchema,
   statusSchema,
   taskDetailsSchema,
+  taskSchema,
   type CountedList,
   type Task,
   type TaskDetails,
   type TaskPatch,
 } from "@/contracts/resources";
+import type { MessageKey } from "@/messages/catalog";
 import { useLanguage } from "@/messages/provider";
 import { useLoginRedirect } from "./use-login-redirect";
 import { DeletionDialog } from "./deletion-dialog";
 import { statusKeys, taskTitleError } from "./task-copy";
+import { TaskSubtasks } from "./task-subtasks";
 import { useWorkspaceNotice } from "./workspace-notice";
 
 function taskFields(task: Task) {
@@ -36,26 +39,44 @@ function taskFields(task: Task) {
   };
 }
 
+function editableState(task: Task) {
+  return JSON.stringify([
+    taskFields(task),
+    task.parent_task_id,
+    task.due_timezone,
+  ]);
+}
+
 export function TaskDetailsEditor({
   details,
   lists,
   timezone,
   onClose,
+  onOpen,
 }: {
   details: TaskDetails;
   lists: CountedList[];
   timezone: string;
   onClose: () => void;
+  onOpen: (next: TaskDetails) => void;
 }) {
   const { t } = useLanguage();
   const goToLogin = useLoginRedirect();
   const router = useRouter();
   const notice = useWorkspaceNotice();
-  const { run, pending, message, fields, code } = useApiRequest();
+  const formId = useId();
+  const { run, pending: saving, message, fields, code } = useApiRequest();
+  const hierarchy = useApiRequest();
+  const pending = saving || hierarchy.pending;
   const [base, setBase] = useState(details);
   const [draft, setDraft] = useState(() => taskFields(details.task));
   const [tried, setTried] = useState(false);
-  const [dialog, setDialog] = useState<"discard" | "delete">();
+  const [subtaskNotice, setSubtaskNotice] = useState<MessageKey>();
+  const [dialog, setDialog] = useState<
+    | { kind: "discard"; target?: string }
+    | { kind: "delete" }
+    | { kind: "complete"; task: Task }
+  >();
   const path = `tasks/${details.task.id}`;
   const current = taskFields(base.task);
   const patch: TaskPatch = {
@@ -80,10 +101,120 @@ export function TaskDetailsEditor({
   const titleError = taskTitleError(draft.title);
   const longDescription = Array.from(draft.description).length > 10_000;
 
-  function dismiss() {
+  async function readDetails(id: string, cursor?: string) {
+    const query = cursor
+      ? `?${new URLSearchParams({ subtask_cursor: cursor })}`
+      : "";
+    const response = await sendApiRequest(`tasks/${id}${query}`);
+    return taskDetailsSchema.parse(await response.json());
+  }
+
+  function runHierarchy(action: () => Promise<void>) {
+    void hierarchy.run(async () => {
+      setSubtaskNotice(undefined);
+      await action();
+    }, goToLogin);
+  }
+
+  function leave(target?: string) {
+    if (target) {
+      runHierarchy(async () => onOpen(await readDetails(target)));
+    } else {
+      onClose();
+    }
+  }
+
+  function dismiss(target?: string) {
     if (pending) return;
-    if (dirty) setDialog("discard");
-    else onClose();
+    if (dirty) setDialog({ kind: "discard", target });
+    else leave(target);
+  }
+
+  async function refreshSubtasks() {
+    const newer = await readDetails(base.task.id);
+    setBase((previous) => ({
+      ...newer,
+      // Keep the old ETag for a dirty edit if another session changed its fields.
+      task:
+        editableState(previous.task) === editableState(newer.task)
+          ? newer.task
+          : previous.task,
+    }));
+  }
+
+  function createSubtask(title: string, done: () => void) {
+    runHierarchy(async () => {
+      await sendApiRequest(`${path}/subtasks`, "POST", { title });
+      done();
+      setSubtaskNotice("task.subtaskCreated");
+      router.refresh();
+      await refreshSubtasks();
+    });
+  }
+
+  function loadMoreSubtasks() {
+    const cursor = base.subtasks.next_cursor;
+    if (!cursor) return;
+    runHierarchy(async () => {
+      const { subtasks } = await readDetails(base.task.id, cursor);
+      setBase((previous) => ({
+        ...previous,
+        subtasks: {
+          items: [
+            ...new Map(
+              [...previous.subtasks.items, ...subtasks.items].map((task) => [
+                task.id,
+                task,
+              ]),
+            ).values(),
+          ],
+          next_cursor: subtasks.next_cursor,
+        },
+      }));
+    });
+  }
+
+  async function changeSubtaskStatus(task: Task, status: "todo" | "completed") {
+    const updated = taskSchema.parse(
+      await (
+        await sendApiRequest(
+          `tasks/${task.id}`,
+          "PATCH",
+          { status },
+          task.version,
+        )
+      ).json(),
+    );
+    setBase((previous) => ({
+      ...previous,
+      subtasks: {
+        ...previous.subtasks,
+        items: previous.subtasks.items.map((child) =>
+          child.id === updated.id ? updated : child,
+        ),
+      },
+    }));
+    router.refresh();
+    setSubtaskNotice(
+      status === "completed" ? "task.completed" : "task.reopened",
+    );
+  }
+
+  function toggleSubtask(task: Task) {
+    runHierarchy(async () => {
+      if (task.status === "completed") {
+        await changeSubtaskStatus(task, "todo");
+      } else {
+        const child = await readDetails(task.id);
+        if (child.task.version !== task.version) {
+          await refreshSubtasks();
+          setSubtaskNotice("task.subtaskChanged");
+          return;
+        }
+        if (child.task_count > 1) setDialog({ kind: "complete", task });
+        else await changeSubtaskStatus(task, "completed");
+      }
+    });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -122,17 +253,28 @@ export function TaskDetailsEditor({
         appearance="editor"
         title={t("task.details")}
         busy={pending}
-        onDismiss={dismiss}
+        onDismiss={() => dismiss()}
       >
         <button
           type="button"
           className="button workspace-editor-back"
-          onClick={dismiss}
+          onClick={() => dismiss()}
           disabled={pending}
         >
           <Icon name="back" /> {t("common.back")}
         </button>
+        {base.task.parent_task_id && (
+          <button
+            type="button"
+            className="button"
+            disabled={pending}
+            onClick={() => dismiss(base.task.parent_task_id ?? undefined)}
+          >
+            {t("task.openParent")}
+          </button>
+        )}
         <form
+          id={formId}
           className="editor-form workspace-editor-form"
           noValidate
           onSubmit={submit}
@@ -300,8 +442,16 @@ export function TaskDetailsEditor({
               })}
             </p>
           )}
-          {base.task_count > 1 && patch.status === "completed" && (
-            <p role="status">{t("task.completeChildren")}</p>
+          {base.task_count > 1 && (
+            <>
+              {patch.status === "completed" && (
+                <p role="status">{t("task.completeChildren")}</p>
+              )}
+              {base.task.status === "completed" && patch.status && (
+                <p role="status">{t("task.reopenParentOnly")}</p>
+              )}
+              {patch.list_id && <p role="status">{t("task.moveChildren")}</p>}
+            </>
           )}
           {message && (
             <p role="alert" className="account-error">
@@ -314,8 +464,7 @@ export function TaskDetailsEditor({
               className="button"
               onClick={() =>
                 void run(async () => {
-                  const response = await sendApiRequest(path);
-                  const newer = taskDetailsSchema.parse(await response.json());
+                  const newer = await readDetails(base.task.id);
                   setBase(newer);
                   setDraft(taskFields(newer.task));
                   router.refresh();
@@ -325,39 +474,57 @@ export function TaskDetailsEditor({
               {t("common.reload")}
             </button>
           )}
-          <div className="actions workspace-editor-actions">
-            <button
-              type="button"
-              className="button workspace-danger-link"
-              disabled={pending}
-              onClick={() => setDialog("delete")}
-            >
-              {t("task.delete")}
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={pending}
-              onClick={dismiss}
-            >
-              {t("common.cancel")}
-            </button>
-            <button
-              type="submit"
-              className="button button--primary"
-              disabled={saveBlocked}
-            >
-              {t(pending ? "common.saving" : "common.save")}
-            </button>
-          </div>
         </form>
+        <TaskSubtasks
+          page={base.subtasks}
+          busy={pending}
+          message={hierarchy.message}
+          notice={subtaskNotice ? t(subtaskNotice) : undefined}
+          invalidTitle={Boolean(hierarchy.fields.title)}
+          onCreate={createSubtask}
+          onOpen={dismiss}
+          onToggle={toggleSubtask}
+          onLoadMore={loadMoreSubtasks}
+          onReload={
+            hierarchy.message ? () => runHierarchy(refreshSubtasks) : undefined
+          }
+        />
+        <div className="actions workspace-editor-actions">
+          <button
+            type="button"
+            className="button workspace-danger-link"
+            disabled={pending}
+            onClick={() => setDialog({ kind: "delete" })}
+          >
+            {t("task.delete")}
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={pending}
+            onClick={() => dismiss()}
+          >
+            {t("common.cancel")}
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            className="button button--primary"
+            disabled={saveBlocked}
+          >
+            {t(saving ? "common.saving" : "common.save")}
+          </button>
+        </div>
       </Modal>
       <DiscardDialog
-        open={dialog === "discard"}
+        open={dialog?.kind === "discard"}
         onDismiss={() => setDialog(undefined)}
-        onDiscard={onClose}
+        onDiscard={() => {
+          setDialog(undefined);
+          if (dialog?.kind === "discard") leave(dialog.target);
+        }}
       />
-      {dialog === "delete" && (
+      {dialog?.kind === "delete" && (
         <DeletionDialog
           kind="task"
           id={details.task.id}
@@ -368,6 +535,36 @@ export function TaskDetailsEditor({
             notice("task.deleted");
           }}
         />
+      )}
+      {dialog?.kind === "complete" && (
+        <Modal
+          open
+          title={t("task.completeSubtreeTitle")}
+          onDismiss={() => setDialog(undefined)}
+        >
+          <p>{t("task.completeChildren")}</p>
+          <div className="actions">
+            <button
+              type="button"
+              className="button"
+              data-initial-focus
+              onClick={() => setDialog(undefined)}
+            >
+              {t("common.cancel")}
+            </button>
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => {
+                const { task } = dialog;
+                setDialog(undefined);
+                runHierarchy(() => changeSubtaskStatus(task, "completed"));
+              }}
+            >
+              {t("task.complete")}
+            </button>
+          </div>
+        </Modal>
       )}
     </>
   );

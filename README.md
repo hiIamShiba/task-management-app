@@ -1,6 +1,6 @@
 # Task Management App
 
-Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Manage tasks and deadlines in Inbox and personal lists, recover your password, and change profile settings in Vietnamese or English.
+Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Manage tasks, nested subtasks, and deadlines in Inbox and personal lists, recover your password, and change profile settings in Vietnamese or English.
 
 ## Local setup
 
@@ -59,6 +59,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M07.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M08.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

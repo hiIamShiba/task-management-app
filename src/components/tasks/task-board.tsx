@@ -275,6 +275,7 @@ export function TaskBoard({
           timezone={timezone}
           lists={lists}
           onClose={closeTask}
+          onOpen={setDetails}
         />
       )}
     </div>

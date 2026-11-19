@@ -74,18 +74,19 @@ const writeResourceErrors = [
   "INTERNAL_ERROR",
 ] as const;
 const resourceConflict = response("Stale version or protected Inbox", "Error");
-const taskQueryParameters = Object.entries(
-  z.toJSONSchema(schemas.TaskCollectionQuery, { io: "input" }).properties ?? {},
-).map(([name, schema]) => ({ name, in: "query", schema }));
+const queryParameters = (contract: z.ZodType) =>
+  Object.entries(
+    z.toJSONSchema(contract, { io: "input" }).properties ?? {},
+  ).map(([name, schema]) => ({ name, in: "query", schema }));
 
 export function generateOpenApi() {
   return {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.6.0",
+      version: "0.8.0",
       description:
-        "Personal lists, basic task management, accounts, and profile preferences.",
+        "Personal lists, nested task management, accounts, and profile preferences.",
     },
     servers: [{ url: "/api/v1" }],
     paths: {
@@ -160,7 +161,7 @@ export function generateOpenApi() {
           description:
             "Newest first. Status defaults to active. Supply either a list_id or view=inbox for a list; otherwise query all owned lists.",
           security: sessionSecurity,
-          parameters: taskQueryParameters,
+          parameters: queryParameters(schemas.TaskCollectionQuery),
           responses: {
             200: response("Page of owned tasks", "TaskPage"),
             ...errors(...readResourceErrors),
@@ -189,17 +190,23 @@ export function generateOpenApi() {
         parameters: [resourceId],
         get: {
           summary:
-            "Get task details and the number of tasks in its deletion subtree",
+            "Get an owned task, its deletion count, and a page of direct subtasks",
           security: sessionSecurity,
+          parameters: queryParameters(schemas.TaskDetailsQuery),
           responses: {
-            200: response("Owned task and deletion count", "TaskDetails", true),
+            200: response(
+              "Owned task, subtree count, and direct subtask page",
+              "TaskDetails",
+              true,
+            ),
             ...errors(...readResourceErrors),
           },
         },
         patch: {
-          summary: "Edit task fields",
+          summary:
+            "Edit a task, reparent it, move its subtree, or change completion",
           description:
-            "Omitted fields retain their values. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
+            "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Completing a task completes all unfinished descendants. Reopening affects only the selected task. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           requestBody: body("TaskPatch"),
@@ -223,6 +230,27 @@ export function generateOpenApi() {
               "VALIDATION_ERROR",
               ...writeResourceErrors,
               "VERSION_CONFLICT",
+            ),
+          },
+        },
+      },
+      "/tasks/{id}/subtasks": {
+        parameters: [resourceId],
+        post: {
+          summary: "Create a direct subtask in its parent's list",
+          description:
+            "Subtasks inherit the parent's owner and list and start with todo status.",
+          security: sessionSecurity,
+          parameters: [csrf],
+          requestBody: body("SubtaskCreate"),
+          responses: {
+            201: response("Created subtask", "Task", true),
+            ...errors(
+              ...jsonErrors,
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "INTERNAL_ERROR",
             ),
           },
         },

@@ -28,7 +28,7 @@ try {
         AUTH_SECRET: randomBytes(32).toString("hex"),
         MAIL_OUTBOX_KEY: randomBytes(32).toString("hex"),
         MAIL_CAPTURE_DIR: captureDirectory,
-        AUTH_CLIENT_IP_HEADER: "",
+        AUTH_CLIENT_IP_HEADER: "x-task-test-peer",
         NODE_ENV: "production",
         TASK_APP_LOCAL: "1",
         DATABASE_URL: database.pool.options.connectionString,

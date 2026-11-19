@@ -7,9 +7,10 @@ export type CancelResourceWork = (
   client: PoolClient,
   ownerId: string,
   resource: Resource,
+  reason: "complete" | "delete",
 ) => Promise<void>;
 
-// M06 has no task or list jobs. M11 can add cancellation here before content is removed.
+// Task jobs arrive in later milestones. Both lifecycle changes use this transaction hook.
 export const cancelResourceWork: CancelResourceWork = async () => {};
 
 export async function auditResource(
@@ -35,7 +36,7 @@ export async function deleteResource(
   requestId: string,
   cancel: CancelResourceWork,
 ) {
-  await cancel(client, ownerId, resource);
+  await cancel(client, ownerId, resource, "delete");
   const table = resource.kind === "list" ? "task_lists" : "tasks";
   // Composite foreign keys cascade into the matching owner's content.
   await client.query(

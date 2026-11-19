@@ -100,6 +100,8 @@
       "levels": ["integration", "e2e"],
       "status": "planned",
       "implemented_files": [],
+      "evidence": "docs/implementation-evidence.md#m08--subtask-integrity-and-atomic-lifecycle-changes",
+      "follow_up": "M08 covers completion timestamps, selected-task reopen and stale requests. M14 and M15 verify reminder cancellation and digest exclusion.",
       "planned_files": [
         "tests/integration/task-completion.test.ts",
         "tests/e2e/tasks.spec.ts"
@@ -120,10 +122,9 @@
       "levels": ["integration", "api", "e2e"],
       "status": "planned",
       "implemented_files": [],
-      "planned_files": [
-        "tests/integration/task-hierarchy.test.ts",
-        "tests/e2e/subtasks.spec.ts"
-      ],
+      "evidence": "docs/implementation-evidence.md#m08--subtask-integrity-and-atomic-lifecycle-changes",
+      "follow_up": "M08 covers hierarchy integrity, UAT-07/08 behavior and rollback with injected cancellation. M12 verifies independent occurrence subtrees and M14 verifies real reminder cancellation.",
+      "planned_files": ["tests/integration/task-reminders.test.ts"],
       "assertions": [
         "Parent plus three incomplete descendants all complete in one transaction with one timestamp.",
         "Injected failure rolls back all descendants and reminder changes; child completion leaves ancestors unchanged.",
@@ -357,6 +358,16 @@
     }
   ],
   "infrastructure_checks": [
+    {
+      "id": "M08-TASK-HIERARCHY",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/task-hierarchy.test.ts",
+        "tests/e2e/subtasks.spec.ts"
+      ],
+      "scope": "Core AT-05 and AT-06, automated UAT-07/08, and partial AT-16/17. Covers owned direct subtask pages, nested CRUD, consistent completion timestamps, selected-task reopen, cancellation rollback, serialized cycle and move attempts, and bilingual hierarchy controls at all three widths.",
+      "evidence": "docs/implementation-evidence.md#m08--subtask-integrity-and-atomic-lifecycle-changes"
+    },
     {
       "id": "M06-TASK-LISTS",
       "status": "implemented",

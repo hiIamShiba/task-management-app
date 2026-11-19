@@ -66,6 +66,7 @@ for (const locale of ["vi", "en"] as const) {
     page,
     browser,
     baseURL,
+    extraHTTPHeaders,
   }) => {
     const t = copy[locale];
     const email = `${randomUUID()}@example.test`;
@@ -100,6 +101,7 @@ for (const locale of ["vi", "en"] as const) {
 
     const recovery = await browser.newContext({
       baseURL,
+      extraHTTPHeaders,
       viewport: page.viewportSize(),
     });
     try {

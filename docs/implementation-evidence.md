@@ -243,3 +243,21 @@ Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m07-deadlines-timezo
 To review, open a task in Inbox and give it a due date. Add a time, save, then change the profile timezone. The row shows its recorded zone. Clear its time to make it due through the end of the selected day in the new profile zone. [Deadline API](api-foundations.md#deadlines)
 
 Automated coverage includes the deadline portions of AT-04 and scenarios UAT-04/24. M14 covers reminder selection, cancellation and dispatch. Owner UAT remains scheduled for M18.
+
+## M08 — Subtask integrity and atomic lifecycle changes
+
+Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m08-subtasks` starts from M07 commit `88471f4`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M08 subtask hierarchy$"`.
+
+The editor can create and open nested subtasks in Vietnamese and English. It loads direct children in pages, supports completing or reopening a child, and shows the effect of completing, reopening, moving, or deleting a task with descendants. The API additionally supports reparenting and detaching a subtree. PostgreSQL retains the composite owner/list constraints and updates membership versions during hierarchy changes. [API contracts](api-foundations.md#personal-lists-and-tasks)
+
+| Verification               | Result                                                                                                                                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                                                                                      |
+| `npm run test:unit`        | 25 passed, including OpenAPI route coverage and signed cursor validation.                                                                                                                                                                                       |
+| `npm run test:integration` | 61 passed on disposable PostgreSQL databases. Six hierarchy cases cover bounded pages, ownership, nested edits and deletes, completion timestamps, rollback, and concurrent writes. [Integration tests](../tests/integration/task-hierarchy.test.ts)            |
+| `npm run test:e2e`         | Production Webpack build and 48 Chromium tests passed. Six hierarchy cases cover navigation, paging, completion, reopen, and keyboard focus in both languages at desktop, 768px tablet, and 360px mobile widths. [Browser tests](../tests/e2e/subtasks.spec.ts) |
+| `npm run db:migrate`       | Applied the subtask pagination index to the local development database. The integration suite verified a fresh installation and a repeat migration.                                                                                                             |
+
+To review, open a task in Inbox, add a subtask, then open it and add a grandchild. Complete the grandchild and check that its ancestors stay active. Reopen the grandchild, complete its root from the editor, then reopen the root and check that the descendants stay completed. Move the root to another list and check the full subtree moves with it.
+
+Automated checks cover core AT-05/06 behavior and the UAT-07/08 scenarios. The failure-injection test verifies that the cancellation hook shares the transaction. M12 covers recurrence cloning, M14 covers live reminder cancellation, and M15 covers digest exclusion. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json)

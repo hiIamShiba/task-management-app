@@ -255,6 +255,7 @@ describe("concurrency and pagination contracts", () => {
     const api = generateOpenApi();
     expect(api.openapi).toBe("3.1.0");
     expect(Object.keys(api.paths)).toEqual([
+      "/dashboard",
       "/lists",
       "/lists/{id}",
       "/tasks",

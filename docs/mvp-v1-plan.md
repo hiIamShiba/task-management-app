@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **20 November 2026**. **M00–M09 are complete.** M10–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **22 November 2026**. **M00–M10 are complete.** M11–M18 are pending.
 
 ## Baseline and authority
 
@@ -10,7 +10,7 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification covers bilingual accounts, personal lists, task editing, nested subtasks, planning views, and task discovery in Chromium. PostgreSQL tests cover ownership, hierarchy integrity, local dates, and signed pagination. **US-02 onboarding and recovery**, **US-03 task creation**, **US-08 planning views**, and **US-09 discovery** have executable acceptance coverage. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
+Current verification covers bilingual accounts, personal lists, task editing, nested subtasks, planning views, task discovery, and the dashboard in Chromium. PostgreSQL tests cover ownership, hierarchy integrity, local dates, signed pagination, and scoped counts. **US-02 onboarding and recovery**, **US-03 task creation**, **US-08 planning views**, **US-09 discovery**, and **US-10 dashboard** have executable acceptance coverage. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
 
 ## Delivery rules
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, task editing, ne
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M10.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M11.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -39,7 +39,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | Complete |
 | M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | Complete |
 | M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | Complete |
-| M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | M        |
+| M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | Complete |
 | M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | L        |
 | M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | L        |
 | M13 | Monthly recurrence and required policy modal                     | M12                | C                  | L        |
@@ -149,6 +149,8 @@ Completed on 20 November 2026. The automated deadline assertions for AT-04 and U
 **Exit:** AT-08/09 and UAT-21 pass across local-midnight boundaries, mixed lists, two owners, null deadlines, and static multi-page fixtures. Search payloads remain data. Both locales retain filters after retry and work on mobile. Cursor traversal is documented without promising snapshot isolation under edits.
 
 ### M10 — Finish the dashboard and personal settings
+
+Completed on 22 November 2026. AT-10 passed for owner-scoped counts, matching filters, deadline boundaries, and updates after mutations. Browser tests verified profile and language persistence across reload and login. [M10 evidence](implementation-evidence.md#m10--dashboard-and-personal-settings)
 
 - Implement US-10/P1 active/completed/overdue counts using the same filter/timezone definitions as task views; include zero-data and error states.
 - Finish profile/language settings and refresh counts/navigation after edits, completion, and deletion. Reserve notification controls for functional M14/M15 behavior.
@@ -276,4 +278,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M10 — Dashboard and personal settings**. Branch it from `codex/m09-planning-discovery`.
+The next milestone is **M11 — Durable worker, cancellation, and external delivery protocols**. Branch it from `codex/m10-dashboard-settings`.

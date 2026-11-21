@@ -13,7 +13,7 @@ import {
 } from "./auth.ts";
 import { errorDefinitions, errorEnvelopeSchema } from "./errors.ts";
 import type { ErrorCode } from "./errors.ts";
-import { schemas } from "./resources.ts";
+import { dashboardContractSchema, schemas } from "./resources.ts";
 
 const content = (name: string) => ({
   "application/json": { schema: { $ref: `#/components/schemas/${name}` } },
@@ -84,12 +84,25 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.9.0",
+      version: "0.10.0",
       description:
-        "Personal lists, planning views, task discovery, nested tasks, accounts, and profile preferences.",
+        "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences.",
     },
     servers: [{ url: "/api/v1" }],
     paths: {
+      "/dashboard": {
+        get: {
+          summary: "Count active, completed, and overdue owned tasks",
+          description:
+            "Counts all matching tasks, including subtasks, across the account's lists by default. Filter by an owned list, status, priority, literal search, or inclusive due-date range. Overdue tasks are active tasks at or past their deadline. Date-only tasks become overdue at the start of the next day in their applicable timezone. Timed tasks use their saved deadline instant.",
+          security: sessionSecurity,
+          parameters: queryParameters(dashboardContractSchema),
+          responses: {
+            200: response("Matching task counts", "DashboardCounts"),
+            ...errors(...readResourceErrors),
+          },
+        },
+      },
       "/lists": {
         get: {
           summary: "Get owned lists and their task counts, including Inbox",

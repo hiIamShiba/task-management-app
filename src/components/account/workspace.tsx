@@ -24,17 +24,19 @@ export async function Workspace({
   const items = lists ?? (await loadWorkspaceLists(user.id));
   const navigation = (
     <nav className="workspace-nav" aria-label={copy["workspace.navigation"]}>
-      {(["inbox", "today", "upcoming", "completed"] as const).map((item) => (
-        <Link
-          key={item}
-          href={`/app/${item}`}
-          prefetch={false}
-          aria-current={view === item ? "page" : undefined}
-        >
-          <Icon name={item} />
-          {copy[`nav.${item}`]}
-        </Link>
-      ))}
+      {(["inbox", "today", "upcoming", "completed", "dashboard"] as const).map(
+        (item) => (
+          <Link
+            key={item}
+            href={`/app/${item}`}
+            prefetch={false}
+            aria-current={view === item ? "page" : undefined}
+          >
+            <Icon name={item} />
+            {copy[`nav.${item}`]}
+          </Link>
+        ),
+      )}
       <Link
         href="/app/settings/profile"
         prefetch={false}

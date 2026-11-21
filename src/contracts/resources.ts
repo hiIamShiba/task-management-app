@@ -215,6 +215,21 @@ function validDateRange({ date_from, date_to }: TaskFilters) {
   return !date_from || !date_to || date_from <= date_to;
 }
 const taskFilterObject = z.strictObject(taskFilterFields);
+export const dashboardContractSchema = taskFilterObject.omit({
+  sort: true,
+  order: true,
+});
+export const dashboardQuerySchema = dashboardContractSchema.refine(
+  validDateRange,
+  { path: ["date_to"] },
+);
+export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
+export const dashboardCountsSchema = z.strictObject({
+  active: taskCountSchema,
+  completed: taskCountSchema,
+  overdue: taskCountSchema,
+});
+export type DashboardCounts = z.infer<typeof dashboardCountsSchema>;
 export type TaskFilters = z.infer<typeof taskFilterObject>;
 export const taskFiltersSchema = taskFilterObject.refine(validDateRange, {
   path: ["date_to"],
@@ -239,6 +254,7 @@ export const taskCollectionPageSchema = taskPageSchema.extend({
 export type TaskCollectionPage = z.infer<typeof taskCollectionPageSchema>;
 
 export const schemas = {
+  DashboardCounts: dashboardCountsSchema,
   Task: taskSchema,
   TaskCreate: taskCreateSchema,
   SubtaskCreate: subtaskCreateSchema,

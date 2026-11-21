@@ -49,7 +49,7 @@ export function ProfileForm({ user }: { user: Account }) {
     setDraft({ ...current, ...patch });
     setBase(current);
     setNeedsReload(false);
-    if (current.locale !== base.locale) router.refresh();
+    router.refresh();
   }
   return (
     <form
@@ -125,7 +125,7 @@ export function ProfileForm({ user }: { user: Account }) {
       <AccountField
         name="timezone"
         label={t("profile.timezone")}
-        hint={`${t("profile.timezoneHint")} ${t("profile.timezoneImpact")}`}
+        hint={`${t("profile.timezoneHint")} ${t("profile.deadlineTimezoneImpact")}`}
         errors={fields}
         value={draft.timezone}
         onChange={(event) => {

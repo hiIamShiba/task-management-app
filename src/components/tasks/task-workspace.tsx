@@ -27,7 +27,7 @@ export async function TaskWorkspace({
   params?: Record<string, string | string[] | undefined>;
 }) {
   const { user } = await requirePageSession(
-    id ? `/app/${kind}/${id}` : "/app/inbox",
+    id ? `/app/${kind}/${id}` : `/app/${kind}`,
   );
   const parsed = id === undefined ? undefined : idSchema.safeParse(id);
   if (parsed && !parsed.success) notFound();

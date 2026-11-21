@@ -24,6 +24,7 @@ export function TaskFilterForm({
   filters,
   lists,
   view,
+  showSort = true,
   pending,
   onApply,
   onClear,
@@ -31,6 +32,7 @@ export function TaskFilterForm({
   filters: TaskFilters;
   lists?: CountedList[];
   view?: PlanningView;
+  showSort?: boolean;
   pending: boolean;
   onApply: (filters: TaskFilters) => void;
   onClear: () => void;
@@ -41,6 +43,7 @@ export function TaskFilterForm({
   const [searchOpen, setSearchOpen] = useState(Boolean(filters.search));
   const [filtersOpen, setFiltersOpen] = useState(
     Boolean(
+      (!showSort && filters.status && filters.status !== "all") ||
       filters.priority ||
       filters.list_id ||
       filters.date_from ||
@@ -113,42 +116,50 @@ export function TaskFilterForm({
             )}
           </Field>
         </div>
-        <div className="workspace-discovery-sort">
-          <Field label={t("search.sort")}>
-            {(props) => (
-              <select
-                {...props}
-                value={draft.sort}
-                onChange={(event) => {
-                  const sort = taskSortSchema.parse(event.currentTarget.value);
-                  change({ sort, order: sort === "due_date" ? "asc" : "desc" });
-                }}
-              >
-                {taskSortSchema.options.map((sort) => (
-                  <option key={sort} value={sort}>
-                    {t(sortKeys[sort])}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-          <Field label={t("search.order")}>
-            {(props) => (
-              <select
-                {...props}
-                value={draft.order}
-                onChange={(event) =>
-                  change({
-                    order: event.currentTarget.value === "asc" ? "asc" : "desc",
-                  })
-                }
-              >
-                <option value="asc">{t("search.ascending")}</option>
-                <option value="desc">{t("search.descending")}</option>
-              </select>
-            )}
-          </Field>
-        </div>
+        {showSort && (
+          <div className="workspace-discovery-sort">
+            <Field label={t("search.sort")}>
+              {(props) => (
+                <select
+                  {...props}
+                  value={draft.sort}
+                  onChange={(event) => {
+                    const sort = taskSortSchema.parse(
+                      event.currentTarget.value,
+                    );
+                    change({
+                      sort,
+                      order: sort === "due_date" ? "asc" : "desc",
+                    });
+                  }}
+                >
+                  {taskSortSchema.options.map((sort) => (
+                    <option key={sort} value={sort}>
+                      {t(sortKeys[sort])}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label={t("search.order")}>
+              {(props) => (
+                <select
+                  {...props}
+                  value={draft.order}
+                  onChange={(event) =>
+                    change({
+                      order:
+                        event.currentTarget.value === "asc" ? "asc" : "desc",
+                    })
+                  }
+                >
+                  <option value="asc">{t("search.ascending")}</option>
+                  <option value="desc">{t("search.descending")}</option>
+                </select>
+              )}
+            </Field>
+          </div>
+        )}
       </div>
       <button
         type="button"

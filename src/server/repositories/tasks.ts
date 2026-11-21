@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import {
   taskSchema,
+  type DashboardCounts,
+  type DashboardQuery,
   type Task,
   type TaskPatch,
   type TaskCreate,
@@ -161,6 +163,74 @@ export type TaskCollectionPosition = TaskPosition & {
 };
 
 const priorityRank = `CASE priority WHEN 'low' THEN 1 WHEN 'medium' THEN 2 WHEN 'high' THEN 3 ELSE 4 END`;
+const activeTask = "status <> 'completed'";
+const completedTask = "status = 'completed'";
+
+function taskPredicates(ownerId: string, filters: DashboardQuery) {
+  const values: (string | number | null)[] = [ownerId];
+  function bind(value: (typeof values)[number]) {
+    return `$${values.push(value)}`;
+  }
+  const where = ["user_id = $1"];
+  if (filters.list_id) where.push(`list_id = ${bind(filters.list_id)}`);
+  if (filters.status === "active") where.push(activeTask);
+  else if (filters.status && filters.status !== "all")
+    where.push(`status = ${bind(filters.status)}`);
+  if (filters.priority) where.push(`priority = ${bind(filters.priority)}`);
+  if (filters.date_from)
+    where.push(`due_date >= ${bind(filters.date_from)}::date`);
+  if (filters.date_to) where.push(`due_date <= ${bind(filters.date_to)}::date`);
+  if (filters.search) {
+    const term = bind(filters.search);
+    where.push(`(strpos(lower(title), lower(${term})) > 0
+      OR strpos(lower(COALESCE(description, '')), lower(${term})) > 0)`);
+  }
+  return { bind, values, where };
+}
+
+export async function countOwnedDashboardTasks(
+  db: Queryable,
+  ownerId: string,
+  filters: DashboardQuery,
+  asOf: Date,
+  timezone: string,
+  adapter: Calendar,
+): Promise<DashboardCounts> {
+  const { bind, values, where } = taskPredicates(ownerId, filters);
+  const now = bind(asOf.toISOString());
+  // Bucket date-only tasks so their boundaries use the same calendar adapter
+  // as task rows, including skipped dates and repeated midnights.
+  const dateOnly = `${activeTask} AND due_date IS NOT NULL AND due_time IS NULL`;
+  const { rows } = await db.query<
+    DashboardCounts & {
+      due_date: string | null;
+      scheduled_timezone: string | null;
+    }
+  >(
+    `SELECT CASE WHEN ${dateOnly} THEN due_date::text END AS due_date,
+        CASE WHEN ${dateOnly} THEN scheduled_timezone END AS scheduled_timezone,
+        count(*) FILTER (WHERE ${activeTask})::int AS active,
+        count(*) FILTER (WHERE ${completedTask})::int AS completed,
+        count(*) FILTER (WHERE ${activeTask} AND due_at_utc <= ${now}::timestamptz)::int AS overdue
+     FROM app.tasks WHERE ${where.join(" AND ")}
+     GROUP BY 1, 2`,
+    values,
+  );
+  const counts = { active: 0, completed: 0, overdue: 0 };
+  for (const row of rows) {
+    counts.active += row.active;
+    counts.completed += row.completed;
+    counts.overdue += row.overdue;
+    if (
+      row.due_date &&
+      Date.parse(
+        adapter.endOfDate(row.due_date, row.scheduled_timezone ?? timezone),
+      ) <= asOf.getTime()
+    )
+      counts.overdue += row.active;
+  }
+  return counts;
+}
 
 export async function findOwnedTaskCollection(
   db: Queryable,
@@ -170,27 +240,19 @@ export async function findOwnedTaskCollection(
   after: TaskCollectionPosition | null,
   adapter = calendar,
 ) {
-  const values: (string | number | null)[] = [ownerId];
-  function bind(value: (typeof values)[number]) {
-    return `$${values.push(value)}`;
-  }
-  const where = ["user_id = $1"];
-  if (scope.listId) where.push(`list_id = ${bind(scope.listId)}`);
-  if (scope.view === "completed") where.push("status = 'completed'");
+  const { bind, values, where } = taskPredicates(ownerId, {
+    list_id: scope.listId ?? undefined,
+    status: scope.status,
+    priority: scope.priority ?? undefined,
+    date_from: scope.dateFrom ?? undefined,
+    date_to: scope.dateTo ?? undefined,
+    search: scope.search ?? undefined,
+  });
+  if (scope.view === "completed") where.push(completedTask);
   if (scope.today) {
-    where.push("status <> 'completed'");
+    where.push(activeTask);
     const comparison = scope.view === "today" ? "=" : ">";
     where.push(`due_date ${comparison} ${bind(scope.today)}::date`);
-  }
-  if (scope.status === "active") where.push("status <> 'completed'");
-  else if (scope.status !== "all") where.push(`status = ${bind(scope.status)}`);
-  if (scope.priority) where.push(`priority = ${bind(scope.priority)}`);
-  if (scope.dateFrom) where.push(`due_date >= ${bind(scope.dateFrom)}::date`);
-  if (scope.dateTo) where.push(`due_date <= ${bind(scope.dateTo)}::date`);
-  if (scope.search) {
-    const term = bind(scope.search);
-    where.push(`(strpos(lower(title), lower(${term})) > 0
-      OR strpos(lower(COALESCE(description, '')), lower(${term})) > 0)`);
   }
 
   const dueSort = scope.sort === "due_date";

@@ -278,3 +278,20 @@ Today, Upcoming, and Completed aggregate across owned lists. Dated tasks still a
 To review, add dates to tasks in Inbox and a personal list. Open Today, narrow the results to one list, and copy the URL to reopen the same query. Complete a task from Today, open Completed, and reopen it. A task with children displays a completion confirmation before changing its subtree.
 
 Automated checks cover AT-08, AT-09, and the UAT-21 scenario. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json)
+
+## M10 — Dashboard and personal settings
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m10-dashboard-settings` starts from M09 commit `e15c2f7`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M10 dashboard and personal settings$"`.
+
+The dashboard shows active, completed, and overdue counts across Inbox and personal lists, including subtasks. It shares task filters and uses the same deadline boundary rules. A fresh request recalculates counts after changes to tasks or the profile timezone. Filters live in the URL, empty scopes show three zeros, and a failed load offers retry. [API behavior](api-foundations.md#planning-and-discovery)
+
+The language shortcut opens the language field in the profile form. The saved locale applies to the workspace and document language. The timezone help describes the behavior available in this milestone. The account-to-planning review found an M09 sign-in redirect defect: direct planning links returned to Inbox. M10 preserves the requested planning page, with a regression assertion for Today.
+
+| Verification               | Result                                                                                                                                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                                                                                               |
+| `npm run test:unit`        | 25 passed, including the dashboard route in the generated OpenAPI contract.                                                                                                                                                                                              |
+| `npm run test:integration` | 66 passed on disposable PostgreSQL databases, including comparisons with filtered task results, two-owner isolation, subtree mutations, and exact deadline boundaries. [Integration tests](../tests/integration/dashboard.test.ts)                                       |
+| `npm run test:e2e`         | Production Webpack build and 66 Chromium tests passed. The six M10 cases covered the full capture-to-dashboard flow and profile persistence in Vietnamese and English at desktop, 768px tablet, and 360px mobile widths. [Browser tests](../tests/e2e/dashboard.spec.ts) |
+
+To review, open Dashboard with an empty account, capture a task in Inbox, then move it to a personal list and give it a past deadline. Filter Dashboard to that list and check the counts after completion and deletion. In Settings, change your display name, timezone, and language, then reload and sign back in. The owner UAT and screen-reader review remain scheduled for M18 and M16 respectively. [AT-10 traceability](pre-development/test-traceability.json)

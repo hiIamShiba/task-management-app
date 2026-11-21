@@ -105,6 +105,53 @@
   padding: clamp(1rem, 4vw, 2.5rem);
 }
 
+.workspace-dashboard {
+  display: grid;
+  gap: 1rem;
+}
+
+.workspace-dashboard h1 {
+  margin-bottom: 0;
+}
+
+.dashboard-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.dashboard-count {
+  display: grid;
+  gap: 0.6rem;
+  padding: clamp(0.85rem, 4vw, 1.4rem);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--surface);
+}
+
+.dashboard-count dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 650;
+}
+
+.dashboard-count .icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.dashboard-count[data-metric="overdue"] .icon {
+  color: var(--danger);
+}
+
+.dashboard-count dd {
+  font-size: clamp(1.85rem, 4vw, 2.6rem);
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
 @media (width < 768px) {
   .workspace-grid > .workspace-nav {
     display: none;

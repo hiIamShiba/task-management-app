@@ -202,12 +202,12 @@
       "decisions": ["D-04", "D-05"],
       "check_id": "AT-10",
       "levels": ["integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
+      "status": "implemented",
+      "implemented_files": [
         "tests/integration/dashboard.test.ts",
         "tests/e2e/dashboard.spec.ts"
       ],
+      "planned_files": [],
       "assertions": [
         "Active/completed/overdue counts share the task filter/timezone definitions and show zero on empty data.",
         "Counts never include another owner and refresh after completion/deletion."

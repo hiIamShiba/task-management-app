@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Temporal } from "temporal-polyfill";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
+import account from "../../src/messages/auth.json" with { type: "json" };
 import resources from "../../src/messages/tasks.json" with { type: "json" };
 
 for (const locale of ["vi", "en"] as const) {
@@ -398,8 +399,10 @@ for (const locale of ["vi", "en"] as const) {
       await expect(deadlineRow.locator("time")).toHaveCount(0);
       await page.goto("/app/settings/profile");
       await expect(
-        page.getByText(t["profile.timezoneImpact"], { exact: false }),
-      ).toBeVisible();
+        page.getByLabel(t["profile.timezone"]),
+      ).toHaveAccessibleDescription(
+        `${account[locale]["profile.timezoneHint"]} ${account[locale]["profile.deadlineTimezoneImpact"]}`,
+      );
     });
     expect(errors).toEqual([]);
   });

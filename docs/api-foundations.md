@@ -1,6 +1,6 @@
 # API contracts
 
-[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift. Public `/api/v1` routes cover accounts, sessions, profile preferences, lists, and tasks.
+[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift. Public `/api/v1` routes cover accounts, sessions, profile preferences, lists, tasks, and dashboard counts.
 
 ## Accounts and sessions
 
@@ -35,6 +35,8 @@ Today includes unfinished tasks whose stored `due_date` equals the current date 
 Combine `search`, `status`, `priority`, `list_id`, `date_from`, and `date_to`. Search trims the input and matches literal text in the title or description without regard to case. Date bounds are inclusive and require a due date. An inverted range is invalid. Sort by `created_at`, `due_date`, or `priority`, with order `asc` or `desc`. The API defaults to newest first. Due dates default to ascending, with undated rows last in both directions. Priorities default to urgent through low. The creation timestamp and UUID break ties in the selected direction.
 
 The first page includes `total_count` for the filtered query. Later pages use the same signed scope and omit the count. Planning cursors also bind to the resolved local date. At local midnight, reload Today or Upcoming to start a new traversal. Each page reads a current database snapshot, so edits between requests can change later results.
+
+`GET /dashboard` returns `{active,completed,overdue}` for the signed-in owner across Inbox and personal lists, including subtasks. It accepts the same search, status, priority, list, and due-date filters as `GET /tasks`. The default dashboard scope includes every status. Active counts include to-do and in-progress tasks. Overdue is the subset of active tasks at or past `due_boundary_utc`. An empty scope returns three zeros.
 
 ## Deadlines
 

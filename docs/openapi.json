@@ -2,11 +2,88 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.9.0",
-    "description": "Personal lists, planning views, task discovery, nested tasks, accounts, and profile preferences."
+    "version": "0.10.0",
+    "description": "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences."
   },
   "servers": [{ "url": "/api/v1" }],
   "paths": {
+    "/dashboard": {
+      "get": {
+        "summary": "Count active, completed, and overdue owned tasks",
+        "description": "Counts all matching tasks, including subtasks, across the account's lists by default. Filter by an owned list, status, priority, literal search, or inclusive due-date range. Overdue tasks are active tasks at or past their deadline. Date-only tasks become overdue at the start of the next day in their applicable timezone. Timed tasks use their saved deadline instant.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "list_id",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["active", "completed", "all", "todo", "in_progress"]
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["low", "medium", "high", "urgent"]
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 200 }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching task counts",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/DashboardCounts" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
     "/lists": {
       "get": {
         "summary": "Get owned lists and their task counts, including Inbox",
@@ -930,6 +1007,29 @@
       }
     },
     "schemas": {
+      "DashboardCounts": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "overdue": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["active", "completed", "overdue"],
+        "additionalProperties": false
+      },
       "Task": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",

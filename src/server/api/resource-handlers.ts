@@ -2,6 +2,7 @@ import "server-only";
 import type { NextRequest } from "next/server";
 import type { Pool, PoolClient } from "pg";
 import {
+  dashboardQuerySchema,
   idSchema,
   listWriteSchema,
   subtaskCreateSchema,
@@ -98,6 +99,14 @@ export function createResourceHandlers(
   }
 
   return {
+    dashboard: collection(false, async (request, { tasks, owner }) =>
+      jsonResponse(
+        await tasks.dashboard(
+          owner,
+          dashboardQuerySchema.parse(readQuery(request)),
+        ),
+      ),
+    ),
     lists: collection(false, async (_, { lists, owner }) =>
       jsonResponse(await lists.collection(owner)),
     ),

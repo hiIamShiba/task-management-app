@@ -5,6 +5,7 @@ import {
   idSchema,
   instantSchema,
   taskTitlePatchSchema,
+  type DashboardQuery,
   type SubtaskCreate,
   type TaskCollectionPage,
   type TaskCollectionQuery,
@@ -27,6 +28,7 @@ import { readServerEnvironment } from "../env.ts";
 import { calendar } from "../calendar.ts";
 import { systemClock } from "../ports.ts";
 import {
+  countOwnedDashboardTasks,
   editOwnedTask,
   findOwnedTask,
   findOwnedTaskDetails,
@@ -156,6 +158,22 @@ export function createTaskService(
   }
 
   return {
+    dashboard: (ownerId: string, filters: DashboardQuery) => {
+      const asOf = clock.now();
+      return withReadSnapshot(pool, async (client) => {
+        if (filters.list_id)
+          await findOwnedList(client, ownerId, filters.list_id);
+        const timezone = await readOwnerTimezone(client, ownerId);
+        return countOwnedDashboardTasks(
+          client,
+          ownerId,
+          filters,
+          asOf,
+          timezone,
+          adapter,
+        );
+      });
+    },
     collection: (
       ownerId: string,
       query: TaskCollectionQuery,

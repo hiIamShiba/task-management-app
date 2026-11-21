@@ -9,7 +9,11 @@ import type {
 } from "../../contracts/auth.ts";
 import { ApiError } from "../api/errors.ts";
 import { requireVersion } from "../api/preconditions.ts";
-import { withOwnerTransaction, withTransaction } from "../db/transaction.ts";
+import {
+  withAutomationOwnerTransaction,
+  withOwnerTransaction,
+  withTransaction,
+} from "../db/transaction.ts";
 import { validateTimezone } from "../db/timezone.ts";
 import { enqueueMail } from "../mail/outbox.ts";
 import { hashPassword } from "./password.ts";
@@ -176,7 +180,7 @@ export async function updateAccount(
   ifMatch: string | null,
   patch: z.infer<typeof mePatchSchema>,
 ): Promise<Account> {
-  return withOwnerTransaction(db, session.user.id, async (client) => {
+  return withAutomationOwnerTransaction(db, session.user.id, async (client) => {
     const current = await loadSession(client, token, secret, true);
     if (!current) throw new ApiError("UNAUTHORIZED");
     requireSessionCsrf(current, csrf);

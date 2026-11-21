@@ -22,15 +22,21 @@ export interface Mail {
   // Use retryable only when the adapter can establish that nothing was accepted.
   send(message: MailMessage, signal: AbortSignal): Promise<MailOutcome>;
 }
+export type PushContent = {
+  messageKey: string;
+  parameters: Record<string, string>;
+};
+export type PushMessage = PushContent & {
+  subscriptionId: string;
+  encryptedSubscription: Buffer;
+  encryptionKeyVersion: number;
+  idempotencyKey: string;
+};
+export type PushOutcome =
+  "accepted" | "retryable" | "rejected" | "revoked" | "unknown";
 export interface Push {
-  send(message: {
-    subscriptionId: string;
-    messageKey: string;
-    parameters: Record<string, string>;
-    idempotencyKey: string;
-  }): Promise<{
-    state: "accepted" | "rejected" | "unknown";
-    reference?: string;
-  }>;
+  // Initiate at most one request synchronously, checking the signal first.
+  // Use retryable only when the provider established it did not accept the request.
+  send(message: PushMessage, signal: AbortSignal): Promise<PushOutcome>;
 }
 export const systemClock: Clock = { now: () => new Date() };

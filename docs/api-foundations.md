@@ -50,6 +50,8 @@ Task responses include `due_boundary_utc`, the instant at which an unfinished ta
 
 Every adapter response uses `Cache-Control: no-store` and a server-generated UUID `X-Request-ID`. Callers cannot choose that ID. Errors are `{error:{code,message_key,params,fields},request_id}`; field entries have keys/parameters. Errors/logs exclude raw SQL, configuration values, input bodies, Zod prose, and driver objects. Keys exist in both baseline language catalogs. Rate-limit errors include `minutes`, with `Retry-After` in seconds when supplied.
 
+Task, list, and profile mutations may return `503 AUTOMATION_BUSY` with `Retry-After` in seconds if a notification handoff is unresolved or the owner lock wait times out. The caller can retry the mutation with the same precondition. [Worker and deletion protocol](m11-worker-spike.md)
+
 JSON requires `application/json` (optional charset), no compression, and ≤65,536 streamed bytes. The parser counts actual UTF-8 bytes even when Content-Length is absent/false, cancels oversized streams, and rejects malformed JSON/UTF-8. Status 400 denotes unreadable input, 413 size, 415 media/encoding, and 422 validation.
 
 Mutable responses return `ETag: "<version>"`. Mutations check ownership/existence under owner lock, lock relevant list/task rows in order, then check If-Match: 428 absent, 422 malformed (weak tags/wildcards/lists/leading zeros unsupported), 409 stale. Missing/other-owner IDs yield identical 404 before version errors. Positive integer versions advance through triggers. A stale write cannot overwrite the current title; audit failure rolls the write back.

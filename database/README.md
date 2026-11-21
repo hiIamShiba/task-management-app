@@ -1,6 +1,6 @@
 # Persistence foundation
 
-PostgreSQL 18, `pg` 8.23.1, and forward-only versioned SQL migrations through `node-pg-migrate` 9.0.0. [The physical schema](schema.md) records what exists; automation storage arrives in M11–M15. No user-facing feature API is exposed by M02.
+PostgreSQL 18, `pg` 8.23.1, and forward-only versioned SQL migrations through `node-pg-migrate` 9.0.0. The [physical schema](schema.md) includes the M11 recurrence ledger, notification queue, and per-device delivery records.
 
 ## Local setup
 
@@ -28,6 +28,6 @@ Normal completion and failed tests run cleanup. A forcibly killed process may le
 
 ## Verification and boundaries
 
-The suite covers fresh/repeated migrations, runtime privileges, protected Inbox/default preferences, composite ownership, title/state/deadline checks, missing/other-owner 404s, ETag preconditions, concurrent edits, parameterized SQL, redacted audit records, nested-write failure rollback, and transactional cascades. See [implementation evidence](../docs/implementation-evidence.md).
+The suite covers fresh and repeated migrations, an upgrade from M10 with existing data, runtime privileges, protected Inbox, composite ownership, resource validation and auditing, transaction rollback, and worker and deletion races. [Implementation evidence](../docs/implementation-evidence.md)
 
 Server-only services derive the owner from the verified session and qualify resource queries by owner. The database runtime role is shared across accounts. Composite foreign keys enforce consistent ownership across related rows. M06 and M08 deliver task and list lifecycle and cycle-safe hierarchy services. The deadline calendar migration adds schedule revisions and immutable occurrence boundaries. [Physical schema](schema.md)

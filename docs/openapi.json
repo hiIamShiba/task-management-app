@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.10.0",
+    "version": "0.11.0",
     "description": "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences."
   },
   "servers": [{ "url": "/api/v1" }],
@@ -148,7 +148,8 @@
           "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       }
     },
@@ -249,7 +250,8 @@
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       },
       "delete": {
@@ -299,7 +301,8 @@
           },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       }
     },
@@ -458,7 +461,8 @@
           "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       }
     },
@@ -564,7 +568,8 @@
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       },
       "delete": {
@@ -601,7 +606,8 @@
           "409": { "$ref": "#/components/responses/VERSION_CONFLICT" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       }
     },
@@ -657,7 +663,8 @@
           "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       }
     },
@@ -975,7 +982,8 @@
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
-          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
         }
       }
     }
@@ -2473,6 +2481,7 @@
                   "PRECONDITION_REQUIRED",
                   "RATE_LIMITED",
                   "INTERNAL_ERROR",
+                  "AUTOMATION_BUSY",
                   "MAIL_UNAVAILABLE"
                 ]
               },
@@ -2493,6 +2502,7 @@
                   "error.preconditionRequired",
                   "error.rateLimited",
                   "error.generic",
+                  "error.automationBusy",
                   "auth.mailUnavailable"
                 ]
               },
@@ -2702,6 +2712,19 @@
         "headers": {
           "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
           "Cache-Control": { "schema": { "const": "no-store" } }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "AUTOMATION_BUSY": {
+        "description": "503 error.automationBusy",
+        "headers": {
+          "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
+          "Cache-Control": { "schema": { "const": "no-store" } },
+          "Retry-After": { "schema": { "type": "integer", "minimum": 1 } }
         },
         "content": {
           "application/json": {

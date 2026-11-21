@@ -15,6 +15,7 @@ export const errorDefinitions = {
   PRECONDITION_REQUIRED: [428, "error.preconditionRequired"],
   RATE_LIMITED: [429, "error.rateLimited"],
   INTERNAL_ERROR: [500, "error.generic"],
+  AUTOMATION_BUSY: [503, "error.automationBusy"],
   MAIL_UNAVAILABLE: [503, "auth.mailUnavailable"],
 } as const;
 

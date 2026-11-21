@@ -37,10 +37,7 @@ export class FakeMail implements Mail {
 }
 export class FakePush implements Push {
   readonly sent: Parameters<Push["send"]>[0][] = [];
-  result: Awaited<ReturnType<Push["send"]>> = {
-    state: "accepted",
-    reference: "fake-push",
-  };
+  result: Awaited<ReturnType<Push["send"]>> = "accepted";
   async send(message: Parameters<Push["send"]>[0]) {
     this.sent.push(structuredClone(message));
     return this.result;

@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **22 November 2026**. **M00–M10 are complete.** M11–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **22 November 2026**. **M00–M11 are complete.** M12–M18 are pending.
 
 ## Baseline and authority
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, task editing, ne
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M11.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M12.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -40,7 +40,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | Complete |
 | M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | Complete |
 | M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | Complete |
-| M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | L        |
+| M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | Complete |
 | M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | L        |
 | M13 | Monthly recurrence and required policy modal                     | M12                | C                  | L        |
 | M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | L        |
@@ -160,6 +160,8 @@ Completed on 22 November 2026. AT-10 passed for owner-scoped counts, matching fi
 
 ### M11 — Prove durable worker, cancellation, and external delivery protocols
 
+Completed on 22 November 2026. Competing-worker, deletion, lease recovery, and forced-crash tests passed. M11 added a durable handoff guard to protect deletion when the pinned database session is lost. [M11 evidence](implementation-evidence.md#m11--durable-worker-and-cancellation)
+
 - Add automation storage: recurrence templates/series/slot ledger, revisioned reminders/jobs, per-device delivery states, encrypted subscriptions, in-app notifications, constraints/indexes, and migration tests. Extend list/task cascade deletion through the full graph.
 - Build an independent supervised Node worker with durable PostgreSQL claiming, lease tokens, expiry recovery, bounded work, retries/backoff, graceful shutdown, heartbeat, and injected adapters. Integrate the account-mail dispatcher without making it depend on browser requests.
 - Run the mandatory engineering spike: two workers, owner/list/series/task/job lock order, deletion-first and generator-first interleavings, claimed-job cancellation, stale revisions, lease expiry, and crashes before/after commit/provider acceptance.
@@ -278,4 +280,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M11 — Durable worker, cancellation, and external delivery protocols**. Branch it from `codex/m10-dashboard-settings`.
+The next milestone is **M12 — Weekly recurring series and independent occurrences**. Branch it from `codex/m11-durable-worker`.

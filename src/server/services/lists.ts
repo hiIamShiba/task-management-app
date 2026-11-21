@@ -2,7 +2,10 @@ import "server-only";
 import type { Pool, PoolClient } from "pg";
 import { ApiError } from "../api/errors.ts";
 import { requireVersion } from "../api/preconditions.ts";
-import { lockOwnedResources, withOwnerTransaction } from "../db/transaction.ts";
+import {
+  lockOwnedResources,
+  withAutomationOwnerTransaction,
+} from "../db/transaction.ts";
 import {
   findOwnedList,
   findOwnedLists,
@@ -38,7 +41,7 @@ export function createListService(
     read: (ownerId: string, listId?: string) =>
       findOwnedList(pool, ownerId, listId),
     create: (ownerId: string, name: string) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         await authorize?.(client);
         return insertOwnedList(client, ownerId, name);
       }),
@@ -48,7 +51,7 @@ export function createListService(
       name: string,
       ifMatch: string | null,
     ) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         await requireEditableList(client, ownerId, listId, ifMatch);
         return renameOwnedList(client, ownerId, listId, name);
       }),
@@ -58,7 +61,7 @@ export function createListService(
       ifMatch: string | null,
       requestId: string,
     ) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         await requireEditableList(client, ownerId, listId, ifMatch);
         await deleteResource(
           client,

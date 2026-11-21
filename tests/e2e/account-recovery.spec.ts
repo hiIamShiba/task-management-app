@@ -50,7 +50,8 @@ async function captureFor(email: string, expectedSubject: string) {
   if (!inbox) throw new Error("Run this test through npm run test:e2e");
   await run(process.execPath, [
     "--conditions=react-server",
-    "workers/account-mail.ts",
+    "workers/automation.ts",
+    "--once",
   ]);
   for (const filename of await readdir(inbox)) {
     if (!filename.endsWith(".json")) continue;

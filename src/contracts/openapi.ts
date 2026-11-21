@@ -72,6 +72,7 @@ const writeResourceErrors = [
   "NOT_FOUND",
   "PRECONDITION_REQUIRED",
   "INTERNAL_ERROR",
+  "AUTOMATION_BUSY",
 ] as const;
 const resourceConflict = response("Stale version or protected Inbox", "Error");
 const queryParameters = (contract: z.ZodType) =>
@@ -84,7 +85,7 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.10.0",
+      version: "0.11.0",
       description:
         "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences.",
     },
@@ -124,6 +125,7 @@ export function generateOpenApi() {
               "UNAUTHORIZED",
               "FORBIDDEN",
               "INTERNAL_ERROR",
+              "AUTOMATION_BUSY",
             ),
           },
         },
@@ -195,6 +197,7 @@ export function generateOpenApi() {
               "FORBIDDEN",
               "NOT_FOUND",
               "INTERNAL_ERROR",
+              "AUTOMATION_BUSY",
             ),
           },
         },
@@ -264,6 +267,7 @@ export function generateOpenApi() {
               "FORBIDDEN",
               "NOT_FOUND",
               "INTERNAL_ERROR",
+              "AUTOMATION_BUSY",
             ),
           },
         },
@@ -403,6 +407,7 @@ export function generateOpenApi() {
               "VERSION_CONFLICT",
               "PRECONDITION_REQUIRED",
               "INTERNAL_ERROR",
+              "AUTOMATION_BUSY",
             ),
           },
         },
@@ -467,7 +472,7 @@ export function generateOpenApi() {
             headers: {
               "X-Request-ID": { schema: { type: "string", format: "uuid" } },
               "Cache-Control": { schema: { const: "no-store" } },
-              ...(status === 429
+              ...(status === 429 || code === "AUTOMATION_BUSY"
                 ? { "Retry-After": { schema: { type: "integer", minimum: 1 } } }
                 : {}),
             },

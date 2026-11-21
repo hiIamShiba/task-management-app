@@ -4,7 +4,6 @@ import type { Pool, PoolClient } from "pg";
 import { idSchema } from "../../contracts/resources.ts";
 import { ApiError } from "../api/errors.ts";
 
-// Keep this mapping stable for the future session-lock dispatch boundary in M11.
 export function ownerLockKey(ownerId: string): string {
   const canonical = idSchema.parse(ownerId).toLowerCase();
   return createHash("sha256")
@@ -25,6 +24,32 @@ export async function withOwnerTransaction<T>(
     await client.query("SELECT pg_advisory_xact_lock($1::bigint)", [key]);
     return action(client);
   });
+}
+
+export async function withAutomationOwnerTransaction<T>(
+  pool: Pool,
+  ownerId: string,
+  action: (client: PoolClient) => Promise<T>,
+): Promise<T> {
+  try {
+    return await withOwnerTransaction(pool, ownerId, async (client) => {
+      if (await hasOwnerHandoff(client, ownerId))
+        throw new ApiError("AUTOMATION_BUSY", {}, 2);
+      return action(client);
+    });
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "55P03")
+      throw new ApiError("AUTOMATION_BUSY", {}, 2);
+    throw error;
+  }
+}
+
+export async function hasOwnerHandoff(client: PoolClient, ownerId: string) {
+  const result = await client.query(
+    "SELECT 1 FROM app.notification_handoffs WHERE user_id = $1",
+    [ownerId],
+  );
+  return result.rowCount !== 0;
 }
 
 export async function withTransaction<T>(
@@ -62,15 +87,22 @@ export function withReadSnapshot<T>(
   });
 }
 
-// Call only inside withOwnerTransaction. Extend the fixed order with series/jobs in M11.
+// Call inside a transaction holding the owner advisory lock.
 export async function lockOwnedResources(
   client: PoolClient,
   ownerId: string,
-  resources: { lists?: string[]; tasks?: string[] },
+  resources: {
+    lists?: string[];
+    series?: string[];
+    tasks?: string[];
+    jobs?: string[];
+  },
 ): Promise<void> {
   for (const [table, ids] of [
     ["task_lists", resources.lists],
+    ["recurrence_series", resources.series],
     ["tasks", resources.tasks],
+    ["notification_jobs", resources.jobs],
   ] as const) {
     const uniqueIds = [
       ...new Set((ids ?? []).map((id) => idSchema.parse(id).toLowerCase())),

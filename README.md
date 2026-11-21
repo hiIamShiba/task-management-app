@@ -19,7 +19,7 @@ Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell
 
 `npm run db:down` stops services and retains the volume. For Docker errors, start Docker Desktop's Linux engine and rerun `npm run db:up`. M02 adds seven application tables and a versioned migration; runtime and migration roles are separate.
 
-Run `npm run mail:dispatch -- --watch` in a second terminal to capture account mail locally. Register or choose **Forgot password?** on the login page, then open the matching JSON capture under `.local-mail/`. Open the reset link from its `text` field to choose a new password. [Account mail worker](workers/README.md)
+Run `npm run worker:run` in a second terminal to capture account mail locally. Register or choose **Forgot password?** on the login page, then open the matching JSON capture under `.local-mail/`. Open the reset link from its `text` field to choose a new password. [Worker commands and recovery](workers/README.md)
 
 ## Verification
 
@@ -51,7 +51,7 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 | `src/server/`                  | Server-only application and data services                                   |
 | `src/messages/`                | Runtime Vietnamese and English catalogs and formatters                      |
 | `database/`                    | Physical schema, restricted-role provisioning, and versioned SQL migrations |
-| `workers/`                     | Independent account mail dispatcher and future automation boundary          |
+| `workers/`                     | Durable worker, account mail dispatcher, and handoff recovery               |
 | `tests/e2e/`                   | Production browser checks for accounts, tasks, lists, and the shell         |
 | `docs/planning-documentation/` | Product baseline and evidence-linked handoff checklist                      |
 | `docs/pre-development/`        | Prepared engineering/UX/QA drafts and remaining approval/capacity inputs    |
@@ -59,6 +59,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M09.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M11.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

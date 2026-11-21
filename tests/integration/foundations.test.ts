@@ -33,7 +33,7 @@ describe("M02 real PostgreSQL foundations", () => {
 
   it("applies migrations to an empty random database, then does nothing on repeat", async () => {
     expect(database.name).toMatch(/^task_app_test_[a-f0-9]{32}$/);
-    expect(database.applied).toBe(6);
+    expect(database.applied).toBe(7);
     expect(await migrate(database.migrationUrl)).toHaveLength(0);
     expect(
       (await db().query("SELECT current_database() AS name")).rows[0].name,
@@ -46,9 +46,18 @@ describe("M02 real PostgreSQL foundations", () => {
       "auth_rate_limit_buckets",
       "auth_sessions",
       "email_jobs",
+      "in_app_notifications",
+      "notification_deliveries",
+      "notification_handoffs",
+      "notification_jobs",
       "notification_preferences",
       "password_reset_tokens",
+      "push_subscriptions",
+      "recurrence_series",
+      "recurrence_slots",
+      "recurrence_template_subtasks",
       "task_lists",
+      "task_reminders",
       "tasks",
       "users",
     ]);
@@ -68,6 +77,41 @@ describe("M02 real PostgreSQL foundations", () => {
       "UPDATE app.audit_events SET outcome='failure'",
     ])
       await expect(db().query(sql)).rejects.toMatchObject({ code: "42501" });
+  });
+
+  it("upgrades an M10 database without rewriting existing task or preference state", async () => {
+    const previous = await createDisposableDatabase(process.env, 6);
+    try {
+      expect(previous.applied).toBe(6);
+      const [fixture] = await seedOwners(previous.pool);
+      const readTask = () =>
+        previous.pool.query(
+          "SELECT id,user_id,list_id,title,version,schedule_revision FROM app.tasks WHERE id = $1",
+          [fixture.parent],
+        );
+      const before = (await readTask()).rows[0];
+      await previous.pool.query(
+        "UPDATE app.notification_preferences SET daily_summary_local_time = '07:30' WHERE user_id = $1",
+        [fixture.owner],
+      );
+      expect(await migrate(previous.migrationUrl)).toHaveLength(1);
+      expect(await migrate(previous.migrationUrl)).toHaveLength(0);
+      expect((await readTask()).rows[0]).toEqual(before);
+      expect(
+        (
+          await previous.pool.query(
+            "SELECT daily_summary_enabled,daily_summary_local_time,daily_summary_push_enabled FROM app.notification_preferences WHERE user_id = $1",
+            [fixture.owner],
+          )
+        ).rows[0],
+      ).toEqual({
+        daily_summary_enabled: true,
+        daily_summary_local_time: "07:30:00",
+        daily_summary_push_enabled: false,
+      });
+    } finally {
+      await previous.dispose();
+    }
   });
 
   it("creates exactly one protected Inbox and default preferences atomically per user", async () => {

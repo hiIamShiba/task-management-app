@@ -361,6 +361,17 @@
   ],
   "infrastructure_checks": [
     {
+      "id": "M11-DURABLE-WORKER",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/durable-worker.test.ts",
+        "tests/integration/foundations.test.ts",
+        "tests/e2e/account-recovery.spec.ts"
+      ],
+      "scope": "Worker protocol coverage for portions of AT-07 and AT-15, plus account mail through the independent worker. Covers fresh and upgrade migrations, lock ordering, competing claims, lease rotation, crash and pinned connection loss, list/task cancellation, stale revisions and time windows, per-device retries and acceptance ambiguity. Product recurrence, reminders, and digest still need their own acceptance assertions.",
+      "evidence": "docs/implementation-evidence.md#m11--durable-worker-and-cancellation"
+    },
+    {
       "id": "M08-TASK-HIERARCHY",
       "status": "implemented",
       "implemented_files": [

@@ -19,7 +19,7 @@ import { createCursorCodec } from "../api/pagination.ts";
 import { requireVersion } from "../api/preconditions.ts";
 import {
   lockOwnedResources,
-  withOwnerTransaction,
+  withAutomationOwnerTransaction,
   withReadSnapshot,
 } from "../db/transaction.ts";
 import { readOwnerTimezone } from "../db/timezone.ts";
@@ -261,7 +261,7 @@ export function createTaskService(
         return { ...details, subtasks };
       }),
     create: (ownerId: string, input: TaskCreate) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         await authorize?.(client);
         const listId =
           input.list_id ?? (await findOwnedList(client, ownerId)).id;
@@ -269,7 +269,7 @@ export function createTaskService(
         return insertOwnedTask(client, ownerId, listId, input, adapter);
       }),
     createSubtask: (ownerId: string, parentId: string, input: SubtaskCreate) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         const { current } = await lockTask(client, ownerId, parentId);
         return insertOwnedTask(
           client,
@@ -287,7 +287,7 @@ export function createTaskService(
       ifMatch: string | null,
       requestId: string,
     ) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         const changes = {
           ...patch,
           list_id: patch.list_id?.toLowerCase(),
@@ -357,7 +357,7 @@ export function createTaskService(
       requestId: string,
     ) => {
       idSchema.parse(requestId);
-      return withOwnerTransaction(pool, ownerId, async (client) => {
+      return withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         const { current } = await lockTask(client, ownerId, taskId);
         requireVersion(ifMatch, current.version);
         const patch = taskTitlePatchSchema.parse(input);
@@ -384,7 +384,7 @@ export function createTaskService(
       ifMatch: string | null,
       requestId: string,
     ) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         const { current, subtree } = await lockTask(
           client,
           ownerId,

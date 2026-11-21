@@ -28,6 +28,8 @@
     "db:provision": "node --env-file=.env scripts/database.mjs provision",
     "db:migrate": "node --env-file=.env scripts/database.mjs migrate",
     "mail:dispatch": "node --conditions=react-server --env-file-if-exists=.env workers/account-mail.ts",
+    "worker:run": "node --conditions=react-server --env-file-if-exists=.env workers/automation.ts",
+    "worker:resolve-handoff": "node --conditions=react-server --env-file-if-exists=.env workers/resolve-handoff.ts",
     "api:generate": "node scripts/openapi.ts",
     "api:check": "node scripts/openapi.ts --check"
   },

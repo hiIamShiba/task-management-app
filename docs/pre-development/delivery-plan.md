@@ -2,7 +2,7 @@
 
 Updated on 17 November 2026. **Owner: the user as PO/PM. Engineer: Codex.** Product defaults D-01..D-11 and wireframes W-01..W-07 are approved; see [the approval record](approval-record.md). Track completed, verified milestones rather than inventing a staffed team's sprint capacity or calendar estimates. No target date or paid service is assumed.
 
-The [detailed MVP v1 implementation plan](../mvp-v1-plan.md) expands these increments into M00–M18 with work packages, dependencies, test/UAT mapping, and release gates. M00–M10 are complete. M11 adds the durable worker and verifies cancellation and concurrency. [Verification evidence](../implementation-evidence.md)
+The [detailed MVP v1 implementation plan](../mvp-v1-plan.md) expands these increments into M00–M18 with work packages, dependencies, test/UAT mapping, and release gates. M00–M11 are complete. M12 adds weekly recurrence on the worker verified in M11. [Verification evidence](../implementation-evidence.md)
 
 | Stage             | Work and reviewable exit                                                                                                                   | Owner / dependency                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |

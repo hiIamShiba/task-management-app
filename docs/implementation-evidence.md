@@ -295,3 +295,20 @@ The language shortcut opens the language field in the profile form. The saved lo
 | `npm run test:e2e`         | Production Webpack build and 66 Chromium tests passed. The six M10 cases covered the full capture-to-dashboard flow and profile persistence in Vietnamese and English at desktop, 768px tablet, and 360px mobile widths. [Browser tests](../tests/e2e/dashboard.spec.ts) |
 
 To review, open Dashboard with an empty account, capture a task in Inbox, then move it to a personal list and give it a past deadline. Filter Dashboard to that list and check the counts after completion and deletion. In Settings, change your display name, timezone, and language, then reload and sign back in. The owner UAT and screen-reader review remain scheduled for M18 and M16 respectively. [AT-10 traceability](pre-development/test-traceability.json)
+
+## M11 — Durable worker and cancellation
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m11-durable-worker` starts from M10 commit `c68d613`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M11 durable worker$"`.
+
+The Node worker runs independently of the web process and dispatches account mail through the existing capture adapter. PostgreSQL now stores recurrence templates and slot reservations, revisioned jobs, encrypted subscription fields, per-device outcomes, and in-app notifications. Concurrent generation and delivery use owner locks, renewable leases, and live eligibility checks. Task and list deletion remove dependent automation in the same transaction. A durable handoff guard preserves deletion safety after loss of a pinned session. [Physical schema](../database/schema.md), [worker spike](m11-worker-spike.md)
+
+| Verification               | Result                                                                                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`            | Lint, route types, TypeScript, handoff references, OpenAPI drift, and formatting passed.                                                                                                                                                                                       |
+| `npm run test:unit`        | 25 passed.                                                                                                                                                                                                                                                                     |
+| `npm run test:integration` | 86 passed on disposable PostgreSQL 18 databases, including 19 worker assertions and an M10-to-M11 upgrade that preserved existing tasks and settings. [Worker tests](../tests/integration/durable-worker.test.ts), [migration tests](../tests/integration/foundations.test.ts) |
+| `npm run test:e2e`         | Production Webpack build and 66 Chromium tests passed. Six account recovery cases exercised the new worker and local capture path in Vietnamese and English across all three viewport sizes. [Browser tests](../tests/e2e/account-recovery.spec.ts)                            |
+
+`npm run db:migrate` applied one migration to the loopback development database.
+
+The protocol covers portions of AT-07 and AT-15 with synthetic recurrence and notification handlers. If a worker crashes with a committed handoff outstanding, the affected writes wait for operator recovery and the delivery is recorded as unknown. Weekly and monthly recurrence, push reminders, and Daily Summary get product-flow coverage in M12–M16. M17 verifies external providers. [Traceability](pre-development/test-traceability.json), [worker commands and recovery](../workers/README.md)

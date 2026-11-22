@@ -1,5 +1,6 @@
 import "server-only";
 import { closePool, getPool } from "../src/server/db/pool.ts";
+import { generateWeeklyOccurrences } from "../src/server/recurrence/generation.ts";
 import { localAccountMailBatch } from "./local-account-mail.ts";
 import { runWorker } from "./loop.ts";
 
@@ -15,7 +16,7 @@ try {
   const accountMail = localAccountMailBatch();
   await runWorker(await getPool(), stopping.signal, {
     accountMail,
-    automation: {},
+    automation: { generate: generateWeeklyOccurrences },
     once,
   });
 } catch {

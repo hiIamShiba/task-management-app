@@ -265,13 +265,14 @@
       "decisions": ["D-05", "D-06", "D-08", "D-09"],
       "check_id": "AT-13",
       "levels": ["unit", "integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "src/server/recurrence/weekly.test.ts",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/unit/weekly-recurrence.test.ts",
         "tests/integration/recurrence-generation.test.ts",
         "tests/e2e/recurrence.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md#m12--weekly-recurrence-and-occurrence-lifecycle",
       "assertions": [
         "Mon/Wed/Fri intervals 1/2/3 preserve the agreed ISO-week anchor without drift.",
         "Next occurrence appears only after the previous original scheduled boundary, independently of completion and instance edits.",
@@ -360,6 +361,16 @@
     }
   ],
   "infrastructure_checks": [
+    {
+      "id": "M12-WEEKLY-RECURRENCE",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/recurrence-generation.test.ts",
+        "tests/e2e/recurrence.spec.ts"
+      ],
+      "scope": "Weekly AT-15 and portions of AT-06/07. Covers first-instance atomicity, independent subtasks, invalidation of stale claims, series and list deletion orderings, retained occurrence reservations, and bounded catch-up without historical reminder jobs.",
+      "evidence": "docs/implementation-evidence.md#m12--weekly-recurrence-and-occurrence-lifecycle"
+    },
     {
       "id": "M11-DURABLE-WORKER",
       "status": "implemented",

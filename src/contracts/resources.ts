@@ -16,7 +16,7 @@ export const titleSchema = z
     { message: "error.invalidField" },
   )
   .meta({ minLength: 1, maxLength: 200 });
-const descriptionSchema = databaseText
+export const descriptionSchema = databaseText
   .refine((value) => Array.from(value).length <= 10_000)
   .meta({ maxLength: 10_000 })
   .nullable();
@@ -181,6 +181,13 @@ export const taskDetailsSchema = z.strictObject({
   task: taskSchema,
   task_count: taskCountSchema,
   subtasks: taskPageSchema,
+  recurrence: z
+    .strictObject({
+      series_id: idSchema,
+      active: z.boolean(),
+      timezone: timezoneSchema,
+    })
+    .optional(),
 });
 export const taskDetailsQuerySchema = pageQuerySchema
   .omit({ cursor: true })

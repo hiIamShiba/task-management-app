@@ -27,6 +27,7 @@ import { statusKeys, taskTitleError } from "./task-copy";
 import { TaskSubtasks } from "./task-subtasks";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
+import { WeeklySeriesDialog } from "./weekly-series";
 
 function taskFields(task: Task) {
   return {
@@ -76,6 +77,8 @@ export function TaskDetailsEditor({
   const [dialog, setDialog] = useState<
     | { kind: "discard"; target?: string }
     | { kind: "delete" }
+    | { kind: "editSeries" }
+    | { kind: "deleteSeries" }
     | { kind: "complete"; task: Task }
   >();
   const path = `tasks/${details.task.id}`;
@@ -252,7 +255,7 @@ export function TaskDetailsEditor({
       <Modal
         open
         appearance="editor"
-        title={t("task.details")}
+        title={t(base.recurrence ? "task.editOccurrence" : "task.details")}
         busy={pending}
         onDismiss={() => dismiss()}
       >
@@ -273,6 +276,21 @@ export function TaskDetailsEditor({
           >
             {t("task.openParent")}
           </button>
+        )}
+        {base.recurrence && (
+          <div className="weekly-series-actions">
+            <span className="muted">{t("repeat.occurrenceBadge")}</span>
+            {base.recurrence.active && (
+              <button
+                type="button"
+                className="button"
+                disabled={pending}
+                onClick={() => setDialog({ kind: "editSeries" })}
+              >
+                {t("task.editSeries")}
+              </button>
+            )}
+          </div>
         )}
         <form
           id={formId}
@@ -333,7 +351,11 @@ export function TaskDetailsEditor({
                 <select
                   {...props}
                   value={draft.list_id}
-                  disabled={pending || Boolean(base.task.parent_task_id)}
+                  disabled={
+                    pending ||
+                    Boolean(base.task.parent_task_id) ||
+                    Boolean(base.recurrence)
+                  }
                   onChange={(event) =>
                     setDraft({ ...draft, list_id: event.target.value })
                   }
@@ -439,7 +461,9 @@ export function TaskDetailsEditor({
             <p className="muted">
               {t("task.deadlineZone", {
                 timezone:
-                  (draft.due_time && base.task.due_timezone) || timezone,
+                  (draft.due_time && base.task.due_timezone) ||
+                  base.recurrence?.timezone ||
+                  timezone,
               })}
             </p>
           )}
@@ -497,8 +521,18 @@ export function TaskDetailsEditor({
             disabled={pending}
             onClick={() => setDialog({ kind: "delete" })}
           >
-            {t("task.delete")}
+            {t(base.recurrence ? "task.deleteOccurrence" : "task.delete")}
           </button>
+          {base.recurrence?.active && (
+            <button
+              type="button"
+              className="button workspace-danger-link"
+              disabled={pending}
+              onClick={() => setDialog({ kind: "deleteSeries" })}
+            >
+              {t("repeat.deleteSeries")}
+            </button>
+          )}
           <button
             type="button"
             className="button"
@@ -527,13 +561,39 @@ export function TaskDetailsEditor({
       />
       {dialog?.kind === "delete" && (
         <DeletionDialog
-          kind="task"
+          kind={base.recurrence ? "occurrence" : "task"}
           id={details.task.id}
           onDismiss={() => setDialog(undefined)}
           onDeleted={() => {
             onClose();
             router.refresh();
             notice("task.deleted");
+          }}
+        />
+      )}
+      {dialog?.kind === "editSeries" && base.recurrence && (
+        <WeeklySeriesDialog
+          seriesId={base.recurrence.series_id}
+          listId={base.task.list_id}
+          lists={lists}
+          timezone={base.recurrence.timezone}
+          onDismiss={() => setDialog(undefined)}
+          onSaved={() => {
+            setDialog(undefined);
+            router.refresh();
+            notice("repeat.seriesSaved");
+          }}
+        />
+      )}
+      {dialog?.kind === "deleteSeries" && base.recurrence && (
+        <DeletionDialog
+          kind="series"
+          id={base.recurrence.series_id}
+          onDismiss={() => setDialog(undefined)}
+          onDeleted={() => {
+            onClose();
+            router.refresh();
+            notice("repeat.seriesDeleted");
           }}
         />
       )}

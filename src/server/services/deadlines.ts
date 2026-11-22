@@ -16,6 +16,7 @@ export async function resolveDeadline(
   patch: TaskPatch,
   calendar: Calendar,
   current?: Deadline,
+  scheduledTimezone?: string,
 ): Promise<Deadline> {
   const date =
     patch.due_date === undefined ? (current?.due_date ?? null) : patch.due_date;
@@ -48,7 +49,10 @@ export async function resolveDeadline(
   if (patch.due_timezone && patch.due_timezone !== current?.due_timezone) {
     zone = await validateTimezone(db, patch.due_timezone, "due_timezone");
   }
-  if (!zone) zone = await readOwnerTimezone(db, ownerId);
+  if (!zone)
+    zone =
+      (patch.due_timezone === undefined ? scheduledTimezone : undefined) ??
+      (await readOwnerTimezone(db, ownerId));
   if (
     current &&
     date === current.due_date &&

@@ -82,15 +82,37 @@ export async function findOwnedTaskDetails(
 ) {
   const {
     rows: [row],
-  } = await db.query<TaskRow & { task_count: number }>(
+  } = await db.query<
+    TaskRow & {
+      task_count: number;
+      series_id: string | null;
+      series_active: boolean;
+      scheduled_timezone: string | null;
+    }
+  >(
     `${subtree}
-    SELECT ${columns}, (SELECT count(*)::int FROM subtree) AS task_count
+    SELECT ${columns}, series_id, scheduled_timezone, (SELECT count(*)::int FROM subtree) AS task_count,
+      EXISTS (SELECT FROM app.recurrence_series AS s WHERE s.id = tasks.series_id
+        AND s.user_id = tasks.user_id AND s.cancelled_at IS NULL) AS series_active
     FROM app.tasks WHERE user_id = $1 AND id = $2`,
     [ownerId, taskId],
   );
   if (!row) throw new ApiError("NOT_FOUND");
-  const { task_count, ...task } = row;
-  return { task: toTask(task, adapter), task_count };
+  const { task_count, series_id, series_active, scheduled_timezone, ...task } =
+    row;
+  return {
+    task: toTask(task, adapter),
+    task_count,
+    ...(series_id && scheduled_timezone
+      ? {
+          recurrence: {
+            series_id,
+            active: series_active,
+            timezone: scheduled_timezone,
+          },
+        }
+      : {}),
+  };
 }
 
 export async function findOwnedSubtree(
@@ -107,17 +129,19 @@ export async function findOwnedSubtree(
   return rows;
 }
 
-export async function isOwnedOccurrence(
+export async function readOccurrenceSchedule(
   db: PoolClient,
   ownerId: string,
   taskId: string,
 ) {
-  const { rowCount } = await db.query(
-    `SELECT 1 FROM app.tasks
+  const {
+    rows: [schedule],
+  } = await db.query<{ series_id: string | null; scheduled_timezone: string }>(
+    `SELECT series_id, scheduled_timezone FROM app.tasks
      WHERE user_id = $1 AND id = $2 AND scheduled_local_date IS NOT NULL`,
     [ownerId, taskId],
   );
-  return rowCount === 1;
+  return schedule;
 }
 
 type TaskPosition = { createdAt: string; id: string };
@@ -321,15 +345,29 @@ export async function insertOwnedTask(
   input: TaskCreate,
   adapter = calendar,
   parentId: string | null = null,
+  occurrence?: {
+    seriesId: string;
+    date: string;
+    timezone: string;
+    boundary: string;
+  },
 ) {
-  const deadline = await resolveDeadline(db, ownerId, input, adapter);
+  const deadline = occurrence
+    ? {
+        due_date: occurrence.date,
+        due_time: input.due_time ?? null,
+        due_timezone: input.due_time ? occurrence.timezone : null,
+        due_at_utc: input.due_time ? occurrence.boundary : null,
+      }
+    : await resolveDeadline(db, ownerId, input, adapter);
   const {
     rows: [row],
   } = await db.query<TaskRow>(
     `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at,
-      due_date, due_time, due_timezone, due_at_utc, parent_task_id)
+      due_date, due_time, due_timezone, due_at_utc, parent_task_id,
+      series_id, scheduled_local_date, scheduled_timezone, scheduled_due_boundary_utc)
      VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'medium'), COALESCE($7, 'todo'),
-       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11, $12)
+       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11, $12, $13, $14, $15, $16)
      RETURNING ${columns}`,
     [
       randomUUID(),
@@ -344,6 +382,10 @@ export async function insertOwnedTask(
       deadline.due_timezone,
       deadline.due_at_utc,
       parentId,
+      occurrence?.seriesId ?? null,
+      occurrence?.date ?? null,
+      occurrence?.timezone ?? null,
+      occurrence ? new Date(occurrence.boundary) : null,
     ],
   );
   return toTask(row, adapter);
@@ -355,8 +397,16 @@ export async function editOwnedTask(
   current: Task,
   patch: TaskPatch,
   adapter = calendar,
+  scheduledTimezone?: string,
 ): Promise<Task> {
-  const deadline = await resolveDeadline(db, ownerId, patch, adapter, current);
+  const deadline = await resolveDeadline(
+    db,
+    ownerId,
+    patch,
+    adapter,
+    current,
+    scheduledTimezone,
+  );
   const listId = patch.list_id ?? current.list_id;
   const status = patch.status ?? current.status;
   const completeDescendants = patch.status === "completed";

@@ -36,6 +36,7 @@ import { TaskDetailsEditor } from "./task-details";
 import { TaskFilterForm } from "./task-filters";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
+import { WeeklySeriesDialog } from "./weekly-series";
 
 type TaskRow = Pick<
   Task,
@@ -85,6 +86,8 @@ export function TaskBoard({
   const pageRequest = useApiRequest();
   const [navigating, startNavigation] = useTransition();
   const [details, setDetails] = useState(initialDetails);
+  const [creatingSeries, setCreatingSeries] = useState(false);
+  const seriesList = list ?? lists.find((item) => item.is_system);
   const [confirmComplete, setConfirmComplete] = useState<TaskRow>();
   const [retryTask, setRetryTask] = useState<() => void>();
   const [pageRequestBase, setPageRequestBase] = useState(initialPage);
@@ -238,7 +241,20 @@ export function TaskBoard({
         </h1>
         {list && <ListActions list={list} />}
       </div>
-      {view !== "completed" && <QuickTask list={list} refresh={reload} />}
+      {view !== "completed" && (
+        <>
+          <QuickTask list={list} refresh={reload} />
+          {seriesList && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => setCreatingSeries(true)}
+            >
+              {t("repeat.createSeries")}
+            </button>
+          )}
+        </>
+      )}
       <TaskFilterForm
         filters={filters}
         lists={view ? lists : undefined}
@@ -415,6 +431,19 @@ export function TaskBoard({
             )}
           </button>
         )
+      )}
+      {creatingSeries && seriesList && (
+        <WeeklySeriesDialog
+          lists={lists}
+          listId={seriesList.id}
+          timezone={timezone}
+          onDismiss={() => setCreatingSeries(false)}
+          onSaved={() => {
+            setCreatingSeries(false);
+            reload();
+            notice("repeat.seriesCreated");
+          }}
+        />
       )}
       {details && (
         <TaskDetailsEditor

@@ -166,7 +166,8 @@ async function generate(
   }
   await client.query(
     `UPDATE app.recurrence_series SET next_evaluation_at_utc = $4
-     WHERE user_id = $1 AND id = $2 AND schedule_revision = $3`,
+     WHERE user_id = $1 AND id = $2 AND schedule_revision = $3
+       AND next_evaluation_at_utc IS DISTINCT FROM $4`,
     [job.user_id, job.series_id, job.schedule_revision, nextEvaluation],
   );
   await finishClaim(

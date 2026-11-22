@@ -36,7 +36,7 @@ import {
   findOwnedSubtaskPage,
   findOwnedSubtree,
   insertOwnedTask,
-  isOwnedOccurrence,
+  readOccurrenceSchedule,
   type TaskCollectionPosition,
   type TaskQueryScope,
 } from "../repositories/tasks.ts";
@@ -301,6 +301,17 @@ export function createTaskService(
           changes,
         );
         requireVersion(ifMatch, current.version);
+        const changesPlacementOrDeadline =
+          listId !== current.list_id ||
+          parentId !== current.parent_task_id ||
+          changes.due_date !== undefined ||
+          changes.due_time !== undefined ||
+          changes.due_timezone !== undefined;
+        const occurrence = changesPlacementOrDeadline
+          ? await readOccurrenceSchedule(client, ownerId, current.id)
+          : undefined;
+        if (occurrence?.series_id && listId !== current.list_id)
+          throw invalidHierarchy("list_id");
         if (
           parentId &&
           (parentId !== current.parent_task_id || listId !== current.list_id)
@@ -317,8 +328,7 @@ export function createTaskService(
             throw invalidHierarchy(
               changes.parent_task_id ? "parent_task_id" : "list_id",
             );
-          if (await isOwnedOccurrence(client, ownerId, current.id))
-            throw invalidHierarchy("parent_task_id");
+          if (occurrence) throw invalidHierarchy("parent_task_id");
         }
         const task = await editOwnedTask(
           client,
@@ -326,6 +336,7 @@ export function createTaskService(
           current,
           changes,
           adapter,
+          occurrence?.scheduled_timezone,
         );
         if (changes.status === "completed") {
           for (const item of subtree) {

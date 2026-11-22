@@ -11,12 +11,17 @@ import {
   taskDetailsQuerySchema,
   taskPatchSchema,
 } from "../../contracts/resources.ts";
+import {
+  recurrenceCreateSchema,
+  recurrencePatchSchema,
+} from "../../contracts/recurrence.ts";
 import { loadSession, requireSessionCsrf } from "../auth/accounts.ts";
 import { readAuthConfig } from "../auth/config.ts";
 import { authenticateRequest, requireOrigin } from "../auth/request-session.ts";
 import { getPool } from "../db/pool.ts";
 import { createListService } from "../services/lists.ts";
 import { createTaskService } from "../services/tasks.ts";
+import { createRecurrenceService } from "../services/recurrence.ts";
 import { systemClock } from "../ports.ts";
 import { parseJson, requireEmptyBody } from "./body.ts";
 import { ApiError } from "./errors.ts";
@@ -62,6 +67,7 @@ export function createResourceHandlers(
       owner: session.user.id,
       lists: createListService(pool, authorize),
       tasks: createTaskService(pool, authorize, undefined, undefined, clock),
+      recurrence: createRecurrenceService(pool, authorize),
     };
   }
 
@@ -99,6 +105,39 @@ export function createResourceHandlers(
   }
 
   return {
+    createSeries: collection(true, async (request, { recurrence, owner }) => {
+      const result = await recurrence.create(
+        owner,
+        await parseJson(request, recurrenceCreateSchema),
+      );
+      return jsonResponse(result, 201, result.series.version);
+    }),
+    series: item(false, async (_, { recurrence, owner }, id) => {
+      const series = await recurrence.read(owner, id);
+      return jsonResponse(series, 200, series.version);
+    }),
+    editSeries: item(true, async (request, { recurrence, owner }, id) => {
+      const series = await recurrence.patch(
+        owner,
+        id,
+        await parseJson(request, recurrencePatchSchema),
+        request.headers.get("if-match"),
+      );
+      return jsonResponse(series, 200, series.version);
+    }),
+    deleteSeries: item(
+      true,
+      async (request, { recurrence, owner }, id, requestId) => {
+        await requireEmptyBody(request);
+        await recurrence.delete(
+          owner,
+          id,
+          request.headers.get("if-match"),
+          requestId,
+        );
+        return new Response(null, { status: 204 });
+      },
+    ),
     dashboard: collection(false, async (request, { tasks, owner }) =>
       jsonResponse(
         await tasks.dashboard(

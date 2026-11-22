@@ -312,3 +312,23 @@ The Node worker runs independently of the web process and dispatches account mai
 `npm run db:migrate` applied one migration to the loopback development database.
 
 The protocol covers portions of AT-07 and AT-15 with synthetic recurrence and notification handlers. If a worker crashes with a committed handoff outstanding, the affected writes wait for operator recovery and the delivery is recorded as unknown. Weekly and monthly recurrence, push reminders, and Daily Summary get product-flow coverage in M12–M16. M17 verifies external providers. [Traceability](pre-development/test-traceability.json), [worker commands and recovery](../workers/README.md)
+
+## M12 — Weekly recurrence and occurrence lifecycle
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m12-weekly-recurrence` starts from M11 commit `6f3d65c`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M12 weekly recurrence$"`.
+
+The workspace creates weekly series and previews the next five scheduled dates. The series uses a saved timezone and the Monday anchor of the start week. The first task and a fresh copy of its subtask tree commit with the series. The worker follows each occurrence's original due boundary and recovers missed dates in batches of at most 100. A deleted occurrence's date stays reserved. [OpenAPI contract](openapi.json), [worker commands](../workers/README.md)
+
+Series edits apply after the last reserved date and preserve generated tasks. Changing the due time or weekly rule advances the schedule revision. The creation dialog defaults to the profile timezone, which can be changed before saving. Series timezone, start date, list, and frequency are fixed after creation. Occurrences remain root tasks in the series list. Series deletion keeps past instances, and list deletion removes the full history.
+
+| Verification               | Result                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                            |
+| `npm run test:unit`        | 30 passed, including the three published weekly interval fixtures, year boundaries, and strict request validation.                  |
+| `npm run test:integration` | 92 passed on disposable PostgreSQL databases. Six M12 cases exercised generation, rollback, revisions, and deletion.                |
+| `npm run test:e2e`         | Production Webpack build and 72 Chromium tests passed, including all six VI/EN recurrence cases across desktop, tablet, and mobile. |
+| `npm run db:migrate`       | Applied one migration to the loopback development database.                                                                         |
+
+To review, choose **Add recurring task** from Inbox or a list, select a matching date and weekdays, and check the preview for an interval of one, two, or three weeks. Open the first occurrence and use **Edit recurring series** to change the template. Return to the occurrence and confirm its title is unchanged. Use the two deletion actions to verify their different effects. Series controls in the workspace are accessed through an occurrence. When the last visible occurrence is deleted, the API can still manage the active series by its ID.
+
+Automated verification covers AT-13, weekly AT-15, parts of AT-06/07, and UAT-12/13/14/19/26 scenarios. Owner UAT remains scheduled for M18. Monthly recurrence and its missing-day policy follow in M13. [Traceability](pre-development/test-traceability.json), [calendar tests](../tests/unit/weekly-recurrence.test.ts), [database tests](../tests/integration/recurrence-generation.test.ts), [browser tests](../tests/e2e/recurrence.spec.ts)

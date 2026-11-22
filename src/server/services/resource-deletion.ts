@@ -62,8 +62,9 @@ export const cancelResourceWork: CancelResourceWork = async (
 export async function auditResource(
   client: PoolClient,
   ownerId: string,
-  resource: Resource,
-  event: "TASK_TITLE_CHANGED" | "TASK_DELETED" | "LIST_DELETED",
+  resource: Resource | { kind: "series"; id: string },
+  event:
+    "TASK_TITLE_CHANGED" | "TASK_DELETED" | "LIST_DELETED" | "SERIES_DELETED",
   requestId: string,
 ) {
   await client.query(

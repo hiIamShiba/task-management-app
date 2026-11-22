@@ -919,6 +919,70 @@
   gap: 0.7rem;
 }
 
+.weekly-series-actions,
+.weekly-days > div,
+.weekly-preview ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.85rem;
+}
+
+.weekly-days,
+.weekly-subtasks {
+  min-inline-size: 0;
+}
+
+.weekly-days legend,
+.weekly-subtasks legend,
+.weekly-preview h3 {
+  margin-block-end: 0.4rem;
+  font-weight: 650;
+}
+
+.weekly-days label {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.65rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  cursor: pointer;
+}
+
+.weekly-days label:has(:checked) {
+  background: var(--surface);
+  font-weight: 650;
+}
+
+.weekly-preview,
+.weekly-subtask {
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+}
+
+.weekly-subtask {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  margin-block-end: 0.55rem;
+}
+
+.weekly-subtask :is(details, .field) {
+  width: 100%;
+}
+
+.weekly-subtask summary {
+  padding-block: 0.45rem;
+  cursor: pointer;
+}
+
+.weekly-subtask details .field + .field {
+  margin-block-start: 0.6rem;
+}
+
 .workspace-subtasks {
   display: grid;
   justify-items: start;

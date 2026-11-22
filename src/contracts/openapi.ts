@@ -14,6 +14,7 @@ import {
 import { errorDefinitions, errorEnvelopeSchema } from "./errors.ts";
 import type { ErrorCode } from "./errors.ts";
 import { dashboardContractSchema, schemas } from "./resources.ts";
+import { recurrenceSchemas } from "./recurrence.ts";
 
 const content = (name: string) => ({
   "application/json": { schema: { $ref: `#/components/schemas/${name}` } },
@@ -85,7 +86,7 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.11.0",
+      version: "0.12.0",
       description:
         "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences.",
     },
@@ -222,7 +223,7 @@ export function generateOpenApi() {
           summary:
             "Edit a task, reparent it, move its subtree, or change completion",
           description:
-            "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Completing a task completes all unfinished descendants. Reopening affects only the selected task. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
+            "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Occurrences stay in the series list as root tasks. Completing a task completes all unfinished descendants. Reopening affects only the selected task. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           requestBody: body("TaskPatch"),
@@ -237,10 +238,81 @@ export function generateOpenApi() {
         },
         delete: {
           summary: "Permanently delete a task and its descendants",
+          description:
+            "Deleting an occurrence keeps its reserved date and the series continues.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           responses: {
             204: response("Task deletion committed"),
+            ...errors(
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              ...writeResourceErrors,
+              "VERSION_CONFLICT",
+            ),
+          },
+        },
+      },
+      "/recurrence-series": {
+        post: {
+          summary: "Create a weekly series and its first occurrence atomically",
+          description:
+            "The start date must match a selected ISO weekday (Monday is 1). Intervals count ISO weeks from the Monday of the start week. Each template_subtasks parent_index is a zero-based reference to an earlier entry. Omit it or supply null for a direct subtask.",
+          security: sessionSecurity,
+          parameters: [csrf],
+          requestBody: body("RecurrenceCreate"),
+          responses: {
+            201: response(
+              "Series and first occurrence",
+              "RecurrenceCreated",
+              true,
+            ),
+            ...errors(
+              ...jsonErrors,
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "AUTOMATION_BUSY",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/recurrence-series/{id}": {
+        parameters: [resourceId],
+        get: {
+          summary: "Get an active owned weekly series and its template",
+          security: sessionSecurity,
+          responses: {
+            200: response("Weekly series", "RecurrenceSeries", true),
+            ...errors(...readResourceErrors),
+          },
+        },
+        patch: {
+          summary:
+            "Edit the template and weekly rule for ungenerated occurrences",
+          description:
+            "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete weekly rule). Frequency, timezone, list, start date, and Monday anchor are fixed. Omitted fields retain their values. Changing the interval, weekdays, or due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          requestBody: body("RecurrencePatch"),
+          responses: {
+            200: response("Updated series", "RecurrenceSeries", true),
+            ...errors(
+              ...jsonErrors,
+              ...writeResourceErrors,
+              "VERSION_CONFLICT",
+            ),
+          },
+        },
+        delete: {
+          summary: "Stop a weekly series and remove future occurrences",
+          description:
+            "Occurrences whose original scheduled boundary has passed are retained. Future occurrences and their descendants are deleted according to the original boundary.",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          responses: {
+            204: response("Series deletion committed"),
             ...errors(
               "BAD_REQUEST",
               "VALIDATION_ERROR",
@@ -448,6 +520,7 @@ export function generateOpenApi() {
       schemas: Object.fromEntries(
         Object.entries({
           ...schemas,
+          ...recurrenceSchemas,
           Csrf: csrfSchema,
           Login: loginSchema,
           LoginResult: loginResultSchema,

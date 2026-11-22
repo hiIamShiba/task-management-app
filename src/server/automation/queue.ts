@@ -141,6 +141,24 @@ export async function deferClaim(
   );
 }
 
+export async function deferContendedClaim(pool: Pool, claim: Claim) {
+  // Leave locked claims to the active worker or normal lease recovery.
+  await pool.query(
+    `WITH available_claim AS (
+       SELECT j.id FROM app.notification_jobs AS j
+       WHERE j.id = $1 AND j.user_id = $2 AND j.lease_token = $3
+       FOR UPDATE OF j SKIP LOCKED
+     )
+     UPDATE app.notification_jobs AS j
+     SET status = 'pending', lease_token = NULL, lease_until = NULL,
+         next_attempt_at = statement_timestamp() + interval '1 second'
+     FROM available_claim
+     WHERE j.id = available_claim.id
+       AND NOT EXISTS (SELECT FROM app.notification_handoffs h WHERE h.job_id = j.id)`,
+    claimParameters(claim),
+  );
+}
+
 const retryDelays = [30, 120, 600, 1800, 7200];
 export function retryDelay(attempt: number) {
   const seconds = retryDelays[attempt - 1];

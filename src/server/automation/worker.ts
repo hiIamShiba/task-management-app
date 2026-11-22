@@ -14,6 +14,7 @@ import { inDispatchTransaction, withDispatchOwner } from "./owner-session.ts";
 import {
   claimAutomationJob,
   deferClaim,
+  deferContendedClaim,
   finishClaim,
   lockClaim,
   readEligibility,
@@ -135,7 +136,7 @@ export async function processAutomationClaim(
       });
     },
   );
-  if (!held) await deferClaim(pool, claim, 1);
+  if (!held) await deferContendedClaim(pool, claim);
 }
 
 async function generate(

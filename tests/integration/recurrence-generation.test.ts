@@ -430,7 +430,32 @@ describe("recurring series product flow on PostgreSQL", () => {
       missing_day_policy: "use_last_day",
     });
     const claimed = await claim();
-    await Promise.all([run(claimed), run(claimed)]);
+    const entered = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    const running = processAutomationClaim(
+      db,
+      randomUUID(),
+      {
+        generate: async (client, input) => {
+          entered.resolve();
+          await resume.promise;
+          return generateOccurrences(client, input);
+        },
+      },
+      claimed,
+    );
+    try {
+      expect(
+        await Promise.race([
+          entered.promise.then(() => true),
+          running.then(() => false),
+        ]),
+      ).toBe(true);
+      await run(claimed);
+    } finally {
+      resume.resolve();
+      await running;
+    }
     await drain();
     const slots = await ledger(created.series.id);
     const dates = slots.map(({ date }) => date);

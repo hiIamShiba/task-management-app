@@ -1,11 +1,14 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import type {
-  RecurrenceCreate,
-  RecurrenceSeries,
+import {
+  recurrenceRuleSchema,
+  type RecurrenceCreate,
+  type RecurrenceSeries,
 } from "../../contracts/recurrence.ts";
 import type { Task } from "../../contracts/resources.ts";
+import type { RecurrenceRule } from "../../recurrence/calendar.ts";
+import type { MissingDayPolicy } from "../../recurrence/monthly.ts";
 import { ApiError } from "../api/errors.ts";
 
 export type SeriesRow = {
@@ -16,22 +19,25 @@ export type SeriesRow = {
   template_priority: Task["priority"];
   template_due_time: string | null;
   timezone: string;
-  interval_weeks: number;
-  weekdays: number[];
+  rule: RecurrenceRule;
   start_date: string;
-  anchor_week_start: string;
   last_generated_slot: string | null;
   last_generated_due_boundary_utc: Date | null;
   schedule_revision: number;
   version: number;
 };
 
-export function weeklyRule(row: SeriesRow) {
-  return {
-    frequency: "weekly" as const,
-    interval_weeks: row.interval_weeks,
-    weekdays: row.weekdays,
-  };
+const sorted = (values: readonly number[]) => [...values].sort((a, b) => a - b);
+
+export function ruleColumns(rule: RecurrenceRule) {
+  return rule.frequency === "weekly"
+    ? ([rule.interval_weeks, sorted(rule.weekdays), null, null] as const)
+    : ([
+        null,
+        null,
+        sorted(rule.month_days),
+        rule.missing_day_policy ?? null,
+      ] as const);
 }
 
 export async function findSeries(
@@ -41,17 +47,41 @@ export async function findSeries(
 ) {
   const {
     rows: [row],
-  } = await db.query<SeriesRow>(
+  } = await db.query<
+    Omit<SeriesRow, "rule"> & {
+      frequency: RecurrenceRule["frequency"];
+      interval_weeks: number | null;
+      weekdays: number[] | null;
+      month_days: number[] | null;
+      missing_day_policy: MissingDayPolicy | null;
+    }
+  >(
     `SELECT id, list_id, template_title, template_description, template_priority,
        to_char(template_due_time, 'HH24:MI') AS template_due_time, timezone,
-       interval_weeks, weekdays, start_date::text, anchor_week_start::text,
+       frequency, interval_weeks, weekdays, month_days, missing_day_policy, start_date::text,
        last_generated_slot::text, last_generated_due_boundary_utc, schedule_revision, version
      FROM app.recurrence_series
-     WHERE user_id = $1 AND id = $2 AND frequency = 'weekly' AND cancelled_at IS NULL`,
+     WHERE user_id = $1 AND id = $2 AND cancelled_at IS NULL`,
     [owner, id],
   );
   if (!row) throw new ApiError("NOT_FOUND");
-  return row;
+  const {
+    frequency,
+    interval_weeks,
+    weekdays,
+    month_days,
+    missing_day_policy,
+    ...series
+  } = row;
+  const storedRule =
+    frequency === "weekly"
+      ? { frequency, interval_weeks, weekdays }
+      : {
+          frequency,
+          month_days,
+          ...(missing_day_policy ? { missing_day_policy } : {}),
+        };
+  return { ...series, rule: recurrenceRuleSchema.parse(storedRule) };
 }
 
 export async function readSeries(
@@ -79,15 +109,14 @@ export async function readSeries(
     [owner, row.id],
   );
   const indexes = new Map(rows.map(({ id }, index) => [id, index]));
-  if (!row.last_generated_slot)
-    throw new Error("Weekly series has no initial slot");
+  if (!row.last_generated_slot) throw new Error("Series has no initial slot");
   return {
     id: row.id,
     list_id: row.list_id,
     timezone: row.timezone,
     start_date: row.start_date,
     last_generated_date: row.last_generated_slot,
-    rule: weeklyRule(row),
+    rule: row.rule,
     template: {
       title: row.template_title,
       description: row.template_description,

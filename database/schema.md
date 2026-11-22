@@ -52,3 +52,5 @@ Indexes cover email, token lookup and expiry, ready mail jobs and leases, owner 
 Service mutations and the worker enforce the dispatch guard and share the resource lock order. [Worker protocol](../docs/m11-worker-spike.md)
 
 Weekly series must match the initial weekday on insert. Later rule revisions can remove that weekday while retaining the original Monday anchor. The series DELETE operation records its audit event in the same transaction as cancellation and future task removal. [Weekly recurrence migration](migrations/1795564800000_weekly_recurrence.sql)
+
+Monthly inserts validate the start date against the selected days and missing-day policy. The existing constraint requires an explicit policy for days 29–31. Both frequencies use the same immutable slot reservation, keyed by the series and effective local date. [Monthly recurrence migration](migrations/1795651200000_monthly_recurrence.sql)

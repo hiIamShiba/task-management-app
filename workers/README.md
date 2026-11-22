@@ -1,8 +1,8 @@
 # Durable worker
 
-After `npm run setup` and `npm run db:migrate`, run `npm run worker:run` in a separate terminal. Use `npm run worker:run -- --once` for one iteration. The entry point generates weekly occurrences and captures account mail locally. `npm run mail:dispatch` runs an account mail batch and accepts `-- --watch`.
+After `npm run setup` and `npm run db:migrate`, run `npm run worker:run` in a separate terminal. Use `npm run worker:run -- --once` for one iteration. The entry point generates weekly and monthly occurrences and captures account mail locally. `npm run mail:dispatch` runs an account mail batch and accepts `-- --watch`.
 
-The weekly job becomes eligible at the previous occurrence's original due boundary. Each transaction processes up to 100 slots for one series, then immediately requeues any remaining catch-up. Keep the worker running to finish the backlog and maintain the next occurrence.
+A recurrence job becomes eligible at the previous occurrence's original due boundary. Each transaction processes up to 100 slots for one series, then immediately requeues any remaining catch-up. For monthly rules, the worker applies the stored missing-day policy and reserves each distinct effective date once. Keep the worker running to finish the backlog and maintain the next occurrence.
 
 Run the web app and worker with the same `DATABASE_URL`, `APP_ORIGIN`, and `MAIL_OUTBOX_KEY`. Setup generates a local 32-byte hex key for the outbox. Keep the production key separate from `AUTH_SECRET` and distribute it through secret management. Drain the queue before rotating the key so pending messages can still be decrypted.
 

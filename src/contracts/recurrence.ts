@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { matchesStartWeekday } from "../recurrence/weekly.ts";
+import { matchesStartDate } from "../recurrence/calendar.ts";
+import {
+  missingDayPolicies,
+  requiresMissingDayPolicy,
+} from "../recurrence/monthly.ts";
 import {
   dateSchema,
   descriptionSchema,
@@ -23,6 +27,35 @@ export const weeklyRuleSchema = z.strictObject({
     .refine((days) => new Set(days).size === days.length)
     .meta({ uniqueItems: true }),
 });
+const monthlyRuleSchema = z
+  .strictObject({
+    frequency: z.literal("monthly"),
+    month_days: z
+      .array(z.int().min(1).max(31))
+      .min(1)
+      .max(31)
+      .refine((days) => new Set(days).size === days.length)
+      .meta({ uniqueItems: true }),
+    missing_day_policy: z.enum(missingDayPolicies).optional(),
+  })
+  .refine(
+    ({ month_days, missing_day_policy }) =>
+      !requiresMissingDayPolicy(month_days) || missing_day_policy !== undefined,
+    { path: ["missing_day_policy"], abort: true },
+  )
+  .meta({
+    allOf: [
+      {
+        if: { properties: { month_days: { contains: { minimum: 29 } } } },
+        then: { required: ["missing_day_policy"] },
+      },
+    ],
+  });
+
+export const recurrenceRuleSchema = z.discriminatedUnion("frequency", [
+  weeklyRuleSchema,
+  monthlyRuleSchema,
+]);
 const content = {
   title: titleSchema,
   description: descriptionSchema.optional(),
@@ -57,12 +90,12 @@ export const recurrenceCreateSchema = z
     template_subtasks: subtasksSchema.optional(),
     start_date: scheduleDate,
     timezone: timezoneSchema,
-    rule: weeklyRuleSchema,
+    rule: recurrenceRuleSchema,
   })
   .refine(
     ({ start_date, rule }) =>
       !scheduleDate.safeParse(start_date).success ||
-      matchesStartWeekday(start_date, rule),
+      matchesStartDate(start_date, rule),
     { path: ["start_date"] },
   );
 
@@ -74,7 +107,7 @@ export const recurrencePatchSchema = z
       .meta({ minProperties: 1 })
       .optional(),
     template_subtasks: subtasksSchema.optional(),
-    rule: weeklyRuleSchema.optional(),
+    rule: recurrenceRuleSchema.optional(),
   })
   .refine((value) => Object.keys(value).length > 0)
   .meta({ minProperties: 1 });
@@ -91,7 +124,7 @@ export const recurrenceSeriesSchema = z.strictObject({
   template_subtasks: subtasksSchema,
   start_date: scheduleDate,
   timezone: timezoneSchema,
-  rule: weeklyRuleSchema,
+  rule: recurrenceRuleSchema,
   last_generated_date: scheduleDate,
   schedule_revision: versionSchema,
   version: versionSchema,

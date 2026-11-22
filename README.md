@@ -19,7 +19,7 @@ Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell
 
 `npm run db:down` stops services and retains the volume. For Docker errors, start Docker Desktop's Linux engine and rerun `npm run db:up`. M02 adds seven application tables and a versioned migration; runtime and migration roles are separate.
 
-Run `npm run worker:run` in a second terminal to generate weekly occurrences and capture account mail locally. To test account recovery, choose **Forgot password?** on the login page and open the reset link in the matching JSON capture under `.local-mail/`. [Worker commands and recovery](workers/README.md)
+Run `npm run worker:run` in a second terminal to generate weekly and monthly occurrences and capture account mail locally. To test account recovery, choose **Forgot password?** on the login page and open the reset link in the matching JSON capture under `.local-mail/`. [Worker commands and recovery](workers/README.md)
 
 ## Verification
 

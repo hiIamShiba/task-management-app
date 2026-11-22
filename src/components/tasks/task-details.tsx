@@ -27,7 +27,7 @@ import { statusKeys, taskTitleError } from "./task-copy";
 import { TaskSubtasks } from "./task-subtasks";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
-import { WeeklySeriesDialog } from "./weekly-series";
+import { RecurrenceEditor } from "./recurrence-editor";
 
 function taskFields(task: Task) {
   return {
@@ -278,7 +278,7 @@ export function TaskDetailsEditor({
           </button>
         )}
         {base.recurrence && (
-          <div className="weekly-series-actions">
+          <div className="series-actions">
             <span className="muted">{t("repeat.occurrenceBadge")}</span>
             {base.recurrence.active && (
               <button
@@ -572,7 +572,7 @@ export function TaskDetailsEditor({
         />
       )}
       {dialog?.kind === "editSeries" && base.recurrence && (
-        <WeeklySeriesDialog
+        <RecurrenceEditor
           seriesId={base.recurrence.series_id}
           listId={base.task.list_id}
           lists={lists}

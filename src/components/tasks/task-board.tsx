@@ -36,7 +36,7 @@ import { TaskDetailsEditor } from "./task-details";
 import { TaskFilterForm } from "./task-filters";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
-import { WeeklySeriesDialog } from "./weekly-series";
+import { RecurrenceEditor } from "./recurrence-editor";
 
 type TaskRow = Pick<
   Task,
@@ -433,7 +433,7 @@ export function TaskBoard({
         )
       )}
       {creatingSeries && seriesList && (
-        <WeeklySeriesDialog
+        <RecurrenceEditor
           lists={lists}
           listId={seriesList.id}
           timezone={timezone}

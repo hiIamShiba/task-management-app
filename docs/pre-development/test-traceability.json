@@ -288,13 +288,14 @@
       "decisions": ["D-05", "D-06", "D-07", "D-08"],
       "check_id": "AT-14",
       "levels": ["unit", "integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "src/server/recurrence/monthly.test.ts",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/unit/monthly-recurrence.test.ts",
         "tests/integration/recurrence-generation.test.ts",
         "tests/e2e/recurrence.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md#m13--monthly-recurrence-and-missing-day-policy",
       "assertions": [
         "Missing policy for any 29/30/31 prevents UI save and direct API creation; cancel/reselect/reconfirm preserves correct state.",
         "Skip and last-day policies handle every month, leap/non-leap February, and selected-day collisions exactly once per actual date.",

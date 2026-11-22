@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.12.0",
+    "version": "0.13.0",
     "description": "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences."
   },
   "servers": [{ "url": "/api/v1" }],
@@ -614,8 +614,8 @@
     },
     "/recurrence-series": {
       "post": {
-        "summary": "Create a weekly series and its first occurrence atomically",
-        "description": "The start date must match a selected ISO weekday (Monday is 1). Intervals count ISO weeks from the Monday of the start week. Each template_subtasks parent_index is a zero-based reference to an earlier entry. Omit it or supply null for a direct subtask.",
+        "summary": "Create a recurring series and its first occurrence atomically",
+        "description": "The start date must match a selected ISO weekday or an effective monthly date. Weekly intervals count ISO weeks from the Monday of the start week. Monthly rules require missing_day_policy when any month_days entry is 29, 30, or 31. With skip_month, a day absent from a month is omitted. With use_last_day, it maps to the month's last date. Mapped dates are deduplicated. Each template_subtasks parent_index is a zero-based reference to an earlier entry. Omit it or supply null for a direct subtask.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
           {
@@ -671,11 +671,11 @@
         }
       ],
       "get": {
-        "summary": "Get an active owned weekly series and its template",
+        "summary": "Get an active owned series and its template",
         "security": [{ "sessionCookie": [] }],
         "responses": {
           "200": {
-            "description": "Weekly series",
+            "description": "Recurring series",
             "headers": {
               "Cache-Control": { "schema": { "const": "no-store" } },
               "X-Request-ID": {
@@ -696,8 +696,8 @@
         }
       },
       "patch": {
-        "summary": "Edit the template and weekly rule for ungenerated occurrences",
-        "description": "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete weekly rule). Frequency, timezone, list, start date, and Monday anchor are fixed. Omitted fields retain their values. Changing the interval, weekdays, or due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
+        "summary": "Edit the template and rule for ungenerated occurrences",
+        "description": "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete rule of the current frequency). Frequency, timezone, list, start date, and any Monday anchor are fixed. Omitted fields retain their values. Changing the selected days, interval, missing-day policy, or template due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
           {
@@ -751,7 +751,7 @@
         }
       },
       "delete": {
-        "summary": "Stop a weekly series and remove future occurrences",
+        "summary": "Stop a recurring series and remove future occurrences",
         "description": "Occurrences whose original scheduled boundary has passed are retained. Future occurrences and their descendants are deleted according to the original boundary.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
@@ -2573,24 +2573,57 @@
           },
           "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
           "rule": {
-            "type": "object",
-            "properties": {
-              "frequency": { "type": "string", "const": "weekly" },
-              "interval_weeks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 3
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "frequency": { "type": "string", "const": "weekly" },
+                  "interval_weeks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "weekdays": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+                    "uniqueItems": true
+                  }
+                },
+                "required": ["frequency", "interval_weeks", "weekdays"],
+                "additionalProperties": false
               },
-              "weekdays": {
-                "minItems": 1,
-                "maxItems": 7,
-                "type": "array",
-                "items": { "type": "integer", "minimum": 1, "maximum": 7 },
-                "uniqueItems": true
+              {
+                "type": "object",
+                "properties": {
+                  "frequency": { "type": "string", "const": "monthly" },
+                  "month_days": {
+                    "minItems": 1,
+                    "maxItems": 31,
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1, "maximum": 31 },
+                    "uniqueItems": true
+                  },
+                  "missing_day_policy": {
+                    "type": "string",
+                    "enum": ["skip_month", "use_last_day"]
+                  }
+                },
+                "required": ["frequency", "month_days"],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "month_days": { "contains": { "minimum": 29 } }
+                      }
+                    },
+                    "then": { "required": ["missing_day_policy"] }
+                  }
+                ]
               }
-            },
-            "required": ["frequency", "interval_weeks", "weekdays"],
-            "additionalProperties": false
+            ]
           }
         },
         "required": ["list_id", "template", "start_date", "timezone", "rule"],
@@ -2660,24 +2693,57 @@
             }
           },
           "rule": {
-            "type": "object",
-            "properties": {
-              "frequency": { "type": "string", "const": "weekly" },
-              "interval_weeks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 3
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "frequency": { "type": "string", "const": "weekly" },
+                  "interval_weeks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "weekdays": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+                    "uniqueItems": true
+                  }
+                },
+                "required": ["frequency", "interval_weeks", "weekdays"],
+                "additionalProperties": false
               },
-              "weekdays": {
-                "minItems": 1,
-                "maxItems": 7,
-                "type": "array",
-                "items": { "type": "integer", "minimum": 1, "maximum": 7 },
-                "uniqueItems": true
+              {
+                "type": "object",
+                "properties": {
+                  "frequency": { "type": "string", "const": "monthly" },
+                  "month_days": {
+                    "minItems": 1,
+                    "maxItems": 31,
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1, "maximum": 31 },
+                    "uniqueItems": true
+                  },
+                  "missing_day_policy": {
+                    "type": "string",
+                    "enum": ["skip_month", "use_last_day"]
+                  }
+                },
+                "required": ["frequency", "month_days"],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "month_days": { "contains": { "minimum": 29 } }
+                      }
+                    },
+                    "then": { "required": ["missing_day_policy"] }
+                  }
+                ]
               }
-            },
-            "required": ["frequency", "interval_weeks", "weekdays"],
-            "additionalProperties": false
+            ]
           }
         },
         "additionalProperties": false,
@@ -2763,24 +2829,57 @@
           },
           "timezone": { "type": "string", "minLength": 1, "maxLength": 100 },
           "rule": {
-            "type": "object",
-            "properties": {
-              "frequency": { "type": "string", "const": "weekly" },
-              "interval_weeks": {
-                "type": "integer",
-                "minimum": 1,
-                "maximum": 3
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "frequency": { "type": "string", "const": "weekly" },
+                  "interval_weeks": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 3
+                  },
+                  "weekdays": {
+                    "minItems": 1,
+                    "maxItems": 7,
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1, "maximum": 7 },
+                    "uniqueItems": true
+                  }
+                },
+                "required": ["frequency", "interval_weeks", "weekdays"],
+                "additionalProperties": false
               },
-              "weekdays": {
-                "minItems": 1,
-                "maxItems": 7,
-                "type": "array",
-                "items": { "type": "integer", "minimum": 1, "maximum": 7 },
-                "uniqueItems": true
+              {
+                "type": "object",
+                "properties": {
+                  "frequency": { "type": "string", "const": "monthly" },
+                  "month_days": {
+                    "minItems": 1,
+                    "maxItems": 31,
+                    "type": "array",
+                    "items": { "type": "integer", "minimum": 1, "maximum": 31 },
+                    "uniqueItems": true
+                  },
+                  "missing_day_policy": {
+                    "type": "string",
+                    "enum": ["skip_month", "use_last_day"]
+                  }
+                },
+                "required": ["frequency", "month_days"],
+                "additionalProperties": false,
+                "allOf": [
+                  {
+                    "if": {
+                      "properties": {
+                        "month_days": { "contains": { "minimum": 29 } }
+                      }
+                    },
+                    "then": { "required": ["missing_day_policy"] }
+                  }
+                ]
               }
-            },
-            "required": ["frequency", "interval_weeks", "weekdays"],
-            "additionalProperties": false
+            ]
           },
           "last_generated_date": {
             "type": "string",
@@ -2903,24 +3002,65 @@
                 "maxLength": 100
               },
               "rule": {
-                "type": "object",
-                "properties": {
-                  "frequency": { "type": "string", "const": "weekly" },
-                  "interval_weeks": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 3
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "frequency": { "type": "string", "const": "weekly" },
+                      "interval_weeks": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 3
+                      },
+                      "weekdays": {
+                        "minItems": 1,
+                        "maxItems": 7,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7
+                        },
+                        "uniqueItems": true
+                      }
+                    },
+                    "required": ["frequency", "interval_weeks", "weekdays"],
+                    "additionalProperties": false
                   },
-                  "weekdays": {
-                    "minItems": 1,
-                    "maxItems": 7,
-                    "type": "array",
-                    "items": { "type": "integer", "minimum": 1, "maximum": 7 },
-                    "uniqueItems": true
+                  {
+                    "type": "object",
+                    "properties": {
+                      "frequency": { "type": "string", "const": "monthly" },
+                      "month_days": {
+                        "minItems": 1,
+                        "maxItems": 31,
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 31
+                        },
+                        "uniqueItems": true
+                      },
+                      "missing_day_policy": {
+                        "type": "string",
+                        "enum": ["skip_month", "use_last_day"]
+                      }
+                    },
+                    "required": ["frequency", "month_days"],
+                    "additionalProperties": false,
+                    "allOf": [
+                      {
+                        "if": {
+                          "properties": {
+                            "month_days": { "contains": { "minimum": 29 } }
+                          }
+                        },
+                        "then": { "required": ["missing_day_policy"] }
+                      }
+                    ]
                   }
-                },
-                "required": ["frequency", "interval_weeks", "weekdays"],
-                "additionalProperties": false
+                ]
               },
               "last_generated_date": {
                 "type": "string",

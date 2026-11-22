@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **22 November 2026**. **M00–M12 are complete.** M13–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **22 November 2026**. **M00–M13 are complete.** M14–M18 are pending.
 
 ## Baseline and authority
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, task editing, ne
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M13.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M14.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -42,7 +42,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | Complete |
 | M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | Complete |
 | M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | Complete |
-| M13 | Monthly recurrence and required policy modal                     | M12                | C                  | L        |
+| M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete |
 | M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | L        |
 | M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | L        |
 | M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | L        |
@@ -280,4 +280,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M13 — Monthly recurrence and required policy modal**. Branch it from `codex/m12-weekly-recurrence`.
+The next milestone is **M14 — Deadline reminders and browser push**. Branch it from `codex/m13-monthly-recurrence`.

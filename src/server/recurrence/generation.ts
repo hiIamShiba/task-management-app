@@ -1,9 +1,9 @@
 import "server-only";
 import type { PoolClient } from "pg";
-import { nextWeeklyDate } from "../../recurrence/weekly.ts";
+import { recurrenceCalendar } from "../../recurrence/calendar.ts";
 import { calendar } from "../calendar.ts";
 import { insertOwnedTask } from "../repositories/tasks.ts";
-import { findSeries, weeklyRule, type SeriesRow } from "./repository.ts";
+import { findSeries, type SeriesRow } from "./repository.ts";
 import type { AutomationHandlers } from "../automation/worker.ts";
 
 export function scheduledBoundary(series: SeriesRow, date: string) {
@@ -92,7 +92,7 @@ export async function saveCursor(
   );
 }
 
-export const generateWeeklyOccurrences: NonNullable<
+export const generateOccurrences: NonNullable<
   AutomationHandlers["generate"]
 > = async (db, { ownerId, seriesId, revision, limit }) => {
   const series = await findSeries(db, ownerId, seriesId);
@@ -103,10 +103,10 @@ export const generateWeeklyOccurrences: NonNullable<
   const {
     rows: [{ now }],
   } = await db.query<{ now: Date }>("SELECT statement_timestamp() AS now");
-  const rule = weeklyRule(series);
+  const nextDate = recurrenceCalendar(series.start_date, series.rule);
   let nextEvaluation: Date | null = boundary;
   for (let count = 0; count < limit && boundary <= now; count += 1) {
-    const next = nextWeeklyDate(series.anchor_week_start, date, rule);
+    const next = nextDate(date);
     const nextBoundary = next && scheduledBoundary(series, next);
     if (!next || !nextBoundary) {
       nextEvaluation = null;

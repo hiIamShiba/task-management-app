@@ -332,3 +332,23 @@ Series edits apply after the last reserved date and preserve generated tasks. Ch
 To review, choose **Add recurring task** from Inbox or a list, select a matching date and weekdays, and check the preview for an interval of one, two, or three weeks. Open the first occurrence and use **Edit recurring series** to change the template. Return to the occurrence and confirm its title is unchanged. Use the two deletion actions to verify their different effects. Series controls in the workspace are accessed through an occurrence. When the last visible occurrence is deleted, the API can still manage the active series by its ID.
 
 Automated verification covers AT-13, weekly AT-15, parts of AT-06/07, and UAT-12/13/14/19/26 scenarios. Owner UAT remains scheduled for M18. Monthly recurrence and its missing-day policy follow in M13. [Traceability](pre-development/test-traceability.json), [calendar tests](../tests/unit/weekly-recurrence.test.ts), [database tests](../tests/integration/recurrence-generation.test.ts), [browser tests](../tests/e2e/recurrence.spec.ts)
+
+## M13 — Monthly recurrence and missing-day policy
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m13-monthly-recurrence` starts from M12 commit `0ce5d31`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M13 monthly recurrence$"`.
+
+The recurring task editor supports up to 31 selected month days. Saving with day 29, 30, or 31 requires an explicit missing-day policy. Cancelling the dialog retains the editor draft. Changing the selected days clears any earlier confirmation. The preview uses the same calendar as the worker. In February 2027, selecting 29, 30, and 31 with the last-day policy produces a single occurrence on February 28. [API contract](openapi.json)
+
+Monthly and weekly rules share the same queue, batch limit, series revisions, and slot ledger. A monthly policy change applies after the last reserved date. The start date and frequency remain fixed after creation. [Database schema](../database/schema.md), [worker commands](../workers/README.md)
+
+| Verification               | Result                                                                                                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                        |
+| `npm run test:unit`        | 35 passed. Calendar tests cover every month in a leap year and a non-leap year, collisions, and policy validation.                                                                              |
+| `npm run test:integration` | 95 passed on disposable PostgreSQL databases. Monthly tests cover February 2027, shared worker generation, reservation retention, and stale revisions.                                          |
+| `npm run test:e2e`         | Production Webpack build and 78 Chromium tests passed. Six new cases cover both languages across desktop, tablet, and mobile, including cancellation, reconfirmation, and direct API rejection. |
+| `npm run db:migrate`       | Applied one migration to the loopback development database.                                                                                                                                     |
+
+To review, open **Add recurring task**, choose **Monthly**, select 29, 30, and 31, and use 28 February 2027 as the start. Open the policy dialog and cancel once to verify the draft stays open. Choose **Use the last day of the month** to preview one February date. After saving, edit the series and change the day selection to see the confirmation again.
+
+Automated checks cover AT-14 and the UAT-15–19 scenarios. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json), [calendar tests](../tests/unit/monthly-recurrence.test.ts), [database tests](../tests/integration/recurrence-generation.test.ts), [browser tests](../tests/e2e/recurrence.spec.ts)

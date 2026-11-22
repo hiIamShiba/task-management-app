@@ -27,6 +27,7 @@ import {
   queueSeries,
   readSeries,
   replaceTemplateSubtasks,
+  ruleColumns,
 } from "../recurrence/repository.ts";
 import { auditResource, cancelResourceWork } from "./resource-deletion.ts";
 
@@ -70,8 +71,8 @@ export function createRecurrenceService(
         await client.query(
           `INSERT INTO app.recurrence_series
            (id, user_id, list_id, template_title, template_description, template_priority, template_due_time,
-            timezone, frequency, interval_weeks, weekdays, start_date, anchor_week_start)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'weekly', $9, $10, $11, $12)`,
+            timezone, frequency, interval_weeks, weekdays, month_days, missing_day_policy, start_date, anchor_week_start)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
           [
             id,
             owner,
@@ -81,10 +82,12 @@ export function createRecurrenceService(
             input.template.priority ?? "medium",
             input.template.due_time ?? null,
             timezone,
-            input.rule.interval_weeks,
-            [...input.rule.weekdays].sort((a, b) => a - b),
+            input.rule.frequency,
+            ...ruleColumns(input.rule),
             input.start_date,
-            mondayOf(input.start_date),
+            input.rule.frequency === "weekly"
+              ? mondayOf(input.start_date)
+              : null,
           ],
         );
         const row = await findSeries(client, owner, id);
@@ -129,23 +132,24 @@ export function createRecurrenceService(
       write(owner, async (client) => {
         const row = await lockSeries(client, owner, id, ifMatch);
         const template = input.template;
-        const interval = input.rule?.interval_weeks ?? row.interval_weeks;
-        const weekdays = [...(input.rule?.weekdays ?? row.weekdays)].sort(
-          (a, b) => a - b,
-        );
+        if (input.rule && input.rule.frequency !== row.rule.frequency)
+          throw new ApiError("VALIDATION_ERROR", {
+            "rule.frequency": { message_key: "error.invalidField", params: {} },
+          });
+        const rule = ruleColumns(input.rule ?? row.rule);
         const dueTime =
           template?.due_time === undefined
             ? row.template_due_time
             : template.due_time;
         const revision =
-          interval !== row.interval_weeks ||
-          weekdays.join() !== [...row.weekdays].sort((a, b) => a - b).join() ||
+          JSON.stringify(rule) !== JSON.stringify(ruleColumns(row.rule)) ||
           dueTime !== row.template_due_time;
         await client.query(
           `UPDATE app.recurrence_series
            SET template_title = $3, template_description = $4, template_priority = $5, template_due_time = $6,
-             interval_weeks = $7, weekdays = $8, schedule_revision = schedule_revision + $9,
-             next_evaluation_at_utc = CASE WHEN $9 = 1 THEN last_generated_due_boundary_utc ELSE next_evaluation_at_utc END
+             interval_weeks = $7, weekdays = $8, month_days = $9, missing_day_policy = $10,
+             schedule_revision = schedule_revision + $11,
+             next_evaluation_at_utc = CASE WHEN $11 = 1 THEN last_generated_due_boundary_utc ELSE next_evaluation_at_utc END
            WHERE user_id = $1 AND id = $2`,
           [
             owner,
@@ -156,8 +160,7 @@ export function createRecurrenceService(
               : template.description,
             template?.priority ?? row.template_priority,
             dueTime,
-            interval,
-            weekdays,
+            ...rule,
             revision ? 1 : 0,
           ],
         );

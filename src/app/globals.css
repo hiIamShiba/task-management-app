@@ -919,28 +919,30 @@
   gap: 0.7rem;
 }
 
-.weekly-series-actions,
-.weekly-days > div,
-.weekly-preview ol {
+.series-actions,
+.repeat-days > div,
+.repeat-policy,
+.repeat-preview ol {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 0.85rem;
 }
 
-.weekly-days,
-.weekly-subtasks {
+.repeat-days,
+.repeat-subtasks {
   min-inline-size: 0;
 }
 
-.weekly-days legend,
-.weekly-subtasks legend,
-.weekly-preview h3 {
+.repeat-days legend,
+.repeat-subtasks legend,
+.repeat-preview h3 {
   margin-block-end: 0.4rem;
   font-weight: 650;
 }
 
-.weekly-days label {
+.repeat-days label,
+.repeat-policy-options label {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
@@ -951,35 +953,55 @@
   cursor: pointer;
 }
 
-.weekly-days label:has(:checked) {
+.repeat-days label:has(:checked),
+.repeat-policy-options label:has(:checked) {
   background: var(--surface);
   font-weight: 650;
 }
 
-.weekly-preview,
-.weekly-subtask {
+.repeat-days--month > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
+  max-width: 24rem;
+  gap: 0.35rem;
+}
+
+.repeat-days--month label {
+  justify-content: center;
+  gap: 0.2rem;
+  padding-inline: 0.2rem;
+}
+
+.repeat-policy-options {
+  display: grid;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.repeat-preview,
+.repeat-subtask {
   padding: 0.75rem;
   border: 1px solid var(--line);
   border-radius: 0.55rem;
 }
 
-.weekly-subtask {
+.repeat-subtask {
   display: grid;
   justify-items: start;
   gap: 0.65rem;
   margin-block-end: 0.55rem;
 }
 
-.weekly-subtask :is(details, .field) {
+.repeat-subtask :is(details, .field) {
   width: 100%;
 }
 
-.weekly-subtask summary {
+.repeat-subtask summary {
   padding-block: 0.45rem;
   cursor: pointer;
 }
 
-.weekly-subtask details .field + .field {
+.repeat-subtask details .field + .field {
   margin-block-start: 0.6rem;
 }
 

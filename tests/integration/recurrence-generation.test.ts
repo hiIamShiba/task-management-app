@@ -10,7 +10,8 @@ import {
   it,
 } from "vitest";
 import { recurrenceCreateSchema } from "../../src/contracts/recurrence.ts";
-import { previewWeeklyDates } from "../../src/recurrence/weekly.ts";
+import { previewRecurrenceDates } from "../../src/recurrence/calendar.ts";
+import type { MonthlyRule } from "../../src/recurrence/monthly.ts";
 import {
   claimAutomationJob,
   type Claim,
@@ -19,19 +20,19 @@ import {
   dispatchAutomation,
   processAutomationClaim,
 } from "../../src/server/automation/worker.ts";
-import { generateWeeklyOccurrences } from "../../src/server/recurrence/generation.ts";
+import { generateOccurrences } from "../../src/server/recurrence/generation.ts";
 import { createListService } from "../../src/server/services/lists.ts";
 import { createRecurrenceService } from "../../src/server/services/recurrence.ts";
 import { createTaskService } from "../../src/server/services/tasks.ts";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
 import { seedOwners } from "../support/fixtures.ts";
 
-const handlers = { generate: generateWeeklyOccurrences };
+const handlers = { generate: generateOccurrences };
 const stopping = new AbortController().signal;
 const etag = (version: number) => `"${version}"`;
 type Fixture = Awaited<ReturnType<typeof seedOwners>>[number];
 
-describe("M12 weekly product flow on PostgreSQL", () => {
+describe("recurring series product flow on PostgreSQL", () => {
   let database: Awaited<ReturnType<typeof createDisposableDatabase>>;
   let db: Pool;
   let owner: Fixture;
@@ -75,6 +76,20 @@ describe("M12 weekly product flow on PostgreSQL", () => {
         start_date: start,
         timezone: "America/New_York",
         rule: { frequency: "weekly", interval_weeks: interval, weekdays },
+      }),
+    );
+  }
+
+  function createMonthly(start: string, rule: MonthlyRule) {
+    return series.create(
+      owner.owner,
+      recurrenceCreateSchema.parse({
+        list_id: owner.list,
+        template: { title: "Monthly checklist" },
+        template_subtasks: [{ title: "Read notes" }],
+        start_date: start,
+        timezone: "UTC",
+        rule,
       }),
     );
   }
@@ -178,7 +193,7 @@ describe("M12 weekly product flow on PostgreSQL", () => {
     await run(await claim());
     const dates = await ledger(past.series.id);
     expect(dates.slice(0, 5).map((slot) => slot.date)).toEqual(
-      previewWeeklyDates(past.series.start_date, past.series.rule),
+      previewRecurrenceDates(past.series.start_date, past.series.rule),
     );
     expect((await tasks.read(owner.owner, first.task.id)).status).toBe("todo");
     const second = await tasks.details(owner.owner, dates[1].task_id!);
@@ -207,7 +222,7 @@ describe("M12 weekly product flow on PostgreSQL", () => {
       randomUUID(),
       {
         generate: async (client, input) => {
-          await generateWeeklyOccurrences(client, input);
+          await generateOccurrences(client, input);
           throw new Error("Fixture failure after writes and before commit");
         },
       },
@@ -370,4 +385,149 @@ describe("M12 weekly product flow on PostgreSQL", () => {
       expect(await drain()).toBe(0);
     },
   );
+
+  it("reserves exactly one February 2027 slot and enforces monthly start matching in PostgreSQL", async () => {
+    const rule: MonthlyRule = {
+      frequency: "monthly",
+      month_days: [31, 30, 29],
+      missing_day_policy: "use_last_day",
+    };
+    await expect(
+      db.query(
+        `INSERT INTO app.recurrence_series
+        (id, user_id, list_id, template_title, timezone, frequency, month_days, missing_day_policy, start_date)
+       VALUES ($1, $2, $3, 'Invalid monthly start', 'UTC', 'monthly', ARRAY[31], 'skip_month', '2027-02-28')`,
+        [randomUUID(), owner.owner, owner.list],
+      ),
+    ).rejects.toMatchObject({
+      code: "23514",
+      message: "monthly start must match an effective selected date",
+    });
+    const created = await createMonthly("2027-02-28", rule);
+    expect(created.first_instance.due_date).toBe("2027-02-28");
+    expect(created.series.rule).toEqual({ ...rule, month_days: [29, 30, 31] });
+    expect(
+      (await ledger(created.series.id)).map(({ date, task_id }) => ({
+        date,
+        task_id,
+      })),
+    ).toEqual([{ date: "2027-02-28", task_id: created.first_instance.id }]);
+    expect(
+      previewRecurrenceDates(created.series.start_date, created.series.rule),
+    ).toEqual([
+      "2027-02-28",
+      "2027-03-29",
+      "2027-03-30",
+      "2027-03-31",
+      "2027-04-29",
+    ]);
+  });
+
+  it("matches the monthly preview during catch-up and deduplicates leap, non-leap, and 30-day months", async () => {
+    const created = await createMonthly("2024-01-31", {
+      frequency: "monthly",
+      month_days: [29, 30, 31],
+      missing_day_policy: "use_last_day",
+    });
+    const claimed = await claim();
+    await Promise.all([run(claimed), run(claimed)]);
+    await drain();
+    const slots = await ledger(created.series.id);
+    const dates = slots.map(({ date }) => date);
+    expect(dates.slice(0, 5)).toEqual(
+      previewRecurrenceDates(created.series.start_date, created.series.rule),
+    );
+    expect(dates.filter((date) => date.startsWith("2024-02"))).toEqual([
+      "2024-02-29",
+    ]);
+    expect(dates.filter((date) => date.startsWith("2024-04"))).toEqual([
+      "2024-04-29",
+      "2024-04-30",
+    ]);
+    expect(dates.filter((date) => date.startsWith("2025-02"))).toEqual([
+      "2025-02-28",
+    ]);
+    expect(slots.filter(({ future }) => future)).toEqual([slots.at(-1)]);
+    const leap = slots.find(({ date }) => date === "2024-02-29")!;
+    const details = await tasks.details(owner.owner, leap.task_id!);
+    expect(details.subtasks.items[0]).toMatchObject({
+      title: "Read notes",
+      status: "todo",
+    });
+    await tasks.delete(
+      owner.owner,
+      details.task.id,
+      etag(details.task.version),
+      randomUUID(),
+    );
+    await run(claimed);
+    expect(
+      (await ledger(created.series.id)).filter(
+        ({ date }) => date === leap.date,
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        date: leap.date,
+        task_id: null,
+        deleted_at: expect.any(Date),
+      }),
+    ]);
+  });
+
+  it("applies a revised skip policy after the last reserved date and discards an older claim", async () => {
+    const created = await createMonthly("2025-01-31", {
+      frequency: "monthly",
+      month_days: [31],
+      missing_day_policy: "use_last_day",
+    });
+    await tasks.delete(
+      owner.owner,
+      created.first_instance.id,
+      etag(created.first_instance.version),
+      randomUUID(),
+    );
+    const stale = await claim();
+    await expect(
+      series.patch(
+        owner.owner,
+        created.series.id,
+        {
+          rule: { frequency: "weekly", interval_weeks: 1, weekdays: [5] },
+        },
+        etag(created.series.version),
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
+    const revised = await series.patch(
+      owner.owner,
+      created.series.id,
+      {
+        rule: {
+          frequency: "monthly",
+          month_days: [31],
+          missing_day_policy: "skip_month",
+        },
+      },
+      etag(created.series.version),
+    );
+    expect(revised.schedule_revision).toBe(2);
+    await run(stale);
+    expect(await ledger(revised.id)).toHaveLength(1);
+    await drain();
+    const slots = await ledger(revised.id);
+    expect(slots.slice(0, 5).map(({ date }) => date)).toEqual([
+      "2025-01-31",
+      "2025-03-31",
+      "2025-05-31",
+      "2025-07-31",
+      "2025-08-31",
+    ]);
+    expect(slots[0]).toMatchObject({
+      task_id: null,
+      schedule_revision: 1,
+      deleted_at: expect.any(Date),
+    });
+    expect(slots.slice(1).every((slot) => slot.schedule_revision === 2)).toBe(
+      true,
+    );
+  });
 });

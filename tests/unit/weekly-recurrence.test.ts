@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { previewRecurrenceDates } from "../../src/recurrence/calendar.ts";
 import {
   recurrenceCreateSchema,
   recurrencePatchSchema,
@@ -6,7 +7,6 @@ import {
 import {
   mondayOf,
   nextWeeklyDate,
-  previewWeeklyDates,
   type WeeklyRule,
 } from "../../src/recurrence/weekly.ts";
 
@@ -24,7 +24,7 @@ describe("weekly recurrence calendar and contracts", () => {
   ])(
     "uses Monday calendar weeks for interval %i",
     (interval, fourth, fifth) => {
-      expect(previewWeeklyDates("2026-11-16", rule(interval))).toEqual([
+      expect(previewRecurrenceDates("2026-11-16", rule(interval))).toEqual([
         "2026-11-16",
         "2026-11-18",
         "2026-11-20",

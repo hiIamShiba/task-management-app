@@ -86,7 +86,7 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.12.0",
+      version: "0.13.0",
       description:
         "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences.",
     },
@@ -255,9 +255,10 @@ export function generateOpenApi() {
       },
       "/recurrence-series": {
         post: {
-          summary: "Create a weekly series and its first occurrence atomically",
+          summary:
+            "Create a recurring series and its first occurrence atomically",
           description:
-            "The start date must match a selected ISO weekday (Monday is 1). Intervals count ISO weeks from the Monday of the start week. Each template_subtasks parent_index is a zero-based reference to an earlier entry. Omit it or supply null for a direct subtask.",
+            "The start date must match a selected ISO weekday or an effective monthly date. Weekly intervals count ISO weeks from the Monday of the start week. Monthly rules require missing_day_policy when any month_days entry is 29, 30, or 31. With skip_month, a day absent from a month is omitted. With use_last_day, it maps to the month's last date. Mapped dates are deduplicated. Each template_subtasks parent_index is a zero-based reference to an earlier entry. Omit it or supply null for a direct subtask.",
           security: sessionSecurity,
           parameters: [csrf],
           requestBody: body("RecurrenceCreate"),
@@ -281,18 +282,17 @@ export function generateOpenApi() {
       "/recurrence-series/{id}": {
         parameters: [resourceId],
         get: {
-          summary: "Get an active owned weekly series and its template",
+          summary: "Get an active owned series and its template",
           security: sessionSecurity,
           responses: {
-            200: response("Weekly series", "RecurrenceSeries", true),
+            200: response("Recurring series", "RecurrenceSeries", true),
             ...errors(...readResourceErrors),
           },
         },
         patch: {
-          summary:
-            "Edit the template and weekly rule for ungenerated occurrences",
+          summary: "Edit the template and rule for ungenerated occurrences",
           description:
-            "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete weekly rule). Frequency, timezone, list, start date, and Monday anchor are fixed. Omitted fields retain their values. Changing the interval, weekdays, or due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
+            "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete rule of the current frequency). Frequency, timezone, list, start date, and any Monday anchor are fixed. Omitted fields retain their values. Changing the selected days, interval, missing-day policy, or template due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           requestBody: body("RecurrencePatch"),
@@ -306,7 +306,7 @@ export function generateOpenApi() {
           },
         },
         delete: {
-          summary: "Stop a weekly series and remove future occurrences",
+          summary: "Stop a recurring series and remove future occurrences",
           description:
             "Occurrences whose original scheduled boundary has passed are retained. Future occurrences and their descendants are deleted according to the original boundary.",
           security: sessionSecurity,

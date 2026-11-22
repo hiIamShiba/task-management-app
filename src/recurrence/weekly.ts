@@ -35,18 +35,3 @@ export function nextWeeklyDate(
     : week.add({ weeks: rule.interval_weeks, days: weekdays[0] - 1 });
   return next.year <= 9999 ? next.toString() : null;
 }
-
-export function previewWeeklyDates(
-  startDate: string,
-  rule: WeeklyRule,
-  after?: string,
-) {
-  const anchor = mondayOf(startDate);
-  const dates: string[] = [];
-  let date = after ? nextWeeklyDate(anchor, after, rule) : startDate;
-  while (date && dates.length < 5) {
-    dates.push(date);
-    date = nextWeeklyDate(anchor, date, rule);
-  }
-  return dates;
-}

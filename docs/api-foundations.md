@@ -46,11 +46,13 @@ On PATCH, changing the wall date or time keeps the recorded zone. When an occurr
 
 Task responses include `due_boundary_utc`, the instant at which an unfinished task becomes overdue. It is null for undated tasks. A date-only deadline ends at the start of the next date in the applicable zone. Occurrences use their series zone and standalone tasks use the current profile zone. A timed deadline ends at its recorded instant.
 
-## Weekly recurrence
+## Recurring series
 
-`POST /recurrence-series` takes an owned list ID, a task template, an optional array of template subtasks, a matching start date, a schedule timezone, and a weekly rule. The rule selects one or more distinct ISO weekdays and repeats every 1, 2, or 3 weeks from the Monday of the initial week. Subtask `parent_index` values refer to earlier rows in the array. The 201 response contains `{series,first_instance}` and the series ETag.
+`POST /recurrence-series` takes an owned list ID, a task template, an optional array of template subtasks, a matching start date, a schedule timezone, and a weekly or monthly rule. Weekly rules select distinct ISO weekdays and repeat every 1, 2, or 3 weeks from the Monday of the initial week. Subtask `parent_index` values refer to earlier rows in the array. The 201 response contains `{series,first_instance}` and the series ETag.
 
-`GET /recurrence-series/{id}` returns the active series and its current ETag. PATCH accepts template fields, a replacement subtask array, and a replacement weekly rule. Interval, weekday, and due-time changes start a new schedule revision after the last reserved date. The original Monday anchor, timezone, list, start date, and frequency are fixed for an existing series.
+Monthly rules select distinct `month_days` from 1 to 31. Selecting 29, 30, or 31 requires `missing_day_policy`. The `skip_month` policy omits each missing selected day. The `use_last_day` policy maps missing days to the month's final date and collapses collisions into one occurrence. The start date must match an effective date, such as 28 February 2027 for days 29, 30, and 31 under `use_last_day`.
+
+`GET /recurrence-series/{id}` returns the active series and its current ETag. PATCH accepts template fields, a replacement subtask array, and a complete rule of the existing frequency. Schedule changes start a new revision after the last reserved date. The timezone, list, start date, frequency, and any Monday anchor are fixed after creation.
 
 Deleting an occurrence removes its subtree and retains the slot reservation. Deleting a series stops generation and removes occurrences with original boundaries in the future. Past occurrences remain available. Deleting a list also removes its series and their full history. [OpenAPI contract](openapi.json)
 

@@ -1,8 +1,8 @@
-import baseline from "../../docs/pre-development/bilingual-content.json";
-import auth from "./auth.json";
-import shell from "./shell.json";
-import tasks from "./tasks.json";
-import { type Locale } from "./locale";
+import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
+import auth from "./auth.json" with { type: "json" };
+import shell from "./shell.json" with { type: "json" };
+import tasks from "./tasks.json" with { type: "json" };
+import { type Locale } from "./locale.ts";
 
 export const catalogs = {
   en: { ...baseline.en, ...shell.en, ...auth.en, ...tasks.en },

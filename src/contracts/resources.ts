@@ -24,6 +24,13 @@ export const prioritySchema = z.enum(["low", "medium", "high", "urgent"]);
 export const statusSchema = z.enum(["todo", "in_progress", "completed"]);
 export const dateSchema = z.iso.date();
 export const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export const reminderOffsets = [0, 15, 30, 60, 120, 1440] as const;
+export const reminderOffsetsSchema = z
+  .array(z.literal(reminderOffsets))
+  .max(reminderOffsets.length)
+  .refine((values) => new Set(values).size === values.length)
+  .meta({ uniqueItems: true });
+export type ReminderOffset = (typeof reminderOffsets)[number];
 export const timezoneSchema = z
   .string()
   .min(1)
@@ -63,6 +70,7 @@ export const taskSchema = z
       ])
       .nullable(),
     completed_at: instantSchema.nullable(),
+    reminder_offsets_minutes: reminderOffsetsSchema,
   })
   .superRefine((task, context) => {
     const invalidDue =
@@ -125,6 +133,7 @@ const taskFields = {
   list_id: idSchema.optional(),
   priority: prioritySchema.optional(),
   status: statusSchema.optional(),
+  reminder_offsets_minutes: reminderOffsetsSchema.optional(),
 };
 export const taskCreateSchema = z.strictObject(taskFields);
 export const subtaskCreateSchema = taskCreateSchema.omit({

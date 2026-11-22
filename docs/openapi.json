@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.13.0",
+    "version": "0.14.0",
     "description": "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences."
   },
   "servers": [{ "url": "/api/v1" }],
@@ -519,7 +519,7 @@
       },
       "patch": {
         "summary": "Edit a task, reparent it, move its subtree, or change completion",
-        "description": "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Occurrences stay in the series list as root tasks. Completing a task completes all unfinished descendants. Reopening affects only the selected task. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
+        "description": "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Occurrences stay in the series list as root tasks. Completing a task completes all unfinished descendants and cancels their reminders. Reopening affects only the selected task. A nonempty reminder_offsets_minutes array requires a timed deadline. Clearing the time or date clears the offsets and cancels pending or claimed jobs. Timed edits retain the recorded zone unless a new zone is supplied.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
           {
@@ -697,7 +697,7 @@
       },
       "patch": {
         "summary": "Edit the template and rule for ungenerated occurrences",
-        "description": "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete rule of the current frequency). Frequency, timezone, list, start date, and any Monday anchor are fixed. Omitted fields retain their values. Changing the selected days, interval, missing-day policy, or template due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
+        "description": "Supported fields are template (title, description, priority, due_time, reminder_offsets_minutes), template_subtasks (a complete replacement array, empty to clear), and rule (a complete rule of the current frequency). Frequency, timezone, list, start date, and any Monday anchor are fixed. Omitted fields retain their values. Template offsets require a due time. Changes apply to ungenerated dates after the last reserved date.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
           {
@@ -841,6 +841,135 @@
           "404": { "$ref": "#/components/responses/NOT_FOUND" },
           "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
           "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
+        }
+      }
+    },
+    "/push-subscriptions": {
+      "get": {
+        "summary": "List active device IDs and the public application server key",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Owned push devices and public key",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushSubscriptionList"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "post": {
+        "summary": "Register an opted-in browser device",
+        "description": "Validates the HTTPS push service host and encrypts the endpoint and browser keys. Re-registering the same owned endpoint retains its ID.",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushSubscriptionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Owned device ID",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/PushSubscription" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "409": {
+            "$ref": "#/components/responses/PUSH_SUBSCRIPTION_CONFLICT"
+          },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": {
+            "description": "Push transport unavailable or owner work busy",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/push-subscriptions/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "delete": {
+        "summary": "Revoke one owned browser device",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Device revoked",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
           "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
           "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
           "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
@@ -1326,6 +1455,12 @@
               },
               { "type": "null" }
             ]
+          },
+          "reminder_offsets_minutes": {
+            "maxItems": 6,
+            "type": "array",
+            "items": { "type": "number", "enum": [0, 15, 30, 60, 120, 1440] },
+            "uniqueItems": true
           }
         },
         "required": [
@@ -1344,7 +1479,8 @@
           "due_timezone",
           "due_at_utc",
           "due_boundary_utc",
-          "completed_at"
+          "completed_at",
+          "reminder_offsets_minutes"
         ],
         "additionalProperties": false,
         "allOf": [
@@ -1416,6 +1552,12 @@
           "status": {
             "type": "string",
             "enum": ["todo", "in_progress", "completed"]
+          },
+          "reminder_offsets_minutes": {
+            "maxItems": 6,
+            "type": "array",
+            "items": { "type": "number", "enum": [0, 15, 30, 60, 120, 1440] },
+            "uniqueItems": true
           }
         },
         "required": ["title"],
@@ -1457,6 +1599,12 @@
           "priority": {
             "type": "string",
             "enum": ["low", "medium", "high", "urgent"]
+          },
+          "reminder_offsets_minutes": {
+            "maxItems": 6,
+            "type": "array",
+            "items": { "type": "number", "enum": [0, 15, 30, 60, 120, 1440] },
+            "uniqueItems": true
           }
         },
         "required": ["title"],
@@ -1507,6 +1655,12 @@
           "status": {
             "type": "string",
             "enum": ["todo", "in_progress", "completed"]
+          },
+          "reminder_offsets_minutes": {
+            "maxItems": 6,
+            "type": "array",
+            "items": { "type": "number", "enum": [0, 15, 30, 60, 120, 1440] },
+            "uniqueItems": true
           },
           "parent_task_id": {
             "anyOf": [
@@ -1784,6 +1938,15 @@
                   },
                   { "type": "null" }
                 ]
+              },
+              "reminder_offsets_minutes": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "enum": [0, 15, 30, 60, 120, 1440]
+                },
+                "uniqueItems": true
               }
             },
             "required": [
@@ -1802,7 +1965,8 @@
               "due_timezone",
               "due_at_utc",
               "due_boundary_utc",
-              "completed_at"
+              "completed_at",
+              "reminder_offsets_minutes"
             ],
             "additionalProperties": false,
             "allOf": [
@@ -1961,6 +2125,15 @@
                         },
                         { "type": "null" }
                       ]
+                    },
+                    "reminder_offsets_minutes": {
+                      "maxItems": 6,
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "enum": [0, 15, 30, 60, 120, 1440]
+                      },
+                      "uniqueItems": true
                     }
                   },
                   "required": [
@@ -1979,7 +2152,8 @@
                     "due_timezone",
                     "due_at_utc",
                     "due_boundary_utc",
-                    "completed_at"
+                    "completed_at",
+                    "reminder_offsets_minutes"
                   ],
                   "additionalProperties": false,
                   "allOf": [
@@ -2210,6 +2384,15 @@
                     },
                     { "type": "null" }
                   ]
+                },
+                "reminder_offsets_minutes": {
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "enum": [0, 15, 30, 60, 120, 1440]
+                  },
+                  "uniqueItems": true
                 }
               },
               "required": [
@@ -2228,7 +2411,8 @@
                 "due_timezone",
                 "due_at_utc",
                 "due_boundary_utc",
-                "completed_at"
+                "completed_at",
+                "reminder_offsets_minutes"
               ],
               "additionalProperties": false,
               "allOf": [
@@ -2389,6 +2573,15 @@
                     },
                     { "type": "null" }
                   ]
+                },
+                "reminder_offsets_minutes": {
+                  "maxItems": 6,
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "enum": [0, 15, 30, 60, 120, 1440]
+                  },
+                  "uniqueItems": true
                 }
               },
               "required": [
@@ -2407,7 +2600,8 @@
                 "due_timezone",
                 "due_at_utc",
                 "due_boundary_utc",
-                "completed_at"
+                "completed_at",
+                "reminder_offsets_minutes"
               ],
               "additionalProperties": false,
               "allOf": [
@@ -2529,6 +2723,15 @@
                   },
                   { "type": "null" }
                 ]
+              },
+              "reminder_offsets_minutes": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "enum": [0, 15, 30, 60, 120, 1440]
+                },
+                "uniqueItems": true
               }
             },
             "required": ["title"],
@@ -2655,6 +2858,15 @@
                   },
                   { "type": "null" }
                 ]
+              },
+              "reminder_offsets_minutes": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "enum": [0, 15, 30, 60, 120, 1440]
+                },
+                "uniqueItems": true
               }
             },
             "additionalProperties": false,
@@ -2785,9 +2997,24 @@
                   },
                   { "type": "null" }
                 ]
+              },
+              "reminder_offsets_minutes": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "enum": [0, 15, 30, 60, 120, 1440]
+                },
+                "uniqueItems": true
               }
             },
-            "required": ["title", "description", "priority", "due_time"],
+            "required": [
+              "title",
+              "description",
+              "priority",
+              "due_time",
+              "reminder_offsets_minutes"
+            ],
             "additionalProperties": false
           },
           "template_subtasks": {
@@ -2950,9 +3177,24 @@
                       },
                       { "type": "null" }
                     ]
+                  },
+                  "reminder_offsets_minutes": {
+                    "maxItems": 6,
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "enum": [0, 15, 30, 60, 120, 1440]
+                    },
+                    "uniqueItems": true
                   }
                 },
-                "required": ["title", "description", "priority", "due_time"],
+                "required": [
+                  "title",
+                  "description",
+                  "priority",
+                  "due_time",
+                  "reminder_offsets_minutes"
+                ],
                 "additionalProperties": false
               },
               "template_subtasks": {
@@ -3207,6 +3449,15 @@
                   },
                   { "type": "null" }
                 ]
+              },
+              "reminder_offsets_minutes": {
+                "maxItems": 6,
+                "type": "array",
+                "items": {
+                  "type": "number",
+                  "enum": [0, 15, 30, 60, 120, 1440]
+                },
+                "uniqueItems": true
               }
             },
             "required": [
@@ -3225,7 +3476,8 @@
               "due_timezone",
               "due_at_utc",
               "due_boundary_utc",
-              "completed_at"
+              "completed_at",
+              "reminder_offsets_minutes"
             ],
             "additionalProperties": false,
             "allOf": [
@@ -3256,6 +3508,66 @@
           }
         },
         "required": ["series", "first_instance"],
+        "additionalProperties": false
+      },
+      "PushSubscriptionCreate": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "endpoint": { "type": "string", "maxLength": 2048, "format": "uri" },
+          "keys": {
+            "type": "object",
+            "properties": {
+              "p256dh": { "type": "string", "pattern": "^[A-Za-z0-9_-]{87}$" },
+              "auth": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22}$" }
+            },
+            "required": ["p256dh", "auth"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["endpoint", "keys"],
+        "additionalProperties": false
+      },
+      "PushSubscription": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          }
+        },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "PushSubscriptionList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                }
+              },
+              "required": ["id"],
+              "additionalProperties": false
+            }
+          },
+          "application_server_key": {
+            "anyOf": [
+              { "type": "string", "pattern": "^[A-Za-z0-9_-]{87}$" },
+              { "type": "null" }
+            ]
+          }
+        },
+        "required": ["items", "application_server_key"],
         "additionalProperties": false
       },
       "Csrf": {
@@ -3426,6 +3738,7 @@
                   "FORBIDDEN",
                   "NOT_FOUND",
                   "VERSION_CONFLICT",
+                  "PUSH_SUBSCRIPTION_CONFLICT",
                   "SYSTEM_LIST_PROTECTED",
                   "PAYLOAD_TOO_LARGE",
                   "UNSUPPORTED_MEDIA_TYPE",
@@ -3435,6 +3748,7 @@
                   "RATE_LIMITED",
                   "INTERNAL_ERROR",
                   "AUTOMATION_BUSY",
+                  "PUSH_UNAVAILABLE",
                   "MAIL_UNAVAILABLE"
                 ]
               },
@@ -3447,6 +3761,7 @@
                   "error.forbidden",
                   "error.notFound",
                   "error.versionConflict",
+                  "notifications.subscriptionConflict",
                   "error.systemListProtected",
                   "error.requestTooLarge",
                   "error.unsupportedMediaType",
@@ -3456,6 +3771,7 @@
                   "error.rateLimited",
                   "error.generic",
                   "error.automationBusy",
+                  "notifications.pushUnavailable",
                   "auth.mailUnavailable"
                 ]
               },
@@ -3575,6 +3891,18 @@
           }
         }
       },
+      "PUSH_SUBSCRIPTION_CONFLICT": {
+        "description": "409 notifications.subscriptionConflict",
+        "headers": {
+          "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
+          "Cache-Control": { "schema": { "const": "no-store" } }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
       "SYSTEM_LIST_PROTECTED": {
         "description": "409 error.systemListProtected",
         "headers": {
@@ -3678,6 +4006,18 @@
           "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
           "Cache-Control": { "schema": { "const": "no-store" } },
           "Retry-After": { "schema": { "type": "integer", "minimum": 1 } }
+        },
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/Error" }
+          }
+        }
+      },
+      "PUSH_UNAVAILABLE": {
+        "description": "503 notifications.pushUnavailable",
+        "headers": {
+          "X-Request-ID": { "schema": { "type": "string", "format": "uuid" } },
+          "Cache-Control": { "schema": { "const": "no-store" } }
         },
         "content": {
           "application/json": {

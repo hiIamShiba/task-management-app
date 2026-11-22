@@ -31,6 +31,7 @@ import {
 } from "@/recurrence/monthly";
 import type { WeeklyRule } from "@/recurrence/weekly";
 import { taskTitleError } from "./task-copy";
+import { ReminderFields } from "./reminder-fields";
 import { useLoginRedirect } from "./use-login-redirect";
 
 const weekdays = [
@@ -146,6 +147,7 @@ function RecurrenceForm({
   const request = useApiRequest();
   const daysErrorId = useId();
   const [submitted, setSubmitted] = useState(false);
+  const [remindersCleared, setRemindersCleared] = useState(false);
   const [draft, setDraft] = useState({
     list_id: series?.list_id ?? listId,
     start_date: series?.start_date ?? "",
@@ -153,6 +155,7 @@ function RecurrenceForm({
     description: series?.template.description ?? "",
     priority: series?.template.priority ?? "medium",
     due_time: series?.template.due_time ?? "",
+    reminders: series?.template.reminder_offsets_minutes ?? [],
     timezone: series?.timezone ?? timezone,
   });
   const [frequency, setFrequency] = useState(
@@ -291,6 +294,7 @@ function RecurrenceForm({
         description: draft.description || null,
         priority: draft.priority,
         due_time: draft.due_time || null,
+        reminder_offsets_minutes: draft.reminders,
       },
       template_subtasks: subtasks.map(({ item }) => item),
       rule,
@@ -425,13 +429,16 @@ function RecurrenceForm({
                 value={draft.start_date}
                 readOnly={Boolean(series)}
                 disabled={busy}
-                onChange={({ target }) =>
+                onChange={({ target }) => {
+                  if (!target.value && draft.reminders.length)
+                    setRemindersCleared(true);
                   setDraft({
                     ...draft,
                     start_date: target.value,
                     due_time: target.value ? draft.due_time : "",
-                  })
-                }
+                    reminders: target.value ? draft.reminders : [],
+                  });
+                }}
               />
             )}
           </Field>
@@ -443,13 +450,33 @@ function RecurrenceForm({
                 step={60}
                 value={draft.due_time}
                 disabled={busy || !validDate}
-                onChange={({ target }) =>
-                  setDraft({ ...draft, due_time: target.value })
-                }
+                onChange={({ target }) => {
+                  if (!target.value && draft.reminders.length)
+                    setRemindersCleared(true);
+                  setDraft({
+                    ...draft,
+                    due_time: target.value,
+                    reminders: target.value ? draft.reminders : [],
+                  });
+                }}
               />
             )}
           </Field>
         </div>
+        <ReminderFields
+          available={Boolean(validDate && draft.due_time)}
+          offsets={draft.reminders}
+          disabled={busy}
+          cleared={remindersCleared}
+          invalid={Boolean(
+            request.fields["template.reminder_offsets_minutes"] ||
+            request.fields.reminder_offsets_minutes,
+          )}
+          onChange={(reminders) => {
+            setRemindersCleared(false);
+            setDraft({ ...draft, reminders });
+          }}
+        />
         <Field
           label={t("repeat.timezone")}
           error={request.fields.timezone && t("error.invalidField")}

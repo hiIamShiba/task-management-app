@@ -15,6 +15,7 @@ import { errorDefinitions, errorEnvelopeSchema } from "./errors.ts";
 import type { ErrorCode } from "./errors.ts";
 import { dashboardContractSchema, schemas } from "./resources.ts";
 import { recurrenceSchemas } from "./recurrence.ts";
+import { pushSchemas } from "./push.ts";
 
 const content = (name: string) => ({
   "application/json": { schema: { $ref: `#/components/schemas/${name}` } },
@@ -86,7 +87,7 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.13.0",
+      version: "0.14.0",
       description:
         "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences.",
     },
@@ -223,7 +224,7 @@ export function generateOpenApi() {
           summary:
             "Edit a task, reparent it, move its subtree, or change completion",
           description:
-            "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Occurrences stay in the series list as root tasks. Completing a task completes all unfinished descendants. Reopening affects only the selected task. Clearing due_time leaves a date-only deadline. Clearing due_date also clears the time and zone. Timed edits retain the recorded zone unless a new zone is supplied.",
+            "Omitted fields retain their values. An explicit null parent_task_id detaches a task. A parent must be in the resulting list and outside the selected subtree. A list change moves the entire subtree. Occurrences stay in the series list as root tasks. Completing a task completes all unfinished descendants and cancels their reminders. Reopening affects only the selected task. A nonempty reminder_offsets_minutes array requires a timed deadline. Clearing the time or date clears the offsets and cancels pending or claimed jobs. Timed edits retain the recorded zone unless a new zone is supplied.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           requestBody: body("TaskPatch"),
@@ -292,7 +293,7 @@ export function generateOpenApi() {
         patch: {
           summary: "Edit the template and rule for ungenerated occurrences",
           description:
-            "Supported fields are template (title, description, priority, due_time), template_subtasks (a complete replacement array, empty to clear), and rule (a complete rule of the current frequency). Frequency, timezone, list, start date, and any Monday anchor are fixed. Omitted fields retain their values. Changing the selected days, interval, missing-day policy, or template due time advances the schedule revision. The new rule starts after the last reserved date and cannot reuse reserved slots.",
+            "Supported fields are template (title, description, priority, due_time, reminder_offsets_minutes), template_subtasks (a complete replacement array, empty to clear), and rule (a complete rule of the current frequency). Frequency, timezone, list, start date, and any Monday anchor are fixed. Omitted fields retain their values. Template offsets require a due time. Changes apply to ungenerated dates after the last reserved date.",
           security: sessionSecurity,
           parameters: [csrf, ifMatch],
           requestBody: body("RecurrencePatch"),
@@ -340,6 +341,62 @@ export function generateOpenApi() {
               "NOT_FOUND",
               "INTERNAL_ERROR",
               "AUTOMATION_BUSY",
+            ),
+          },
+        },
+      },
+      "/push-subscriptions": {
+        get: {
+          summary:
+            "List active device IDs and the public application server key",
+          security: sessionSecurity,
+          responses: {
+            200: response(
+              "Owned push devices and public key",
+              "PushSubscriptionList",
+            ),
+            ...errors("UNAUTHORIZED", "INTERNAL_ERROR"),
+          },
+        },
+        post: {
+          summary: "Register an opted-in browser device",
+          description:
+            "Validates the HTTPS push service host and encrypts the endpoint and browser keys. Re-registering the same owned endpoint retains its ID.",
+          security: sessionSecurity,
+          parameters: [csrf],
+          requestBody: body("PushSubscriptionCreate"),
+          responses: {
+            201: response("Owned device ID", "PushSubscription"),
+            503: response(
+              "Push transport unavailable or owner work busy",
+              "Error",
+            ),
+            ...errors(
+              ...jsonErrors,
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "PUSH_SUBSCRIPTION_CONFLICT",
+              "INTERNAL_ERROR",
+            ),
+          },
+        },
+      },
+      "/push-subscriptions/{id}": {
+        parameters: [resourceId],
+        delete: {
+          summary: "Revoke one owned browser device",
+          security: sessionSecurity,
+          parameters: [csrf],
+          responses: {
+            204: response("Device revoked"),
+            ...errors(
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "UNAUTHORIZED",
+              "FORBIDDEN",
+              "NOT_FOUND",
+              "AUTOMATION_BUSY",
+              "INTERNAL_ERROR",
             ),
           },
         },
@@ -521,6 +578,7 @@ export function generateOpenApi() {
         Object.entries({
           ...schemas,
           ...recurrenceSchemas,
+          ...pushSchemas,
           Csrf: csrfSchema,
           Login: loginSchema,
           LoginResult: loginResultSchema,

@@ -21,7 +21,7 @@ export async function addSubscription(
 export async function addDueJob(
   pool: Pool,
   fixture: OwnerFixture,
-  task = fixture.grandchild,
+  task: string = fixture.grandchild,
   offset = 15,
   historical = false,
 ) {

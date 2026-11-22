@@ -1,6 +1,9 @@
 import "server-only";
 import { closePool, getPool } from "../src/server/db/pool.ts";
 import { generateOccurrences } from "../src/server/recurrence/generation.ts";
+import { readPushConfig } from "../src/server/push/config.ts";
+import { prepareDeadlinePush } from "../src/server/push/deadline.ts";
+import { createWebPushTransport } from "../src/server/push/transport.ts";
 import { localAccountMailBatch } from "./local-account-mail.ts";
 import { runWorker } from "./loop.ts";
 
@@ -14,9 +17,20 @@ try {
   const once = args.length === 1 && args[0] === "--once";
   if (args.length && !once) throw new Error("Expected --once or no arguments");
   const accountMail = localAccountMailBatch();
+  const push = readPushConfig();
   await runWorker(await getPool(), stopping.signal, {
     accountMail,
-    automation: { generate: generateOccurrences },
+    automation: {
+      generate: generateOccurrences,
+      ...(push
+        ? {
+            push: {
+              prepare: prepareDeadlinePush,
+              transport: createWebPushTransport(push),
+            },
+          }
+        : {}),
+    },
     once,
   });
 } catch {

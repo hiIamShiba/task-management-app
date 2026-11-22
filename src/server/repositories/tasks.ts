@@ -14,6 +14,11 @@ import { ApiError } from "../api/errors.ts";
 import type { Calendar } from "../ports.ts";
 import { calendar } from "../calendar.ts";
 import { resolveDeadline } from "../services/deadlines.ts";
+import {
+  planTaskReminders,
+  replaceTaskReminders,
+  resolveReminderOffsets,
+} from "../services/reminders.ts";
 
 type Queryable = Pool | PoolClient;
 type TaskRow = Omit<
@@ -34,7 +39,7 @@ const columns = `id, list_id, parent_task_id, title, description, priority, stat
   due_date::text, to_char(due_time, 'HH24:MI') AS due_time, due_timezone, due_at_utc,
   CASE WHEN due_date IS NOT NULL AND due_time IS NULL THEN
     COALESCE(scheduled_timezone, (SELECT timezone FROM app.users WHERE id = tasks.user_id)) END AS calendar_zone,
-  completed_at, version, created_at, updated_at`;
+  completed_at, reminder_offsets_minutes, version, created_at, updated_at`;
 const cursorTime = `to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 function toTask({ calendar_zone, ...row }: TaskRow, adapter: Calendar): Task {
   const instant = row.due_at_utc?.toISOString() ?? null;
@@ -360,14 +365,18 @@ export async function insertOwnedTask(
         due_at_utc: input.due_time ? occurrence.boundary : null,
       }
     : await resolveDeadline(db, ownerId, input, adapter);
+  const offsets = resolveReminderOffsets(
+    input.reminder_offsets_minutes,
+    deadline.due_time,
+  );
   const {
     rows: [row],
   } = await db.query<TaskRow>(
     `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at,
       due_date, due_time, due_timezone, due_at_utc, parent_task_id,
-      series_id, scheduled_local_date, scheduled_timezone, scheduled_due_boundary_utc)
+      series_id, scheduled_local_date, scheduled_timezone, scheduled_due_boundary_utc, reminder_offsets_minutes)
      VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'medium'), COALESCE($7, 'todo'),
-       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING ${columns}`,
     [
       randomUUID(),
@@ -386,8 +395,11 @@ export async function insertOwnedTask(
       occurrence?.date ?? null,
       occurrence?.timezone ?? null,
       occurrence ? new Date(occurrence.boundary) : null,
+      offsets,
     ],
   );
+  if (offsets.length && row.status !== "completed")
+    await planTaskReminders(db, ownerId, row.id);
   return toTask(row, adapter);
 }
 
@@ -409,6 +421,11 @@ export async function editOwnedTask(
   );
   const listId = patch.list_id ?? current.list_id;
   const status = patch.status ?? current.status;
+  const offsets = resolveReminderOffsets(
+    patch.reminder_offsets_minutes,
+    deadline.due_time,
+    current.reminder_offsets_minutes,
+  );
   const completeDescendants = patch.status === "completed";
   if (listId !== current.list_id || completeDescendants) {
     // Update descendants in the same transaction and keep both ends of the composite FK consistent.
@@ -433,7 +450,7 @@ export async function editOwnedTask(
        due_date = $8, due_time = $9, due_timezone = $10,
        due_at_utc = CASE WHEN (due_date, due_time, due_timezone) IS DISTINCT FROM ($8::date, $9::time, $10::text)
          THEN $11::timestamptz ELSE due_at_utc END,
-       parent_task_id = $12,
+       parent_task_id = $12, reminder_offsets_minutes = $13,
        completed_at = CASE WHEN $7 = 'completed' THEN COALESCE(completed_at, transaction_timestamp()) END
      WHERE user_id = $1 AND id = $2 RETURNING ${columns}`,
     [
@@ -451,7 +468,18 @@ export async function editOwnedTask(
       patch.parent_task_id === undefined
         ? current.parent_task_id
         : patch.parent_task_id,
+      offsets,
     ],
   );
+  if (
+    status !== "completed" &&
+    (offsets.length || current.reminder_offsets_minutes.length) &&
+    (current.status === "completed" ||
+      current.due_date !== deadline.due_date ||
+      current.due_time !== deadline.due_time ||
+      current.due_timezone !== deadline.due_timezone ||
+      current.reminder_offsets_minutes.join() !== offsets.join())
+  )
+    await replaceTaskReminders(db, ownerId, row.id);
   return toTask(row, adapter);
 }

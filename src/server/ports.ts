@@ -25,6 +25,12 @@ export interface Mail {
 export type PushContent = {
   messageKey: string;
   parameters: Record<string, string>;
+  notification?: {
+    title: string;
+    body: string;
+    path: string;
+    expiresAt: string;
+  };
 };
 export type PushMessage = PushContent & {
   subscriptionId: string;

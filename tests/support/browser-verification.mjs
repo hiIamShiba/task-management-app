@@ -5,6 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import webPush from "web-push";
 import { createDisposableDatabase } from "./disposable-database.mjs";
 
 const database = await createDisposableDatabase({
@@ -14,6 +15,7 @@ const database = await createDisposableDatabase({
 let captureDirectory;
 try {
   captureDirectory = await mkdtemp(join(tmpdir(), "task-app-mail-"));
+  const vapid = webPush.generateVAPIDKeys();
   const executable = fileURLToPath(
     new URL("../../node_modules/@playwright/test/cli.js", import.meta.url),
   );
@@ -28,6 +30,13 @@ try {
         AUTH_SECRET: randomBytes(32).toString("hex"),
         MAIL_OUTBOX_KEY: randomBytes(32).toString("hex"),
         MAIL_CAPTURE_DIR: captureDirectory,
+        PUSH_VAPID_PUBLIC_KEY: vapid.publicKey,
+        PUSH_VAPID_PRIVATE_KEY: vapid.privateKey,
+        PUSH_VAPID_SUBJECT: "mailto:push-test@example.test",
+        PUSH_ENCRYPTION_KEYS: JSON.stringify({
+          1: randomBytes(32).toString("hex"),
+        }),
+        PUSH_ENCRYPTION_VERSION: "1",
         AUTH_CLIENT_IP_HEADER: "x-task-test-peer",
         NODE_ENV: "production",
         TASK_APP_LOCAL: "1",

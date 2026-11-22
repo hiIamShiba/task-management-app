@@ -183,6 +183,7 @@ export async function recordHandoff(
     await client.query(
       `UPDATE app.push_subscriptions SET
          revoked_at = CASE WHEN $3 = 'revoked' THEN statement_timestamp() ELSE revoked_at END,
+         encrypted_subscription = CASE WHEN $3 = 'revoked' THEN NULL ELSE encrypted_subscription END,
          last_used_at = CASE WHEN $3 = 'accepted' THEN statement_timestamp() ELSE last_used_at END
        WHERE id = $1 AND user_id = $2`,
       [handoff.subscription_id, claim.user_id, outcome],

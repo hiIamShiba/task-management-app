@@ -179,6 +179,17 @@
   gap: 0.75rem;
 }
 
+.browser-push {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  margin-block-start: 1rem;
+}
+
+.browser-push h2 {
+  font-weight: 650;
+}
+
 .workspace-logout {
   display: grid;
   justify-items: end;

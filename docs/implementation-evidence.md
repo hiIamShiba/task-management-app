@@ -352,3 +352,25 @@ Monthly and weekly rules share the same queue, batch limit, series revisions, an
 To review, open **Add recurring task**, choose **Monthly**, select 29, 30, and 31, and use 28 February 2027 as the start. Open the policy dialog and cancel once to verify the draft stays open. Choose **Use the last day of the month** to preview one February date. After saving, edit the series and change the day selection to see the confirmation again.
 
 Automated checks cover AT-14 and the UAT-15–19 scenarios. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json), [calendar tests](../tests/unit/monthly-recurrence.test.ts), [database tests](../tests/integration/recurrence-generation.test.ts), [browser tests](../tests/e2e/recurrence.spec.ts)
+
+## M14 — Deadline reminders and browser push
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m14-deadline-reminders` starts from M13 commit `66e7a98`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M14 deadline reminders and browser push$"`.
+
+Timed tasks, subtasks, and recurring templates accept at-due and five lead-time options. The planner skips past fire times. Clearing a deadline clears its selections, and changing timing or offsets replaces the old revision. Completion cancels work in the same transaction for the selected task and its descendants. Reopening replans the selected task. [API contract](openapi.json), [database schema](../database/schema.md)
+
+Settings requests permission only after consent. The app stores device credentials in versioned authenticated ciphertext and erases it when the device is revoked. The worker records individual device outcomes, rejects unsafe endpoints and redirects, and sends the task title, localized due time, and authenticated task link. [Worker configuration and rotation](../workers/README.md#deadline-push)
+
+The closed-tab Chromium test used a synthetic push through the browser's service-worker protocol. After closing the app tab, it observed the notification, exercised the click handler, and verified the task link preserves its destination through sign-in. Local live delivery requires Web Push credentials. Live provider and supported-device checks remain in M17.
+
+| Verification               | Result                                                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                 |
+| `npm run test:unit`        | 38 passed, including endpoint restrictions, ciphertext integrity, and HTTPS redirect rejection.                                                          |
+| `npm run test:integration` | 103 passed on disposable PostgreSQL databases. Eight M14 cases covered rescheduling, rollback, expiry, device outcomes, key rotation, and handoff races. |
+| `npm run test:e2e`         | Production Webpack build and 94 Chromium tests passed. Two viewport variants of the desktop closed-tab case were skipped.                                |
+| `npm run db:migrate`       | Applied one migration to the loopback development database.                                                                                              |
+
+To review, open a task, enter a date and time, and select the 30-minute, 1-hour, and 2-hour options. Save, reopen the task, and clear its time to confirm the offsets are removed. With Web Push configured, open **Settings**, opt in on the current device, and use **Disable notifications on this device** to revoke it.
+
+Automated coverage maps to AT-04, AT-06, AT-12, the reminder portions of AT-05/07, and the UAT-05/06/11/25 scenarios. M15 covers digest exclusion for completed tasks. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json), [transport tests](../tests/unit/push.test.ts), [database tests](../tests/integration/reminder-jobs.test.ts), [browser tests](../tests/e2e/reminders.spec.ts)

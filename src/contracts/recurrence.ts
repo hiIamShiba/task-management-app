@@ -9,6 +9,7 @@ import {
   descriptionSchema,
   idSchema,
   prioritySchema,
+  reminderOffsetsSchema,
   taskSchema,
   timeSchema,
   timezoneSchema,
@@ -64,6 +65,7 @@ const content = {
 const templateSchema = z.strictObject({
   ...content,
   due_time: timeSchema.nullable().optional(),
+  reminder_offsets_minutes: reminderOffsetsSchema.optional(),
 });
 const subtasksSchema = z
   .array(
@@ -120,6 +122,7 @@ export const recurrenceSeriesSchema = z.strictObject({
     description: descriptionSchema,
     priority: prioritySchema,
     due_time: timeSchema.nullable(),
+    reminder_offsets_minutes: reminderOffsetsSchema,
   }),
   template_subtasks: subtasksSchema,
   start_date: scheduleDate,

@@ -28,6 +28,7 @@ import { TaskSubtasks } from "./task-subtasks";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
 import { RecurrenceEditor } from "./recurrence-editor";
+import { ReminderFields } from "./reminder-fields";
 
 function taskFields(task: Task) {
   return {
@@ -38,6 +39,7 @@ function taskFields(task: Task) {
     status: task.status,
     due_date: task.due_date ?? "",
     due_time: task.due_time ?? "",
+    reminders: task.reminder_offsets_minutes,
   };
 }
 
@@ -73,6 +75,7 @@ export function TaskDetailsEditor({
   const [base, setBase] = useState(details);
   const [draft, setDraft] = useState(() => taskFields(details.task));
   const [tried, setTried] = useState(false);
+  const [remindersCleared, setRemindersCleared] = useState(false);
   const [subtaskNotice, setSubtaskNotice] = useState<MessageKey>();
   const [dialog, setDialog] = useState<
     | { kind: "discard"; target?: string }
@@ -89,6 +92,9 @@ export function TaskDetailsEditor({
       : {}),
     ...(current.due_time !== draft.due_time
       ? { due_time: draft.due_time || null }
+      : {}),
+    ...(current.reminders.join() !== draft.reminders.join()
+      ? { reminder_offsets_minutes: draft.reminders }
       : {}),
     ...(current.title !== draft.title ? { title: draft.title } : {}),
     ...(current.description !== draft.description
@@ -429,13 +435,16 @@ export function TaskDetailsEditor({
                   max="9999-12-31"
                   value={draft.due_date}
                   disabled={pending}
-                  onChange={({ target }) =>
+                  onChange={({ target }) => {
+                    if (!target.value && draft.reminders.length)
+                      setRemindersCleared(true);
                     setDraft({
                       ...draft,
                       due_date: target.value,
                       due_time: target.value ? draft.due_time : "",
-                    })
-                  }
+                      reminders: target.value ? draft.reminders : [],
+                    });
+                  }}
                 />
               )}
             </Field>
@@ -450,13 +459,30 @@ export function TaskDetailsEditor({
                   step={60}
                   value={draft.due_time}
                   disabled={pending || !draft.due_date}
-                  onChange={({ target }) =>
-                    setDraft({ ...draft, due_time: target.value })
-                  }
+                  onChange={({ target }) => {
+                    if (!target.value && draft.reminders.length)
+                      setRemindersCleared(true);
+                    setDraft({
+                      ...draft,
+                      due_time: target.value,
+                      reminders: target.value ? draft.reminders : [],
+                    });
+                  }}
                 />
               )}
             </Field>
           </div>
+          <ReminderFields
+            available={Boolean(draft.due_date && draft.due_time)}
+            offsets={draft.reminders}
+            disabled={pending}
+            cleared={remindersCleared}
+            invalid={Boolean(fields.reminder_offsets_minutes)}
+            onChange={(reminders) => {
+              setRemindersCleared(false);
+              setDraft({ ...draft, reminders });
+            }}
+          />
           {draft.due_date && (
             <p className="muted">
               {t("task.deadlineZone", {

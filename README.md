@@ -21,6 +21,8 @@ Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell
 
 Run `npm run worker:run` in a second terminal to generate weekly and monthly occurrences and capture account mail locally. To test account recovery, choose **Forgot password?** on the login page and open the reset link in the matching JSON capture under `.local-mail/`. [Worker commands and recovery](workers/README.md)
 
+Timed tasks can schedule browser reminders. Configure Web Push for the app and worker, then enable notifications from **Settings** on the device that should receive them. [Web Push configuration](workers/README.md#deadline-push)
+
 ## Verification
 
 ```sh

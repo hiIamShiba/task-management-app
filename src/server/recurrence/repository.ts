@@ -6,7 +6,7 @@ import {
   type RecurrenceCreate,
   type RecurrenceSeries,
 } from "../../contracts/recurrence.ts";
-import type { Task } from "../../contracts/resources.ts";
+import type { ReminderOffset, Task } from "../../contracts/resources.ts";
 import type { RecurrenceRule } from "../../recurrence/calendar.ts";
 import type { MissingDayPolicy } from "../../recurrence/monthly.ts";
 import { ApiError } from "../api/errors.ts";
@@ -18,6 +18,7 @@ export type SeriesRow = {
   template_description: string | null;
   template_priority: Task["priority"];
   template_due_time: string | null;
+  template_reminder_offsets: ReminderOffset[];
   timezone: string;
   rule: RecurrenceRule;
   start_date: string;
@@ -57,7 +58,7 @@ export async function findSeries(
     }
   >(
     `SELECT id, list_id, template_title, template_description, template_priority,
-       to_char(template_due_time, 'HH24:MI') AS template_due_time, timezone,
+       to_char(template_due_time, 'HH24:MI') AS template_due_time, template_reminder_offsets, timezone,
        frequency, interval_weeks, weekdays, month_days, missing_day_policy, start_date::text,
        last_generated_slot::text, last_generated_due_boundary_utc, schedule_revision, version
      FROM app.recurrence_series
@@ -122,6 +123,7 @@ export async function readSeries(
       description: row.template_description,
       priority: row.template_priority,
       due_time: row.template_due_time,
+      reminder_offsets_minutes: row.template_reminder_offsets,
     },
     template_subtasks: rows.map((item) => ({
       title: item.title,

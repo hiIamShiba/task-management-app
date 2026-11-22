@@ -48,6 +48,7 @@ export async function reserveOccurrence(
       description: series.template_description,
       priority: series.template_priority,
       due_time: series.template_due_time,
+      reminder_offsets_minutes: series.template_reminder_offsets,
     },
     calendar,
     null,

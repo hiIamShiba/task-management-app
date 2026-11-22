@@ -15,6 +15,7 @@ import {
   recurrenceCreateSchema,
   recurrencePatchSchema,
 } from "../../contracts/recurrence.ts";
+import { pushSubscriptionSchema } from "../../contracts/push.ts";
 import { loadSession, requireSessionCsrf } from "../auth/accounts.ts";
 import { readAuthConfig } from "../auth/config.ts";
 import { authenticateRequest, requireOrigin } from "../auth/request-session.ts";
@@ -22,6 +23,7 @@ import { getPool } from "../db/pool.ts";
 import { createListService } from "../services/lists.ts";
 import { createTaskService } from "../services/tasks.ts";
 import { createRecurrenceService } from "../services/recurrence.ts";
+import { createPushSubscriptionService } from "../services/push-subscriptions.ts";
 import { systemClock } from "../ports.ts";
 import { parseJson, requireEmptyBody } from "./body.ts";
 import { ApiError } from "./errors.ts";
@@ -68,6 +70,7 @@ export function createResourceHandlers(
       lists: createListService(pool, authorize),
       tasks: createTaskService(pool, authorize, undefined, undefined, clock),
       recurrence: createRecurrenceService(pool, authorize),
+      push: createPushSubscriptionService(pool, authorize),
     };
   }
 
@@ -105,6 +108,23 @@ export function createResourceHandlers(
   }
 
   return {
+    pushSubscriptions: collection(false, async (_, { push, owner }) =>
+      jsonResponse(await push.list(owner)),
+    ),
+    subscribePush: collection(true, async (request, { push, owner }) =>
+      jsonResponse(
+        await push.subscribe(
+          owner,
+          await parseJson(request, pushSubscriptionSchema),
+        ),
+        201,
+      ),
+    ),
+    revokePush: item(true, async (request, { push, owner }, id) => {
+      await requireEmptyBody(request);
+      await push.revoke(owner, id);
+      return new Response(null, { status: 204 });
+    }),
     createSeries: collection(true, async (request, { recurrence, owner }) => {
       const result = await recurrence.create(
         owner,

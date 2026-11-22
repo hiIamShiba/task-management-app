@@ -1,5 +1,7 @@
 {
   "en": {
+    "notifications.disablePush": "Disable notifications on this device",
+    "notifications.subscribed": "This device is subscribed to browser notifications.",
     "task.overdue": "Overdue",
     "task.deadlineZone": "Deadline timezone: {timezone}",
     "list.created": "List created.",
@@ -53,6 +55,8 @@
     "search.invalidFilters": "Some filters are invalid. Update or clear the filters to see results."
   },
   "vi": {
+    "notifications.disablePush": "Tắt thông báo trên thiết bị này",
+    "notifications.subscribed": "Thiết bị này đã đăng ký nhận thông báo trên trình duyệt.",
     "task.overdue": "Quá hạn",
     "task.deadlineZone": "Múi giờ của hạn chót: {timezone}",
     "list.created": "Đã tạo danh sách.",

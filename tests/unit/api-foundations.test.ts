@@ -263,6 +263,8 @@ describe("concurrency and pagination contracts", () => {
       "/recurrence-series",
       "/recurrence-series/{id}",
       "/tasks/{id}/subtasks",
+      "/push-subscriptions",
+      "/push-subscriptions/{id}",
       "/auth/csrf",
       "/auth/register",
       "/auth/login",

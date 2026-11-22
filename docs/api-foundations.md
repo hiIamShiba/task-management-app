@@ -22,11 +22,11 @@ Login limits are 10 failures per normalized address and 30 per peer IP in a 15-m
 
 - `GET /lists` returns owned lists in `{items}` with Inbox first. `POST /lists` accepts `{name}` and returns the created list and its ETag. `GET /lists/{id}` returns the list's current `task_count` and ETag. With that version, `PATCH` renames the list and `DELETE` returns 204 after the cascade and audit commit. The protected Inbox rejects rename and deletion with `409 SYSTEM_LIST_PROTECTED`. Clients localize its name using `is_system`.
 - `GET /tasks` discovers tasks across the owner's lists. Scope to Inbox with `view=inbox`, to a custom list with `list_id`, or to a planning view with `view=today|upcoming|completed`. Planning views also accept an owned `list_id`. Dated tasks remain in their lists.
-- `POST /tasks` requires `title`. Writable fields are `title`, `description`, `list_id`, `priority`, `status`, `due_date`, `due_time`, and `due_timezone`. The server defaults to Inbox, medium, and to do. Titles and list names trim to 1–200 Unicode code points. Descriptions allow up to 10,000 code points. The session supplies ownership and the server supplies completion timestamps.
+- `POST /tasks` requires `title`. Writable fields include `description`, `list_id`, `priority`, `status`, the deadline fields, and `reminder_offsets_minutes`. The server defaults to Inbox, medium, and to do. Titles and list names trim to 1–200 Unicode code points. Descriptions allow up to 10,000 code points. The session supplies ownership and the server supplies completion timestamps.
 - `GET /tasks/{id}` returns `{task,task_count,subtasks:{items,next_cursor}}` and the task ETag. Occurrences also include `recurrence:{series_id,active,timezone}`. The count includes the selected task and every descendant. Each subtask page contains direct children in newest-first order. Send `subtask_cursor` to continue and open a child by ID to see its children.
 - `POST /tasks/{id}/subtasks` requires a title and accepts description, priority and deadline fields. The child inherits its parent's list and owner and starts to do. The response is 201 with the created task and its ETag.
 - `PATCH /tasks/{id}` takes a nonempty subset of the creation fields and optional `parent_task_id`. Omitted fields keep their values. An explicit null clears the description or detaches a task, depending on the field. A new parent must be in the resulting list, outside the selected subtree, and owned by the caller. Occurrences stay at the root of their series list. Other root tasks can move with their subtree. Completing a task completes all unfinished descendants with one transaction timestamp. Reopening affects only the selected task. `DELETE` returns 204 after the owned subtree and audit commit.
-- Task insertions, moves, and removals advance the affected list versions. Hierarchy membership changes also advance the affected ancestors' task versions. Refresh the count and require a new confirmation after a deletion conflict. Completion and deletion call the cancellation hook for affected tasks in the same transaction. Task job delivery arrives in later milestones.
+- Task insertions, moves, and removals advance the affected list versions. Hierarchy membership changes also advance the affected ancestors' task versions. Refresh the count and require a new confirmation after a deletion conflict. Completion and deletion cancel work for affected tasks in the same transaction.
 
 ## Planning and discovery
 
@@ -45,6 +45,14 @@ Send a calendar date as `YYYY-MM-DD` and an optional local time as `HH:mm`. A ti
 On PATCH, changing the wall date or time keeps the recorded zone. When an occurrence gets its first timed deadline, it defaults to the series zone. A timed edit with `due_timezone: null` selects the current profile zone. Clearing the time keeps the date. Clearing the date also clears its time, zone, and instant.
 
 Task responses include `due_boundary_utc`, the instant at which an unfinished task becomes overdue. It is null for undated tasks. A date-only deadline ends at the start of the next date in the applicable zone. Occurrences use their series zone and standalone tasks use the current profile zone. A timed deadline ends at its recorded instant.
+
+## Deadline reminders and browser devices
+
+Set `reminder_offsets_minutes` to any unique combination of 0, 15, 30, 60, 120, and 1440 minutes. A nonempty selection requires a date and time. Clearing the date or time clears the selection and cancels old jobs. Changing a deadline or its offsets replaces the old revision. Reopening schedules only future fire times for the selected task. The API returns the saved selections even when a fire time has passed. A recurring template accepts the same offsets for newly generated occurrences.
+
+`GET /push-subscriptions` returns the owner’s active device IDs and `application_server_key`, which is null when Web Push is unavailable. The browser requests permission from an explicit user action before it subscribes. `POST /push-subscriptions` accepts `{endpoint,keys:{p256dh,auth}}` and returns 201 with the owned ID. POST and DELETE require session CSRF protection. Re-registering an owned endpoint preserves its ID. An endpoint already bound to another account yields 409. `DELETE /push-subscriptions/{id}` revokes the device and erases the stored endpoint and key material.
+
+Push carries the task title, localized due time, and a link to the authenticated task page. Device and job status records represent provider outcomes. [OpenAPI contract](openapi.json), [worker operations](../workers/README.md#deadline-push)
 
 ## Recurring series
 

@@ -7,6 +7,7 @@ export const errorDefinitions = {
   FORBIDDEN: [403, "error.forbidden"],
   NOT_FOUND: [404, "error.notFound"],
   VERSION_CONFLICT: [409, "error.versionConflict"],
+  PUSH_SUBSCRIPTION_CONFLICT: [409, "notifications.subscriptionConflict"],
   SYSTEM_LIST_PROTECTED: [409, "error.systemListProtected"],
   PAYLOAD_TOO_LARGE: [413, "error.requestTooLarge"],
   UNSUPPORTED_MEDIA_TYPE: [415, "error.unsupportedMediaType"],
@@ -16,6 +17,7 @@ export const errorDefinitions = {
   RATE_LIMITED: [429, "error.rateLimited"],
   INTERNAL_ERROR: [500, "error.generic"],
   AUTOMATION_BUSY: [503, "error.automationBusy"],
+  PUSH_UNAVAILABLE: [503, "notifications.pushUnavailable"],
   MAIL_UNAVAILABLE: [503, "auth.mailUnavailable"],
 } as const;
 

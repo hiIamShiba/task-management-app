@@ -10,6 +10,16 @@ The bundled adapter requires loopback HTTP and a loopback database. It writes on
 
 The dispatcher leases one due job at a time, calls the adapter outside the database transaction, and records the outcome. A provider has up to ten seconds to respond. Explicit temporary failures retry after one minute and then five minutes, within the original expiry. A rejection or exhausted retry becomes `failed`. An exception, timed-out call, or interrupted lease becomes `unknown` and ends automatic attempts. An account job expires after 24 hours and a reset job expires with its token after 30 minutes. Terminal transitions in PostgreSQL purge the encrypted payload. An accepted state records acceptance by the configured adapter.
 
+## Deadline push
+
+Set the same Web Push configuration on the app and worker. Generate a VAPID key pair with `npx --no-install web-push generate-vapid-keys`. Set `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY`, and `PUSH_VAPID_SUBJECT` to the public key, private key, and a `mailto:` or HTTPS contact. Set `PUSH_ENCRYPTION_KEYS` to a JSON object mapping key versions to distinct 32-byte hex secrets. `PUSH_ENCRYPTION_VERSION` selects the key used for writes. The app exposes only the public VAPID key to browsers. Leaving the Web Push settings empty keeps device enrollment unavailable.
+
+For encryption key rotation, add the new key to the keyring and set its version active in both processes. Run `npm run push:rotate-keys` while both versions are available. A second run should report zero. Retire the old key after all active subscriptions use the new version. VAPID is separate from subscription encryption. Browsers bind subscriptions to the VAPID public key and must re-enroll when it changes.
+
+The worker encrypts push messages for the browser and connects directly to an allowed provider over HTTPS. It validates resolved addresses before dialing and rejects redirects. Provider acceptance is recorded per device. A provider can accept a message before the worker records the result. The worker marks that ambiguous outcome as unknown and suppresses retries to the affected device.
+
+Reminders with a lead time expire at their deadline. At-due reminders have a five-second handoff window to allow for worker polling. The worker skips already-past fire times during scheduling and revalidates the task revision and completion state when it dispatches. Test runs use local fake transports and Chromium's service-worker protocol. M17 verifies live delivery on supported browsers. [Implementation evidence](../docs/implementation-evidence.md)
+
 ## Supervision
 
 Run the worker independently of the web process under a supervisor that restarts on failure. Give shutdown time to finish its in-flight provider request and PostgreSQL writes. On SIGINT or SIGTERM it stops claiming work, finishes the current attempt, and closes its pool. It logs `WORKER_STARTED`, a `WORKER_HEARTBEAT` every 30 seconds, and `WORKER_STOPPED`. A fatal worker error exits nonzero. Use direct or session-pooled PostgreSQL connections that preserve backend identity across transactions. Apply migrations before starting the new web and worker versions.

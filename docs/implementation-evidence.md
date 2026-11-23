@@ -407,3 +407,15 @@ Added liveness (`/api/health`) and readiness (`/api/ready`) endpoints, a product
 | `npm run test:integration`               | 110 passed across 12 suites on disposable PostgreSQL 18 databases.                                                                                                                               |
 | `npm run ops:restore-drill`              | Passed: 11 fresh migrations (126 ms), `pg_dump` 77,577 bytes (179 ms), empty DB `psql` restore (370 ms), worker lease recovery (81 ms), zero resurrection of deleted list.                       |
 | `npm run build` + `npm run smoke:deploy` | Passed all 6 post-deploy checks against local production server (`/api/health`, `/api/ready`, CSRF cookie attributes, `/api/v1/me` 401, `/app/today` login redirect, `/push-worker.js` headers). |
+
+## M18 — Owner UAT and release preparation
+
+Prepared on 24 November 2026 in Asia/Saigon on `codex/m18-owner-uat-release` from M17 commit `057e446`. Owner UAT sign-off, live external provider confirmation, and production release authorization remain pending before marking MVP v1 complete.
+
+Added an idempotent, secret-free UAT fixture seeder (`npm run uat:seed` in [scripts/seed-uat.ts](../scripts/seed-uat.ts)), an integration test verifying the seeder on disposable PostgreSQL ([uat-seed.test.ts](../tests/integration/uat-seed.test.ts)), the complete [Owner UAT Execution Guide (UAT-01–26 + AT-02/05/08/10)](m18-owner-uat-checklist.md), and the [MVP v1.0.0 Release Notes & Handover Package](m18-release-notes.md).
+
+| Verification               | Result on Windows, Node 24.11.0, PostgreSQL 18                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Passed lint, route types, TypeScript, handoff validation, OpenAPI consistency, and formatting.        |
+| `npm run test:unit`        | 43 passed (8 suites).                                                                                 |
+| `npm run test:integration` | 111 passed across 13 suites on disposable PostgreSQL 18 databases, including the M18 UAT seeder test. |

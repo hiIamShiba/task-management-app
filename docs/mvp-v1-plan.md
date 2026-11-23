@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **24 November 2026**. **M00–M16 are complete** (native Safari support and VoiceOver verification deferred). **M17 local deployment preparation and backup/restore drill are complete**; live staging/provider verification awaits owner service selection and deployment authorization. M18 is next.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **24 November 2026**. **M00–M16 are complete** (native Safari support and VoiceOver verification deferred). **M17 local deployment preparation/restore drill and M18 UAT/release handover preparation are complete**; live staging/provider verification, owner UAT sign-off, and production release authorization remain pending before marking MVP v1 complete.
 
 ## Baseline and authority
 
@@ -27,27 +27,27 @@ Current verification covers bilingual accounts, personal lists, task editing, ne
 
 Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M17.
 
-| ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size                                             |
-| --- | ---------------------------------------------------------------- | ------------------ | ------------------ | ------------------------------------------------ |
-| M00 | Approved preparation and setup committed                         | —                  | Preparation        | Complete                                         |
-| M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete                                         |
-| M02 | Database, API, ownership, and test foundations                   | M01                | A                  | Complete                                         |
-| M03 | Bilingual responsive application shell                           | M02                | A                  | Complete                                         |
-| M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | Complete                                         |
-| M05 | Password recovery and durable account email                      | M04                | A                  | Complete                                         |
-| M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | Complete                                         |
-| M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | Complete                                         |
-| M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | Complete                                         |
-| M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | Complete                                         |
-| M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | Complete                                         |
-| M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | Complete                                         |
-| M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | Complete                                         |
-| M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete                                         |
-| M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | Complete                                         |
-| M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | Complete                                         |
-| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | Complete                                         |
-| M17 | Deployment candidate and operational recovery                    | M16                | D                  | Local prep complete (staging pending owner auth) |
-| M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | M                                                |
+| ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size                                                 |
+| --- | ---------------------------------------------------------------- | ------------------ | ------------------ | ---------------------------------------------------- |
+| M00 | Approved preparation and setup committed                         | —                  | Preparation        | Complete                                             |
+| M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete                                             |
+| M02 | Database, API, ownership, and test foundations                   | M01                | A                  | Complete                                             |
+| M03 | Bilingual responsive application shell                           | M02                | A                  | Complete                                             |
+| M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | Complete                                             |
+| M05 | Password recovery and durable account email                      | M04                | A                  | Complete                                             |
+| M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | Complete                                             |
+| M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | Complete                                             |
+| M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | Complete                                             |
+| M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | Complete                                             |
+| M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | Complete                                             |
+| M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | Complete                                             |
+| M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | Complete                                             |
+| M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete                                             |
+| M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | Complete                                             |
+| M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | Complete                                             |
+| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | Complete                                             |
+| M17 | Deployment candidate and operational recovery                    | M16                | D                  | Local prep complete (staging pending owner auth)     |
+| M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | UAT/release prep complete (owner UAT & auth pending) |
 
 The critical path is reliable build → persistence/auth/core tasks → verified time semantics and deletion → worker protocol → recurrence/reminders/digest → system verification → operational candidate → UAT/release. M07 proves calendar behavior before automation; M11 proves dispatch/deletion behavior before automation acceptance.
 

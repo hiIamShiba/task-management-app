@@ -35,7 +35,8 @@
     "api:check": "node scripts/openapi.ts --check",
     "smoke:deploy": "node --env-file-if-exists=.env scripts/smoke-deploy.mjs",
     "ops:status": "node --env-file-if-exists=.env scripts/ops-status.mjs",
-    "ops:restore-drill": "node --conditions=react-server --env-file-if-exists=.env scripts/backup-restore-drill.ts"
+    "ops:restore-drill": "node --conditions=react-server --env-file-if-exists=.env scripts/backup-restore-drill.ts",
+    "uat:seed": "node --conditions=react-server --env-file-if-exists=.env scripts/seed-uat.ts"
   },
   "dependencies": {
     "next": "16.4.6",

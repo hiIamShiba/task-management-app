@@ -329,6 +329,8 @@ export function TaskBoard({
               <Link
                 href={`/app/tasks/${task.id}`}
                 prefetch={false}
+                tabIndex={0}
+                onClick={(event) => event.currentTarget.focus()}
                 onNavigate={(event) => {
                   event.preventDefault();
                   if (!detailsRequest.pending && !navigating) openTask(task.id);

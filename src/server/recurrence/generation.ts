@@ -6,6 +6,8 @@ import { insertOwnedTask } from "../repositories/tasks.ts";
 import { findSeries, type SeriesRow } from "./repository.ts";
 import type { AutomationHandlers } from "../automation/worker.ts";
 
+const catchUpBatchMs = 500;
+
 export function scheduledBoundary(series: SeriesRow, date: string) {
   const boundary = series.template_due_time
     ? calendar.resolve(date, series.template_due_time, series.timezone)
@@ -96,6 +98,7 @@ export async function saveCursor(
 export const generateOccurrences: NonNullable<
   AutomationHandlers["generate"]
 > = async (db, { ownerId, seriesId, revision, limit }) => {
+  const stopAt = performance.now() + catchUpBatchMs;
   const series = await findSeries(db, ownerId, seriesId);
   let date = series.last_generated_slot;
   let boundary = series.last_generated_due_boundary_utc;
@@ -107,6 +110,8 @@ export const generateOccurrences: NonNullable<
   const nextDate = recurrenceCalendar(series.start_date, series.rule);
   let nextEvaluation: Date | null = boundary;
   for (let count = 0; count < limit && boundary <= now; count += 1) {
+    // Finish one slot before yielding, so slow batches still advance the cursor.
+    if (count > 0 && performance.now() >= stopAt) break;
     const next = nextDate(date);
     const nextBoundary = next && scheduledBoundary(series, next);
     if (!next || !nextBoundary) {

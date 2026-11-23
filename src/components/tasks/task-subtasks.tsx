@@ -116,8 +116,10 @@ export function TaskSubtasks({
                     : "task.completeNamed",
                   { title: task.title },
                 )}
-                onClick={() => {
-                  if (!busy) onToggle(task);
+                onClick={(event) => {
+                  if (busy) return;
+                  event.currentTarget.focus();
+                  onToggle(task);
                 }}
               >
                 {t(

@@ -69,17 +69,15 @@ for (const locale of ["vi", "en"] as const) {
     await creation.getByRole("checkbox", { name: t["weekday.monday"] }).check();
     const preview = creation.locator("time");
     await expect(preview).toHaveCount(5);
-    expect(
-      await preview.evaluateAll((dates) =>
-        dates.map((date) => date.getAttribute("datetime")),
-      ),
-    ).toEqual([
+    const dates = [
       "2099-01-05",
       "2099-01-07",
       "2099-01-19",
       "2099-01-21",
       "2099-02-02",
-    ]);
+    ];
+    for (const [index, date] of dates.entries())
+      await expect(preview.nth(index)).toHaveAttribute("datetime", date);
     await creation.getByRole("button", { name: t["task.addSubtask"] }).click();
     await creation.getByLabel(t["task.subtaskTitle"]).fill("Read draft");
     await creation.getByRole("button", { name: t["common.save"] }).click();
@@ -242,17 +240,15 @@ for (const locale of ["vi", "en"] as const) {
     await confirm.click();
     const preview = creation.locator("time");
     await expect(preview).toHaveCount(5);
-    expect(
-      await preview.evaluateAll((dates) =>
-        dates.map((date) => date.getAttribute("datetime")),
-      ),
-    ).toEqual([
+    const dates = [
       "2099-02-28",
       "2099-03-29",
       "2099-03-30",
       "2099-03-31",
       "2099-04-29",
-    ]);
+    ];
+    for (const [index, date] of dates.entries())
+      await expect(preview.nth(index)).toHaveAttribute("datetime", date);
     await save.click();
     await expect(page.getByText(t["repeat.seriesCreated"])).toBeVisible();
 

@@ -91,6 +91,7 @@ for (const locale of ["vi", "en"] as const) {
 
     await page.getByLabel(t.displayName).fill("Casey Updated");
     const secondTab = await page.context().newPage();
+    await secondTab.bringToFront();
     await secondTab.goto(profilePath);
     await secondTab.getByLabel(t.displayName).fill("Saved in another tab");
     await secondTab.getByLabel(t.timezone).fill("Asia/Tokyo");
@@ -99,6 +100,7 @@ for (const locale of ["vi", "en"] as const) {
       baseline[locale]["profile.saved"],
     );
     await secondTab.close();
+    await page.bringToFront();
 
     await page.getByRole("button", { name: t.save }).click();
     const reload = page.getByRole("button", {

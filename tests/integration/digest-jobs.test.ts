@@ -20,7 +20,11 @@ import {
   createSession,
   updateAccount,
 } from "../../src/server/auth/accounts.ts";
-import { dispatchAutomation } from "../../src/server/automation/worker.ts";
+import { claimAutomationJob } from "../../src/server/automation/queue.ts";
+import {
+  dispatchAutomation,
+  processAutomationClaim,
+} from "../../src/server/automation/worker.ts";
 import { digestCalendar } from "../../src/server/notifications/digest-calendar.ts";
 import { planDueDigests } from "../../src/server/notifications/digest-plan.ts";
 import {
@@ -31,7 +35,11 @@ import type { Push } from "../../src/server/ports.ts";
 import { createListService } from "../../src/server/services/lists.ts";
 import { createNotificationService } from "../../src/server/services/notifications.ts";
 import { createTaskService } from "../../src/server/services/tasks.ts";
-import { addSubscription } from "../support/automation-fixtures.ts";
+import {
+  addDueJob,
+  addSeriesJob,
+  addSubscription,
+} from "../support/automation-fixtures.ts";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
 import { seedOwners } from "../support/fixtures.ts";
 
@@ -438,7 +446,10 @@ describe("M15 Daily Summary", () => {
     expect((await service.list(owner(), { limit: 20 })).items).toHaveLength(1);
     await setTime("00:01");
     await run({ send });
-    expect((await jobs())[1]).toMatchObject({ id: today.id, status: "unknown" });
+    expect((await jobs())[1]).toMatchObject({
+      id: today.id,
+      status: "unknown",
+    });
     expect(send).toHaveBeenCalledTimes(4);
   });
 
@@ -450,5 +461,87 @@ describe("M15 Daily Summary", () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].notification?.path).toBe("/app/today");
     expect((await service.list(owner(), { limit: 20 })).items).toEqual([]);
+  });
+
+  it("redacts a deleted list between digest devices and invalidates its already claimed reminders and recurrence", async () => {
+    await setTimezone("UTC", "en");
+    await setTime("00:00", { push: true });
+    const [{ date }] = await jobs();
+    const fixture = owners[0];
+    await addDueJob(db.pool, fixture, fixture.grandchild);
+    await addSeriesJob(db.pool, fixture);
+    const due = (await claimAutomationJob(db.pool, ["due"]))!;
+    const recurrence = (await claimAutomationJob(db.pool, ["recurrence"]))!;
+    await createTaskService(db.pool).create(owner(), {
+      title: "Deleted membership",
+      due_date: date,
+      list_id: fixture.list,
+    });
+    const lists = createListService(db.pool);
+    const list = await lists.read(owner(), fixture.list);
+    await addSubscription(db.pool, owner());
+    await addSubscription(db.pool, owner());
+    const digest = (await claimAutomationJob(db.pool, ["digest"]))!;
+    const entered = Promise.withResolvers<void>();
+    const accepted = Promise.withResolvers<"accepted">();
+    const send = vi.fn<Push["send"]>(() => {
+      entered.resolve();
+      return accepted.promise;
+    });
+    const generate = vi.fn(async () => null);
+    const handlers = {
+      writeDigest,
+      generate,
+      push: { prepare: prepareDigestPush, transport: { send } },
+    };
+    const first = processAutomationClaim(
+      db.pool,
+      randomUUID(),
+      handlers,
+      digest,
+    );
+    await entered.promise;
+    const before = (await service.list(owner(), { limit: 20 })).items[0];
+    expect(
+      before.today.tasks.some((task) => task.title === "Deleted membership"),
+    ).toBe(true);
+    const deleting = lists.delete(
+      owner(),
+      list.id,
+      etag(list.version),
+      randomUUID(),
+    );
+    try {
+      let waiting = false;
+      for (let attempt = 0; !waiting && attempt < 100; attempt++) {
+        const {
+          rows: [lock],
+        } = await db.pool.query<{ waiting: boolean }>(
+          "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND NOT granted) AS waiting",
+        );
+        waiting = lock.waiting;
+      }
+      expect(waiting).toBe(true);
+    } finally {
+      accepted.resolve("accepted");
+      await Promise.all([first, deleting]);
+    }
+    await processAutomationClaim(db.pool, randomUUID(), handlers, due);
+    await processAutomationClaim(db.pool, randomUUID(), handlers, recurrence);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(generate).not.toHaveBeenCalled();
+    await run({ send });
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(Number(send.mock.calls[0][0].parameters.todayCount)).toBeGreaterThan(
+      0,
+    );
+    expect(send.mock.calls[1][0].parameters).toEqual({
+      todayCount: "0",
+      weekCount: "0",
+    });
+    expect((await service.get(owner(), before.id)).today).toEqual({
+      total: 0,
+      tasks: [],
+    });
   });
 });

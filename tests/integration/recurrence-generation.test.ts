@@ -8,6 +8,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from "vitest";
 import { recurrenceCreateSchema } from "../../src/contracts/recurrence.ts";
 import { previewRecurrenceDates } from "../../src/recurrence/calendar.ts";
@@ -229,14 +230,39 @@ describe("recurring series product flow on PostgreSQL", () => {
       job,
     );
     expect(await ledger(created.series.id)).toHaveLength(1);
-    await db.query(
-      "UPDATE app.notification_jobs SET next_attempt_at = statement_timestamp() WHERE id = $1",
+    const {
+      rows: [{ ready_at }],
+    } = await db.query<{ ready_at: Date }>(
+      "UPDATE app.notification_jobs SET next_attempt_at = statement_timestamp() WHERE id = $1 RETURNING next_attempt_at AS ready_at",
       [job.id],
     );
     const retry = await claim();
-    await Promise.all([run(job), run(retry)]);
-    expect(await ledger(created.series.id)).toHaveLength(101);
-    await Promise.all([drain(), drain()]);
+    await run(job);
+    expect(await ledger(created.series.id)).toHaveLength(1);
+    const retryStarted = performance.now();
+    const lag = Date.now() - ready_at.getTime();
+    await run(retry);
+    const batchElapsed = performance.now() - retryStarted;
+    const recovered = (await ledger(created.series.id)).length - 1;
+    if (process.env.TASK_APP_PROFILE === "1")
+      console.log(
+        JSON.stringify({
+          recurrence_slots: recovered,
+          queue_retry_lag_ms: lag,
+          owner_batch_ms_including_lock_and_commit: Number(
+            batchElapsed.toFixed(2),
+          ),
+        }),
+      );
+    expect(recovered).toBeGreaterThan(0);
+    expect(recovered).toBeLessThanOrEqual(100);
+    await vi.waitFor(
+      async () => {
+        await Promise.all([drain(), drain()]);
+        expect((await ledger(created.series.id)).at(-1)?.future).toBe(true);
+      },
+      { timeout: 35_000 },
+    );
     const slots = await ledger(created.series.id);
     expect(slots.length).toBeGreaterThan(101);
     expect(slots.filter(({ future }) => future)).toEqual([slots.at(-1)]);

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/components/shell/use-hydrated";
 import { meSchema, type Account } from "@/contracts/auth";
 import { useLanguage } from "@/messages/provider";
 import { AccountField } from "./account-field";
@@ -25,6 +26,7 @@ const goToLogin = () =>
 
 export function ProfileForm({ user }: { user: Account }) {
   const { t } = useLanguage();
+  const hydrated = useHydrated();
   const router = useRouter();
   const { pending, run, message, fields } = useAccountRequest();
   const [draft, setDraft] = useState(user);
@@ -55,6 +57,9 @@ export function ProfileForm({ user }: { user: Account }) {
     <form
       className="account-form profile-form"
       method="post"
+      inert={!hydrated || undefined}
+      aria-busy={!hydrated || undefined}
+      aria-disabled={!hydrated || undefined}
       onSubmit={(event) => {
         event.preventDefault();
         if (needsReload || !edited.length) return;

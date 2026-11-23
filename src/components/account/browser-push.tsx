@@ -20,7 +20,7 @@ const messages = {
 } as const;
 
 type Device = {
-  registration: ServiceWorkerRegistration;
+  registration: ServiceWorkerRegistration | undefined;
   subscription: PushSubscription | null;
   publicKey: string;
   id?: string;
@@ -58,9 +58,9 @@ async function inspectDevice(owner: string): Promise<State> {
   if (Notification.permission === "denied")
     return { status: "denied", revocableId };
   if (!publicKey) return { status: "unavailable", revocableId };
-  await navigator.serviceWorker.register("/push-worker.js", { scope: "/app/" });
-  const registration = await navigator.serviceWorker.ready;
-  const subscription = await registration.pushManager.getSubscription();
+  const registration = await navigator.serviceWorker.getRegistration("/app/");
+  const subscription =
+    (await registration?.pushManager.getSubscription()) ?? null;
   const device = { registration, subscription, publicKey };
   if (subscription && Notification.permission === "granted") {
     const endpoint = await fingerprint(subscription.endpoint);
@@ -106,9 +106,17 @@ export function BrowserPush({ owner }: { owner: string }) {
         );
         return;
       }
+      const registration =
+        device.registration ??
+        (await navigator.serviceWorker.register("/push-worker.js", {
+          scope: "/app/",
+        }));
+      const activeRegistration = registration.active
+        ? registration
+        : await navigator.serviceWorker.ready;
       const subscription =
         device.subscription ??
-        (await device.registration.pushManager.subscribe({
+        (await activeRegistration.pushManager.subscribe({
           userVisibleOnly: true,
           applicationServerKey: device.publicKey,
         }));
@@ -121,7 +129,12 @@ export function BrowserPush({ owner }: { owner: string }) {
       );
       setState({
         status: "subscribed",
-        device: { ...device, subscription, id },
+        device: {
+          ...device,
+          registration: activeRegistration,
+          subscription,
+          id,
+        },
       });
     }, goToLogin);
   }

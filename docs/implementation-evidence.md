@@ -389,3 +389,7 @@ The worker plans one job per owner and local date, assembles unfinished tasks at
 | `npm run test:e2e -- --reporter=dot` | Production build succeeded, 100 browser checks passed, and 2 desktop-only push variants were skipped.                                         |
 
 To review, open **Notifications** from the workspace and open notification settings. Verify the displayed timezone and 06:00 default, change the time, and save. With the worker running, open the current summary after its scheduled time, expand a group with more than five tasks, and mark it read. The browser tests denied push permission and the integration tests used a fake push adapter. M17 verifies real provider and device delivery, and M18 records owner UAT. [Traceability](pre-development/test-traceability.json), [worker guide](../workers/README.md#daily-summary)
+
+## M16 — Release verification
+
+Verification began on 23 November 2026 on `codex/m16-release-verification` from M15 commit `77daa88`. The [M16 results](m16-release-verification.md) record ownership, worker reliability, accessibility, browser, and performance checks, along with the remaining device verification.

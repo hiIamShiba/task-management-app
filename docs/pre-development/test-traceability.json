@@ -10,12 +10,16 @@
       "decisions": ["D-01"],
       "check_id": "AT-01",
       "levels": ["api", "integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "tests/integration/auth-ownership.test.ts",
-        "tests/e2e/auth.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/resource-ownership.test.ts",
+        "tests/integration/auth.test.ts",
+        "tests/integration/account-onboarding.test.ts",
+        "tests/unit/api-foundations.test.ts",
+        "tests/e2e/accounts.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/m16-release-verification.md",
       "assertions": [
         "Unauthenticated app routes redirect without leaking task data; APIs return 401.",
         "Owner B receives the same 404 as a missing ID on every ID route for owner A, including lists, subtasks, series, notifications, and subscriptions.",
@@ -149,12 +153,16 @@
       "decisions": ["D-02", "D-03", "D-10"],
       "check_id": "AT-07",
       "levels": ["integration", "api", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "tests/integration/list-lifecycle.test.ts",
-        "tests/e2e/lists.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/task-lists.test.ts",
+        "tests/integration/recurrence-generation.test.ts",
+        "tests/integration/reminder-jobs.test.ts",
+        "tests/integration/digest-jobs.test.ts",
+        "tests/e2e/task-lists.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/m16-release-verification.md",
       "assertions": [
         "Create and rename affect only the owner's list; Inbox cannot be deleted through UI, API, or runtime database role.",
         "Delete confirmation includes descendants and schedules; a changed version/count requires refreshed confirmation.",
@@ -322,12 +330,16 @@
       "decisions": ["D-03", "D-09", "D-11", "D-12"],
       "check_id": "AT-15",
       "levels": ["integration", "api", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "tests/integration/list-worker-race.test.ts",
-        "tests/e2e/lists.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/durable-worker.test.ts",
+        "tests/integration/recurrence-generation.test.ts",
+        "tests/integration/reminder-jobs.test.ts",
+        "tests/integration/digest-jobs.test.ts",
+        "tests/e2e/task-lists.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/m16-release-verification.md",
       "assertions": [
         "Force generator-before-delete and delete-before-generator interleavings with barriers; no task survives or reappears after committed deletion.",
         "Repeat with claimed reminder/digest jobs, worker lease expiry, process crash, and stale schedule revision.",
@@ -343,12 +355,18 @@
       "decisions": ["D-01", "D-11"],
       "check_id": "AT-16",
       "levels": ["unit", "integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
+      "status": "implemented",
+      "implemented_files": [
         "src/messages/coverage.test.ts",
-        "tests/e2e/localization.spec.ts"
+        "tests/integration/digest-jobs.test.ts",
+        "tests/e2e/accounts.spec.ts",
+        "tests/e2e/account-recovery.spec.ts",
+        "tests/e2e/reminders.spec.ts",
+        "tests/e2e/notifications.spec.ts",
+        "tests/e2e/recurrence.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/m16-release-verification.md",
       "assertions": [
         "Runtime VI/EN catalogs have identical keys/parameters, and all screen states/errors/notifications use translated keys.",
         "Language survives reload/login and updates html lang, localized dates, dialog labels, validation, and push/mail rendering.",
@@ -366,6 +384,8 @@
       "status": "planned",
       "implemented_files": [],
       "planned_files": ["tests/e2e/responsive-accessibility.spec.ts"],
+      "evidence": "docs/m16-release-verification.md",
+      "follow_up": "Automated keyboard, accessible-tree, responsive, and contrast checks ran in M16. Native screen-reader speech verification remains open.",
       "assertions": [
         "Real create/edit/complete/delete/settings flows work at 360px, tablet, and desktop in both languages without horizontal overflow.",
         "Keyboard-only navigation, modal focus trap/return, visible focus, translated labels, touch targets, and validation announcements work.",

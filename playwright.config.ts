@@ -39,6 +39,26 @@ export default defineConfig({
         extraHTTPHeaders: peerHeaders(3),
       },
     },
+    ...(process.env.PLAYWRIGHT_EXTRA_BROWSERS === "1"
+      ? [
+          {
+            name: "desktop-firefox",
+            testIgnore: "**/reminders.spec.ts",
+            use: {
+              ...devices["Desktop Firefox"],
+              extraHTTPHeaders: peerHeaders(4),
+            },
+          },
+          {
+            name: "desktop-webkit",
+            testIgnore: "**/reminders.spec.ts",
+            use: {
+              ...devices["Desktop Safari"],
+              extraHTTPHeaders: peerHeaders(5),
+            },
+          },
+        ]
+      : []),
   ],
   webServer: {
     command: "npm run start -- --hostname 127.0.0.1 --port 3100",

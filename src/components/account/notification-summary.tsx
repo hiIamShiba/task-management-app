@@ -4,7 +4,11 @@ import type {
   NotificationSummary,
 } from "@/contracts/notifications";
 import { catalogs } from "@/messages/catalog";
-import { formatCalendarDate, formatMessage } from "@/messages/format";
+import {
+  formatCalendarDate,
+  formatDateTime,
+  formatMessage,
+} from "@/messages/format";
 import type { Locale } from "@/messages/locale";
 import { summaryPageSize } from "@/server/services/notifications";
 import { MarkNotificationRead } from "./mark-notification-read";
@@ -65,8 +69,15 @@ export function NotificationSummaryCard({
                       <Link href={`/app/tasks/${task.id}`} prefetch={false}>
                         <span>{task.title}</span>
                         <small>
-                          {formatCalendarDate(locale, task.due_date)}
-                          {task.due_time ? ` · ${task.due_time}` : ""}
+                          {task.due_time
+                            ? formatDateTime(
+                                locale,
+                                new Date(
+                                  `${task.due_date}T${task.due_time}:00Z`,
+                                ),
+                                "UTC",
+                              )
+                            : formatCalendarDate(locale, task.due_date)}
                           {" · "}
                           {copy[`priority.${task.priority}`]}
                         </small>

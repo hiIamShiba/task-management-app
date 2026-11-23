@@ -228,6 +228,12 @@ test("shows a push while app tabs are closed and sends the task link through sig
   await expect(
     page.getByText(baseline.en["notifications.unsubscribed"]),
   ).toBeVisible();
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.register("/push-worker.js", {
+      scope: "/app/",
+    });
+    await navigator.serviceWorker.ready;
+  });
   const serviceWorker = context
     .serviceWorkers()
     .find((worker) => worker.url().endsWith("/push-worker.js"))!;

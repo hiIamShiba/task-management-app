@@ -1,6 +1,6 @@
 # QA handoff and acceptance traceability
 
-Status: **planning complete; product tests not implemented**. The [manifest](test-traceability.json) maps all 16 P0 stories and the P1 dashboard story to specific assertions, test levels, future file locations, UAT IDs, and accepted decisions. D-01..D-11 and W-01..W-07 were approved by the owner as PO/PM on 17 November 2026; see [the approval record](approval-record.md). `planned_files` do not exist yet and are not links to executable coverage. Only `implemented_files` may count as existing automation.
+The [manifest](test-traceability.json) maps all 16 P0 stories and the P1 dashboard to assertions, test levels, executable suites, UAT IDs, and accepted decisions. The owner approved D-01..D-11 and W-01..W-07 on 17 November 2026. The M16 verification record links the engineering runs and lists the remaining manual checks. [Approval record](approval-record.md), [release verification](../m16-release-verification.md)
 
 | Story      | Check | Baseline UAT        | Main verification                                                |
 | ---------- | ----- | ------------------- | ---------------------------------------------------------------- |

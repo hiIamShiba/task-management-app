@@ -272,8 +272,11 @@ function RecurrenceForm({
       subtaskErrors.some(({ title, description }) => title || description)
     )
       return;
-    if (policyRequired) setPolicyDialog("save");
-    else save(rule);
+    if (policyRequired) {
+      const { submitter } = event.nativeEvent as SubmitEvent;
+      if (submitter instanceof HTMLElement) submitter.focus();
+      setPolicyDialog("save");
+    } else save(rule);
   }
 
   function confirmPolicy(policy: MissingDayPolicy) {
@@ -576,7 +579,10 @@ function RecurrenceForm({
               type="button"
               className="button"
               disabled={busy}
-              onClick={() => setPolicyDialog("preview")}
+              onClick={(event) => {
+                event.currentTarget.focus();
+                setPolicyDialog("preview");
+              }}
             >
               {t(
                 monthly.missing_day_policy

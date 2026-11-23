@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **23 November 2026**. **M00–M15 are complete.** M16–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **23 November 2026**. **M00–M15 are complete.** M16 is in verification. M17–M18 are pending.
 
 ## Baseline and authority
 
@@ -45,7 +45,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete |
 | M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | Complete |
 | M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | Complete |
-| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | L        |
+| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | Testing  |
 | M17 | Deployment candidate and operational recovery                    | M16                | D                  | L        |
 | M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | M        |
 
@@ -211,6 +211,8 @@ Completed on 23 November 2026. [M15 evidence](implementation-evidence.md#m15--da
 
 ### M16 — Verify the complete MVP candidate
 
+The [M16 verification record](m16-release-verification.md) lists the local results and remaining device checks.
+
 - Run the full AT-01–AT-17 matrix, all 26 UAT-equivalent automated scenarios, and ownership-negative tests for every ID route, including notification/subscription/series/subtask endpoints. Populate actual suite paths only after implementation and execution.
 - Repeat recurrence/reminder/digest/list deletion races against the complete services, including crash/restart, expired claims, reset consumption, changed versions, queue recovery, and ambiguous provider outcomes.
 - Review authentication, CSRF, injection/XSS, request limits, secrets/log redaction, cookie attributes, push SSRF, runtime database permissions, and user-data caching across two sessions/users.
@@ -282,4 +284,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M16 — Verify the complete MVP candidate**. Branch it from `codex/m15-daily-summary`.
+M16 is underway on `codex/m16-release-verification`. Use its [verification record](m16-release-verification.md) to reconcile device checks before M17.

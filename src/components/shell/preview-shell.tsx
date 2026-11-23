@@ -197,7 +197,7 @@ export function PreviewShell({
 
   return (
     <div className="shell" data-editor-open={Boolean(fields)}>
-      <a className="skip-link" href="#main-content">
+      <a className="skip-link" href="#main-content" tabIndex={0}>
         {t("a11y.skipContent")}
       </a>
       <header className="shell-header">

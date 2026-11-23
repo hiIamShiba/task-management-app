@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { Field } from "@/components/shell/feedback";
+import { useHydrated } from "@/components/shell/use-hydrated";
 import {
   prioritySchema,
   taskCollectionStatusSchema,
@@ -38,6 +39,7 @@ export function TaskFilterForm({
   onClear: () => void;
 }) {
   const { t } = useLanguage();
+  const hydrated = useHydrated();
   const key = taskQueryParams(filters).toString();
   const [form, setForm] = useState({ key, filters });
   const [searchOpen, setSearchOpen] = useState(Boolean(filters.search));
@@ -85,7 +87,9 @@ export function TaskFilterForm({
       role="search"
       aria-label={t("search.label")}
       onSubmit={submit}
-      aria-busy={pending || undefined}
+      inert={!hydrated || undefined}
+      aria-busy={!hydrated || pending || undefined}
+      aria-disabled={!hydrated || undefined}
     >
       <div className="workspace-discovery-main">
         <button

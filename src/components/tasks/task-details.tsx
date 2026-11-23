@@ -268,7 +268,10 @@ export function TaskDetailsEditor({
         <button
           type="button"
           className="button workspace-editor-back"
-          onClick={() => dismiss()}
+          onClick={(event) => {
+            event.currentTarget.focus();
+            dismiss();
+          }}
           disabled={pending}
         >
           <Icon name="back" /> {t("common.back")}
@@ -545,7 +548,10 @@ export function TaskDetailsEditor({
             type="button"
             className="button workspace-danger-link"
             disabled={pending}
-            onClick={() => setDialog({ kind: "delete" })}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setDialog({ kind: "delete" });
+            }}
           >
             {t(base.recurrence ? "task.deleteOccurrence" : "task.delete")}
           </button>
@@ -563,7 +569,10 @@ export function TaskDetailsEditor({
             type="button"
             className="button"
             disabled={pending}
-            onClick={() => dismiss()}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              dismiss();
+            }}
           >
             {t("common.cancel")}
           </button>

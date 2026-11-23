@@ -393,3 +393,17 @@ To review, open **Notifications** from the workspace and open notification setti
 ## M16 — Release verification
 
 Completed on 23 November 2026 on `codex/m16-release-verification` from M15 commit `77daa88`. The owner deferred native Safari support and its manual VoiceOver checks. The [M16 results](m16-release-verification.md) record ownership, worker reliability, accessibility, browser, and performance checks and the deferred Safari scope.
+
+## M17 — Deployment candidate and operational recovery
+
+Local preparation completed on 24 November 2026 in Asia/Saigon on `codex/m17-deployment-candidate` from M16 commit `c981daf`. Live staging provisioning, real mailbox receipt, and live device push verification remain pending owner service selection, credentials, and deployment authorization. [M17 deployment and operations runbook](m17-deployment-operations.md)
+
+Added liveness (`/api/health`) and readiness (`/api/ready`) endpoints, a production HTTPS transactional email adapter (`MAIL_PROVIDER=resend` in [provider.ts](../src/server/mail/provider.ts)), container packaging ([Dockerfile](../Dockerfile), [compose.production.yaml](../compose.production.yaml)), a release verification workflow ([release.yml](../.github/workflows/release.yml)), post-deploy smoke checks (`npm run smoke:deploy`), operator queue/handoff inspection (`npm run ops:status`), and an automated fresh-migration backup/restore drill (`npm run ops:restore-drill`).
+
+| Verification                             | Result on Windows, Node 24.11.0, PostgreSQL 18                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`                          | Passed lint, route types, TypeScript, handoff validation, OpenAPI consistency, and formatting.                                                                                                   |
+| `npm run test:unit`                      | 43 passed (8 suites), including the production HTTPS mail provider adapter tests ([mail-provider.test.ts](../tests/unit/mail-provider.test.ts)).                                                 |
+| `npm run test:integration`               | 110 passed across 12 suites on disposable PostgreSQL 18 databases.                                                                                                                               |
+| `npm run ops:restore-drill`              | Passed: 11 fresh migrations (126 ms), `pg_dump` 77,577 bytes (179 ms), empty DB `psql` restore (370 ms), worker lease recovery (81 ms), zero resurrection of deleted list.                       |
+| `npm run build` + `npm run smoke:deploy` | Passed all 6 post-deploy checks against local production server (`/api/health`, `/api/ready`, CSRF cookie attributes, `/api/v1/me` 401, `/app/today` login redirect, `/push-worker.js` headers). |

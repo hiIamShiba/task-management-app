@@ -32,7 +32,10 @@
     "worker:resolve-handoff": "node --conditions=react-server --env-file-if-exists=.env workers/resolve-handoff.ts",
     "push:rotate-keys": "node --conditions=react-server --env-file-if-exists=.env workers/rotate-push-keys.ts",
     "api:generate": "node scripts/openapi.ts",
-    "api:check": "node scripts/openapi.ts --check"
+    "api:check": "node scripts/openapi.ts --check",
+    "smoke:deploy": "node --env-file-if-exists=.env scripts/smoke-deploy.mjs",
+    "ops:status": "node --env-file-if-exists=.env scripts/ops-status.mjs",
+    "ops:restore-drill": "node --conditions=react-server --env-file-if-exists=.env scripts/backup-restore-drill.ts"
   },
   "dependencies": {
     "next": "16.4.6",

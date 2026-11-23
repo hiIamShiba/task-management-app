@@ -1,0 +1,74 @@
+name: task-management-app-prod
+
+# Reference single-host production-like topology.
+# Put an HTTPS-terminating reverse proxy (Caddy, Nginx, or cloud load balancer)
+# in front of `web:3000` and configure AUTH_CLIENT_IP_HEADER to the overwritten client IP header.
+services:
+  migrate:
+    build: .
+    command: ["npm", "run", "db:migrate"]
+    environment:
+      NODE_ENV: production
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
+    restart: "no"
+
+  web:
+    build: .
+    command: ["npm", "run", "start"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      APP_ORIGIN: ${APP_ORIGIN:?Set HTTPS APP_ORIGIN}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      CURSOR_SECRET: ${CURSOR_SECRET:?Set CURSOR_SECRET}
+      MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Set MAIL_OUTBOX_KEY}
+      AUTH_CLIENT_IP_HEADER: ${AUTH_CLIENT_IP_HEADER:-x-task-client-ip}
+      PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
+      PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
+      PUSH_VAPID_SUBJECT: ${PUSH_VAPID_SUBJECT:-}
+      PUSH_ENCRYPTION_KEYS: ${PUSH_ENCRYPTION_KEYS:-}
+      PUSH_ENCRYPTION_VERSION: ${PUSH_ENCRYPTION_VERSION:-}
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          'node -e "fetch(''http://127.0.0.1:3000/api/ready'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 20s
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["npm", "run", "worker:run"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL}
+      DB_POOL_MAX: ${DB_POOL_MAX:-5}
+      APP_ORIGIN: ${APP_ORIGIN:?Set HTTPS APP_ORIGIN}
+      AUTH_SECRET: ${AUTH_SECRET:?Set AUTH_SECRET}
+      CURSOR_SECRET: ${CURSOR_SECRET:?Set CURSOR_SECRET}
+      MAIL_OUTBOX_KEY: ${MAIL_OUTBOX_KEY:?Set MAIL_OUTBOX_KEY}
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-resend}
+      MAIL_API_KEY: ${MAIL_API_KEY:?Set MAIL_API_KEY}
+      MAIL_FROM: ${MAIL_FROM:?Set MAIL_FROM}
+      PUSH_VAPID_PUBLIC_KEY: ${PUSH_VAPID_PUBLIC_KEY:-}
+      PUSH_VAPID_PRIVATE_KEY: ${PUSH_VAPID_PRIVATE_KEY:-}
+      PUSH_VAPID_SUBJECT: ${PUSH_VAPID_SUBJECT:-}
+      PUSH_ENCRYPTION_KEYS: ${PUSH_ENCRYPTION_KEYS:-}
+      PUSH_ENCRYPTION_VERSION: ${PUSH_ENCRYPTION_VERSION:-}
+    stop_grace_period: 30s
+    restart: unless-stopped

@@ -392,4 +392,4 @@ To review, open **Notifications** from the workspace and open notification setti
 
 ## M16 — Release verification
 
-Verification began on 23 November 2026 on `codex/m16-release-verification` from M15 commit `77daa88`. The [M16 results](m16-release-verification.md) record ownership, worker reliability, accessibility, browser, and performance checks, along with the remaining device verification.
+Completed on 23 November 2026 on `codex/m16-release-verification` from M15 commit `77daa88`. The owner deferred native Safari support and its manual VoiceOver checks. The [M16 results](m16-release-verification.md) record ownership, worker reliability, accessibility, browser, and performance checks and the deferred Safari scope.

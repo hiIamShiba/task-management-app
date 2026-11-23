@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **23 November 2026**. **M00–M15 are complete.** M16 is in verification. M17–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **23 November 2026**. **M00–M16 are complete.** Native Safari support and VoiceOver verification are deferred. M17–M18 are pending.
 
 ## Baseline and authority
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, task editing, ne
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M16.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M17.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -45,7 +45,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete |
 | M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | Complete |
 | M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | Complete |
-| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | Testing  |
+| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | Complete |
 | M17 | Deployment candidate and operational recovery                    | M16                | D                  | L        |
 | M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | M        |
 
@@ -211,7 +211,7 @@ Completed on 23 November 2026. [M15 evidence](implementation-evidence.md#m15--da
 
 ### M16 — Verify the complete MVP candidate
 
-The [M16 verification record](m16-release-verification.md) lists the local results and remaining device checks.
+Completed on 23 November 2026. The owner deferred native Safari support and its manual VoiceOver checks to a future milestone. [M16 verification record](m16-release-verification.md)
 
 - Run the full AT-01–AT-17 matrix, all 26 UAT-equivalent automated scenarios, and ownership-negative tests for every ID route, including notification/subscription/series/subtask endpoints. Populate actual suite paths only after implementation and execution.
 - Repeat recurrence/reminder/digest/list deletion races against the complete services, including crash/restart, expired claims, reset consumption, changed versions, queue recovery, and ambiguous provider outcomes.
@@ -220,7 +220,7 @@ The [M16 verification record](m16-release-verification.md) lists the local resul
 - Select and document representative fixture sizes, concurrency, environment, and measurement method. Measure the proposed p95 CRUD API target below 500ms, query plans/indexes, tree operations, catch-up lock duration, and worker lag; report observed results rather than treating the proposed target as an existing guarantee.
 - Resolve all critical/high defects, reconcile OpenAPI/schema/operator docs with implementation, and assemble a release-candidate evidence index.
 
-**Exit:** all P0 acceptance assertions and planned P1 dashboard assertions pass, with real suite links and revision-specific evidence; all baseline UAT flows are ready for owner execution; no known critical/high defect, cross-user leakage, or data loss remains. Language/accessibility manual reviews and performance findings are recorded, including limitations.
+**Exit:** the P0 assertions in scope and planned P1 dashboard assertions pass, with suite links and revision-specific evidence. Baseline UAT flows are ready for owner execution within the verified browser scope. Record language, accessibility, and performance findings, and track the deferred native checks in the M16 report. Resolve any known critical or high defects, cross-user leakage, or data loss.
 
 ### M17 — Prepare a deployable, recoverable release candidate
 
@@ -263,7 +263,7 @@ AT IDs retain their existing meanings in the [QA plan](pre-development/test-plan
 | US-14 / AT-14 monthly recurrence           | M13                               | 15, 16, 17, 18, 19  |
 | US-15 / AT-15 deletion versus workers      | M11–M16                           | 20                  |
 | US-16 / AT-16 VI/EN                        | M03 onward; complete review M16   | 22                  |
-| US-17 / AT-17 responsive/accessibility     | M03 onward; complete review M16   | 23                  |
+| US-17 / AT-17 responsive/accessibility     | M03 onward; scoped review M16     | 23                  |
 
 M16 consolidates execution evidence; M18 records owner UAT for **every UAT-01–26** and the additional AT cases. D-01 maps to M04/05; D-02 to M06/09; D-03 to M06/11/12; D-04 to M07/09/10; D-05 to M07/12/14/15; D-06–D-09 to M11–M15; D-10 to M06/08; D-11 to M14/15. W-01/02 map to M03/09/10, W-03 to M06–M08/14, W-04 to M12/13, W-05 to M06/12, W-06 to M07/10/14/15, and W-07 to M04/05.
 
@@ -284,4 +284,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-M16 is underway on `codex/m16-release-verification`. Use its [verification record](m16-release-verification.md) to reconcile device checks before M17.
+The next milestone is **M17 — Prepare a deployable, recoverable release candidate**. Branch it from `codex/m16-release-verification`.

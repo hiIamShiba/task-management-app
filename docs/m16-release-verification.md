@@ -9,7 +9,7 @@ Verification began on 23 November 2026 in Asia/Saigon on `codex/m16-release-veri
 | `npm run test:integration`                    | 110 passed across 12 suites on disposable PostgreSQL 18 databases.                                                           |
 | Production build and five Playwright projects | 171 passed across Chromium, Firefox, and Windows WebKit. Two closed-tab push variants were skipped outside desktop Chromium. |
 
-Local automated verification is complete. M16 remains open for native Safari and screen-reader verification. Locate the candidate commit with `git log -1 --format=%H --grep="^test: verify M16 release candidate locally$"`.
+M16 closed on 23 November 2026 after the owner deferred native Safari support and manual VoiceOver verification. The Playwright results cover Chromium, Firefox, and Windows WebKit. Locate the verified code with `git log -1 --format=%H --grep="^test: verify M16 release candidate locally$"`.
 
 ## Security and worker results
 
@@ -37,9 +37,13 @@ The [recovery](../tests/e2e/account-recovery.spec.ts), [task completion](../test
 
 The review found that shared field errors needed an alert role and that the light-theme control border had 2.97:1 contrast against the card background. The revised border measures 3.56:1. Profile and filter forms now wait for hydration before accepting edits. Task links, subtask completion, and recurrence policy dialogs focus their initiating controls so focus returns on dismiss. Browser push installs its service worker when the user opts in.
 
-The keyboard suite uses actual account and task flows and inspects the editor's accessible role tree. It checks keyboard traversal, validation text associated with the input, focus return, and a 44px completion control. It checks representative text, control, and focus colors in both themes. Native assistive-technology speech and physical Safari device behavior require a separate device review.
+The keyboard suite uses actual account and task flows and inspects the editor's accessible role tree. It checks keyboard traversal, validation text associated with the input, focus return, and a 44px completion control. It checks representative text, control, and focus colors in both themes.
 
-On a minimal test page, Windows WebKit skipped a plain link on Tab and reached the same link with explicit `tabindex="0"`. The app now uses explicit tab stops for skip links and task links. A focused retest passed 20 checks in desktop Chromium and Windows WebKit, including the preview editor and actual keyboard task operations. Native VoiceOver speech and Safari device checks remain open. [Safari keyboard settings](https://support.apple.com/en-ie/guide/safari/ibrw1075/mac)
+On a minimal test page, Windows WebKit skipped a plain link on Tab and reached the same link with explicit `tabindex="0"`. The app now uses explicit tab stops for skip links and task links. A focused retest passed 20 checks in desktop Chromium and Windows WebKit, including the preview editor and actual keyboard task operations.
+
+### Deferred Safari support
+
+When Safari support is scheduled, check native Safari keyboard navigation and VoiceOver speech in English and Vietnamese. Cover skip links and task links, dialog focus and focus return, field labels and validation announcements, and the notification settings flow. Keep Safari-specific push delivery in the scope of that browser's support verification. [Safari keyboard settings](https://support.apple.com/en-ie/guide/safari/ibrw1075/mac)
 
 To run all available engines locally, install the Chromium, Firefox, and WebKit Playwright binaries, set `PLAYWRIGHT_EXTRA_BROWSERS=1`, and run `npm run test:e2e`. The reminder suite uses Chromium APIs and runs on Chromium only. The synthetic closed-tab push case runs on desktop Chromium.
 

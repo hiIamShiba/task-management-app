@@ -13,6 +13,9 @@ const pool = new pg.Pool({
   connectionTimeoutMillis: 5_000,
   statement_timeout: 10_000,
 });
+pool.on("error", () =>
+  console.error(JSON.stringify({ code: "OPS_DB_IDLE_CONNECTION_ERROR" })),
+);
 
 try {
   const [emailStats, jobStats, handoffStats, pushStats] = await Promise.all([

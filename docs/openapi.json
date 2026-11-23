@@ -2,11 +2,247 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Task Management API",
-    "version": "0.14.0",
-    "description": "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences."
+    "version": "0.15.0",
+    "description": "Personal lists, planning views, task discovery, accounts, and daily notifications."
   },
   "servers": [{ "url": "/api/v1" }],
   "paths": {
+    "/notification-preferences": {
+      "get": {
+        "summary": "Get Daily Summary settings and timezone",
+        "security": [{ "sessionCookie": [] }],
+        "responses": {
+          "200": {
+            "description": "Current notification preferences",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "patch": {
+        "summary": "Update Daily Summary time or delivery channels",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string", "pattern": "^\"[1-9]\\d{0,9}\"$" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferencesPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated notification preferences",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              },
+              "ETag": { "schema": { "type": "string" } }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "409": {
+            "description": "Stale preference version",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Error" }
+              }
+            }
+          },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "428": { "$ref": "#/components/responses/PRECONDITION_REQUIRED" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
+        }
+      }
+    },
+    "/notifications": {
+      "get": {
+        "summary": "List owned in-app Daily Summaries, newest first",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "default": 20,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "schema": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Summary previews with totals and a cursor",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationPage" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      }
+    },
+    "/notifications/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": { "type": "string", "format": "uuid" }
+        }
+      ],
+      "get": {
+        "summary": "Get a summary and optionally page through one task group",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "group",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["today", "this_week"] }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": { "type": "integer", "minimum": 1, "maximum": 85000000 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owned Daily Summary",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotificationSummary" }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
+        }
+      },
+      "patch": {
+        "summary": "Mark an owned summary read",
+        "security": [{ "sessionCookie": [] }],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/NotificationRead" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Read timestamp",
+            "headers": {
+              "Cache-Control": { "schema": { "const": "no-store" } },
+              "X-Request-ID": {
+                "schema": { "type": "string", "format": "uuid" }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationReadResult"
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BAD_REQUEST" },
+          "401": { "$ref": "#/components/responses/UNAUTHORIZED" },
+          "403": { "$ref": "#/components/responses/FORBIDDEN" },
+          "404": { "$ref": "#/components/responses/NOT_FOUND" },
+          "413": { "$ref": "#/components/responses/PAYLOAD_TOO_LARGE" },
+          "415": { "$ref": "#/components/responses/UNSUPPORTED_MEDIA_TYPE" },
+          "422": { "$ref": "#/components/responses/VALIDATION_ERROR" },
+          "500": { "$ref": "#/components/responses/INTERNAL_ERROR" },
+          "503": { "$ref": "#/components/responses/AUTOMATION_BUSY" }
+        }
+      }
+    },
     "/dashboard": {
       "get": {
         "summary": "Count active, completed, and overdue owned tasks",
@@ -2239,12 +2475,16 @@
           "daily_summary_local_time": {
             "type": "string",
             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
-          }
+          },
+          "daily_summary_push_enabled": { "type": "boolean" },
+          "timezone": { "type": "string", "minLength": 1, "maxLength": 100 }
         },
         "required": [
           "version",
           "daily_summary_enabled",
-          "daily_summary_local_time"
+          "daily_summary_local_time",
+          "daily_summary_push_enabled",
+          "timezone"
         ],
         "additionalProperties": false
       },
@@ -3568,6 +3808,347 @@
           }
         },
         "required": ["items", "application_server_key"],
+        "additionalProperties": false
+      },
+      "NotificationPreferencesPatch": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "daily_summary_enabled": { "type": "boolean" },
+          "daily_summary_local_time": {
+            "type": "string",
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+          },
+          "daily_summary_push_enabled": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "NotificationSummary": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": { "type": "string", "const": "digest" },
+          "local_date": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              { "type": "null" }
+            ]
+          },
+          "today": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "tasks": {
+                "maxItems": 25,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": { "type": "string" },
+                    "priority": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "urgent"]
+                    },
+                    "due_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "due_time": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "priority",
+                    "due_date",
+                    "due_time"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["total", "tasks"],
+            "additionalProperties": false
+          },
+          "this_week": {
+            "type": "object",
+            "properties": {
+              "total": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "tasks": {
+                "maxItems": 25,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "title": { "type": "string" },
+                    "priority": {
+                      "type": "string",
+                      "enum": ["low", "medium", "high", "urgent"]
+                    },
+                    "due_date": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                    },
+                    "due_time": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        { "type": "null" }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "title",
+                    "priority",
+                    "due_date",
+                    "due_time"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": ["total", "tasks"],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "local_date",
+          "created_at",
+          "read_at",
+          "today",
+          "this_week"
+        ],
+        "additionalProperties": false
+      },
+      "NotificationPage": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "items": {
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "kind": { "type": "string", "const": "digest" },
+                "local_date": {
+                  "type": "string",
+                  "format": "date",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                },
+                "read_at": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "today": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "tasks": {
+                      "maxItems": 25,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "priority": {
+                            "type": "string",
+                            "enum": ["low", "medium", "high", "urgent"]
+                          },
+                          "due_date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "due_time": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "priority",
+                          "due_date",
+                          "due_time"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["total", "tasks"],
+                  "additionalProperties": false
+                },
+                "this_week": {
+                  "type": "object",
+                  "properties": {
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "tasks": {
+                      "maxItems": 25,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "title": { "type": "string" },
+                          "priority": {
+                            "type": "string",
+                            "enum": ["low", "medium", "high", "urgent"]
+                          },
+                          "due_date": {
+                            "type": "string",
+                            "format": "date",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+                          },
+                          "due_time": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              { "type": "null" }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "priority",
+                          "due_date",
+                          "due_time"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["total", "tasks"],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "kind",
+                "local_date",
+                "created_at",
+                "read_at",
+                "today",
+                "this_week"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_cursor": { "type": ["string", "null"] }
+        },
+        "required": ["items", "next_cursor"],
+        "additionalProperties": false
+      },
+      "NotificationRead": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": { "read": { "type": "boolean", "const": true } },
+        "required": ["read"],
+        "additionalProperties": false
+      },
+      "NotificationReadResult": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "read_at": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": ["read_at"],
         "additionalProperties": false
       },
       "Csrf": {

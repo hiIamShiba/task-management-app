@@ -2,7 +2,7 @@
 
 Updated on 17 November 2026. **Owner: the user as PO/PM. Engineer: Codex.** Product defaults D-01..D-11 and wireframes W-01..W-07 are approved; see [the approval record](approval-record.md). Track completed, verified milestones rather than inventing a staffed team's sprint capacity or calendar estimates. No target date or paid service is assumed.
 
-The MVP v1 implementation plan expands these increments into M00–M18 with work packages, dependencies, test/UAT mapping, and release gates. M00–M14 are complete. M15 adds Daily Summary and its in-app fallback. [Implementation plan](../mvp-v1-plan.md), [verification evidence](../implementation-evidence.md)
+The MVP v1 implementation plan expands these increments into M00–M18 with work packages, dependencies, test/UAT mapping, and release gates. M00–M15 are complete. M16 verifies the complete product before deployment and owner UAT. [Implementation plan](../mvp-v1-plan.md), [verification evidence](../implementation-evidence.md)
 
 | Stage             | Work and reviewable exit                                                                                                                   | Owner / dependency                                                                                 |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |

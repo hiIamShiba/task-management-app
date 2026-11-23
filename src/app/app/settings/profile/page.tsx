@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { accountTitle } from "@/components/account/account-page";
 import { ProfileForm } from "@/components/account/profile-form";
 import { BrowserPush } from "@/components/account/browser-push";
@@ -14,6 +15,12 @@ export default async function ProfilePage() {
       <h1>{catalogs[user.locale]["nav.profile"]}</h1>
       <ProfileForm user={user} />
       <BrowserPush key={user.id} owner={user.id} />
+      <Link
+        className="button notification-settings-link"
+        href="/app/settings/notifications"
+      >
+        {catalogs[user.locale]["notifications.settings"]}
+      </Link>
     </Workspace>
   );
 }

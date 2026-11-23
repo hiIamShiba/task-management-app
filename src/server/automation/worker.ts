@@ -25,6 +25,7 @@ import {
 } from "./queue.ts";
 
 export type AutomationHandlers = {
+  planDigests?: (pool: Pool, stopping: AbortSignal) => Promise<number>;
   // These handlers run inside a SQL transaction under the owner lock. DB work only.
   generate?: (
     client: PoolClient,
@@ -51,6 +52,7 @@ export async function dispatchAutomation(
   handlers: AutomationHandlers,
   stopping: AbortSignal,
 ) {
+  const planned = (await handlers.planDigests?.(pool, stopping)) ?? 0;
   const kinds: JobKind[] = [];
   if (handlers.generate) kinds.push("recurrence");
   if (handlers.push) kinds.push("due");
@@ -61,7 +63,7 @@ export async function dispatchAutomation(
     if (!claim) break;
     await processAutomationClaim(pool, workerId, handlers, claim);
   }
-  return processed;
+  return processed + planned;
 }
 
 export async function processAutomationClaim(

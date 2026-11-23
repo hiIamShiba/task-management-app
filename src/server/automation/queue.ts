@@ -17,6 +17,7 @@ type Job = Claim & {
 export type EligibleJob = Job & {
   eligibility_ms: number;
   local_date: string | null;
+  digest_expires_at: Date | null;
   digest_in_app: boolean;
   digest_push: boolean;
 };
@@ -77,7 +78,7 @@ export async function readEligibility(client: PoolClient, job: Job) {
        p.daily_summary_enabled AS digest_in_app, p.daily_summary_push_enabled AS digest_push,
        (1000 * extract(epoch FROM (
          LEAST(j.lease_until, t.due_at_utc + CASE r.offset_minutes WHEN 0 THEN interval '5 seconds' ELSE interval '0' END,
-           (j.local_date + 1)::timestamp AT TIME ZONE u.timezone)
+           COALESCE(j.digest_expires_at, (j.local_date + 1)::timestamp AT TIME ZONE u.timezone))
            - statement_timestamp()
        )))::float8 AS eligibility_ms
      FROM app.notification_jobs j JOIN app.users u ON u.id = j.user_id
@@ -94,6 +95,7 @@ export async function readEligibility(client: PoolClient, job: Job) {
            AND t.due_at_utc + CASE r.offset_minutes WHEN 0 THEN interval '5 seconds' ELSE interval '0' END > statement_timestamp()
          WHEN 'digest' THEN p.schedule_revision = j.schedule_revision
            AND (p.daily_summary_enabled OR p.daily_summary_push_enabled)
+           AND (j.digest_expires_at IS NULL OR j.digest_expires_at > statement_timestamp())
            AND j.local_date = (statement_timestamp() AT TIME ZONE u.timezone)::date
          WHEN 'recurrence' THEN s.cancelled_at IS NULL AND s.schedule_revision = j.schedule_revision
            AND s.next_evaluation_at_utc <= statement_timestamp()

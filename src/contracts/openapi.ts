@@ -16,6 +16,11 @@ import type { ErrorCode } from "./errors.ts";
 import { dashboardContractSchema, schemas } from "./resources.ts";
 import { recurrenceSchemas } from "./recurrence.ts";
 import { pushSchemas } from "./push.ts";
+import {
+  notificationDetailsQueryContract,
+  notificationSchemas,
+  notificationsQueryContract,
+} from "./notifications.ts";
 
 const content = (name: string) => ({
   "application/json": { schema: { $ref: `#/components/schemas/${name}` } },
@@ -87,12 +92,82 @@ export function generateOpenApi() {
     openapi: "3.1.0",
     info: {
       title: "Task Management API",
-      version: "0.14.0",
+      version: "0.15.0",
       description:
-        "Personal lists, planning views, task discovery, dashboard counts, nested tasks, accounts, and profile preferences.",
+        "Personal lists, planning views, task discovery, accounts, and daily notifications.",
     },
     servers: [{ url: "/api/v1" }],
     paths: {
+      "/notification-preferences": {
+        get: {
+          summary: "Get Daily Summary settings and timezone",
+          security: sessionSecurity,
+          responses: {
+            200: response(
+              "Current notification preferences",
+              "NotificationPreferences",
+              true,
+            ),
+            ...errors(...readResourceErrors),
+          },
+        },
+        patch: {
+          summary: "Update Daily Summary time or delivery channels",
+          security: sessionSecurity,
+          parameters: [csrf, ifMatch],
+          requestBody: body("NotificationPreferencesPatch"),
+          responses: {
+            200: response(
+              "Updated notification preferences",
+              "NotificationPreferences",
+              true,
+            ),
+            409: response("Stale preference version", "Error"),
+            ...errors(...jsonErrors, ...writeResourceErrors),
+          },
+        },
+      },
+      "/notifications": {
+        get: {
+          summary: "List owned in-app Daily Summaries, newest first",
+          security: sessionSecurity,
+          parameters: queryParameters(notificationsQueryContract),
+          responses: {
+            200: response(
+              "Summary previews with totals and a cursor",
+              "NotificationPage",
+            ),
+            ...errors(...readResourceErrors),
+          },
+        },
+      },
+      "/notifications/{id}": {
+        parameters: [resourceId],
+        get: {
+          summary: "Get a summary and optionally page through one task group",
+          security: sessionSecurity,
+          parameters: queryParameters(notificationDetailsQueryContract),
+          responses: {
+            200: response("Owned Daily Summary", "NotificationSummary"),
+            ...errors(...readResourceErrors),
+          },
+        },
+        patch: {
+          summary: "Mark an owned summary read",
+          security: sessionSecurity,
+          parameters: [csrf],
+          requestBody: body("NotificationRead"),
+          responses: {
+            200: response("Read timestamp", "NotificationReadResult"),
+            ...errors(
+              ...jsonErrors,
+              ...readResourceErrors,
+              "FORBIDDEN",
+              "AUTOMATION_BUSY",
+            ),
+          },
+        },
+      },
       "/dashboard": {
         get: {
           summary: "Count active, completed, and overdue owned tasks",
@@ -579,6 +654,7 @@ export function generateOpenApi() {
           ...schemas,
           ...recurrenceSchemas,
           ...pushSchemas,
+          ...notificationSchemas,
           Csrf: csrfSchema,
           Login: loginSchema,
           LoginResult: loginResultSchema,

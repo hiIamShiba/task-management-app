@@ -102,14 +102,15 @@
       "decisions": ["D-08", "D-10"],
       "check_id": "AT-05",
       "levels": ["integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "evidence": "docs/implementation-evidence.md#m08--subtask-integrity-and-atomic-lifecycle-changes",
-      "follow_up": "M08 covers completion, selected-task reopen and stale requests. M14 verifies reminder cancellation. M15 covers digest exclusion.",
-      "planned_files": [
-        "tests/integration/task-completion.test.ts",
-        "tests/e2e/tasks.spec.ts"
+      "status": "implemented",
+      "implemented_files": [
+        "tests/integration/task-hierarchy.test.ts",
+        "tests/integration/reminder-jobs.test.ts",
+        "tests/integration/digest-jobs.test.ts",
+        "tests/e2e/subtasks.spec.ts"
       ],
+      "evidence": "docs/implementation-evidence.md#m15--daily-summary-and-in-app-notifications",
+      "planned_files": [],
       "assertions": [
         "Completion sets completed_at, removes task from active digest, and cancels pending reminders.",
         "Reopen clears completed_at only on the selected task and preserves content/list/schedule.",
@@ -229,13 +230,14 @@
       "decisions": ["D-05", "D-09", "D-11"],
       "check_id": "AT-11",
       "levels": ["unit", "integration", "e2e"],
-      "status": "planned",
-      "implemented_files": [],
-      "planned_files": [
-        "src/server/notifications/digest.test.ts",
+      "status": "implemented",
+      "implemented_files": [
+        "tests/unit/digest-calendar.test.ts",
         "tests/integration/digest-jobs.test.ts",
         "tests/e2e/notifications.spec.ts"
       ],
+      "planned_files": [],
+      "evidence": "docs/implementation-evidence.md#m15--daily-summary-and-in-app-notifications",
       "assertions": [
         "Default 06:00 and edited 07:30 use user local date/time; changing time retains the same daily idempotency identity.",
         "Today and tomorrow-through-Sunday are disjoint, priority sorted, exclude completed tasks, and show correct totals/preview limits.",

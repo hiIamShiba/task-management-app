@@ -1,6 +1,6 @@
 # API contracts
 
-[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift. Public `/api/v1` routes cover accounts, sessions, profile preferences, lists, tasks, and dashboard counts.
+[Generated OpenAPI 3.1](openapi.json) derives from `src/contracts` Zod validators. Run `npm run api:generate` after contract edits. `npm run api:check` rejects drift.
 
 ## Accounts and sessions
 
@@ -54,6 +54,13 @@ Set `reminder_offsets_minutes` to any unique combination of 0, 15, 30, 60, 120, 
 
 Push carries the task title, localized due time, and a link to the authenticated task page. Device and job status records represent provider outcomes. [OpenAPI contract](openapi.json), [worker operations](../workers/README.md#deadline-push)
 
+## Daily Summary and notification center
+
+- `GET /notification-preferences` returns the summary time, independent in-app and push flags, timezone, and ETag. Use that ETag and session CSRF on `PATCH` to change one or more writable summary preferences. Change timezone through `PATCH /me`. The local time defaults to 06:00, the in-app channel defaults to on, and summary push defaults to off.
+- `GET /notifications` returns owned Daily Summaries newest first, with a signed `next_cursor` when more exist. It defaults to 20 entries and accepts up to 100. Each entry has a local date, read timestamp, and a five-task preview with totals for Today and later this week through Sunday.
+- `GET /notifications/{id}` returns the same summary. Pass `group=today|this_week` and an optional one-based `page` to page through that group 25 tasks at a time. The other group retains its preview. Completed and removed tasks disappear from the summary.
+- `PATCH /notifications/{id}` with `{"read":true}` and session CSRF sets the read timestamp. Repeated calls return the original timestamp. Missing and foreign IDs return the same 404.
+
 ## Recurring series
 
 `POST /recurrence-series` takes an owned list ID, a task template, an optional array of template subtasks, a matching start date, a schedule timezone, and a weekly or monthly rule. Weekly rules select distinct ISO weekdays and repeat every 1, 2, or 3 weeks from the Monday of the initial week. Subtask `parent_index` values refer to earlier rows in the array. The 201 response contains `{series,first_instance}` and the series ETag.
@@ -68,7 +75,7 @@ Deleting an occurrence removes its subtree and retains the slot reservation. Del
 
 Every adapter response uses `Cache-Control: no-store` and a server-generated UUID `X-Request-ID`. Callers cannot choose that ID. Errors are `{error:{code,message_key,params,fields},request_id}`; field entries have keys/parameters. Errors/logs exclude raw SQL, configuration values, input bodies, Zod prose, and driver objects. Keys exist in both baseline language catalogs. Rate-limit errors include `minutes`, with `Retry-After` in seconds when supplied.
 
-Task, list, and profile mutations may return `503 AUTOMATION_BUSY` with `Retry-After` in seconds if a notification handoff is unresolved or the owner lock wait times out. The caller can retry the mutation with the same precondition. [Worker and deletion protocol](m11-worker-spike.md)
+Task, list, profile, and notification-preference mutations may return `503 AUTOMATION_BUSY` with `Retry-After` in seconds if a notification handoff is unresolved or the owner lock wait times out. The caller can retry the mutation with the same precondition. [Worker and deletion protocol](m11-worker-spike.md)
 
 JSON requires `application/json` (optional charset), no compression, and ≤65,536 streamed bytes. The parser counts actual UTF-8 bytes even when Content-Length is absent/false, cancels oversized streams, and rejects malformed JSON/UTF-8. Status 400 denotes unreadable input, 413 size, 415 media/encoding, and 422 validation.
 

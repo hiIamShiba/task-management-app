@@ -16,6 +16,7 @@ import {
 } from "../db/transaction.ts";
 import { validateTimezone } from "../db/timezone.ts";
 import { enqueueMail } from "../mail/outbox.ts";
+import { replanDigest } from "../notifications/digest-plan.ts";
 import { hashPassword } from "./password.ts";
 import {
   equalToken,
@@ -202,6 +203,8 @@ export async function updateAccount(
         timezone,
       ],
     );
+    if (account.timezone !== current.user.timezone)
+      await replanDigest(client, current.user.id);
     return account;
   });
 }

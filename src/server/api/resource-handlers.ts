@@ -16,6 +16,12 @@ import {
   recurrencePatchSchema,
 } from "../../contracts/recurrence.ts";
 import { pushSubscriptionSchema } from "../../contracts/push.ts";
+import {
+  notificationDetailsQuerySchema,
+  notificationPreferencesPatchSchema,
+  notificationReadSchema,
+  notificationsQuerySchema,
+} from "../../contracts/notifications.ts";
 import { loadSession, requireSessionCsrf } from "../auth/accounts.ts";
 import { readAuthConfig } from "../auth/config.ts";
 import { authenticateRequest, requireOrigin } from "../auth/request-session.ts";
@@ -24,6 +30,7 @@ import { createListService } from "../services/lists.ts";
 import { createTaskService } from "../services/tasks.ts";
 import { createRecurrenceService } from "../services/recurrence.ts";
 import { createPushSubscriptionService } from "../services/push-subscriptions.ts";
+import { createNotificationService } from "../services/notifications.ts";
 import { systemClock } from "../ports.ts";
 import { parseJson, requireEmptyBody } from "./body.ts";
 import { ApiError } from "./errors.ts";
@@ -71,6 +78,7 @@ export function createResourceHandlers(
       tasks: createTaskService(pool, authorize, undefined, undefined, clock),
       recurrence: createRecurrenceService(pool, authorize),
       push: createPushSubscriptionService(pool, authorize),
+      notifications: createNotificationService(pool, authorize),
     };
   }
 
@@ -108,6 +116,50 @@ export function createResourceHandlers(
   }
 
   return {
+    notificationPreferences: collection(
+      false,
+      async (_, { notifications, owner }) => {
+        const preferences = await notifications.preferences(owner);
+        return jsonResponse(preferences, 200, preferences.version);
+      },
+    ),
+    editNotificationPreferences: collection(
+      true,
+      async (request, { notifications, owner }) => {
+        const preferences = await notifications.patchPreferences(
+          owner,
+          await parseJson(request, notificationPreferencesPatchSchema),
+          request.headers.get("if-match"),
+        );
+        return jsonResponse(preferences, 200, preferences.version);
+      },
+    ),
+    notifications: collection(
+      false,
+      async (request, { notifications, owner }) =>
+        jsonResponse(
+          await notifications.list(
+            owner,
+            notificationsQuerySchema.parse(readQuery(request)),
+          ),
+        ),
+    ),
+    notification: item(false, async (request, { notifications, owner }, id) =>
+      jsonResponse(
+        await notifications.get(
+          owner,
+          id,
+          notificationDetailsQuerySchema.parse(readQuery(request)),
+        ),
+      ),
+    ),
+    markNotificationRead: item(
+      true,
+      async (request, { notifications, owner }, id) => {
+        await parseJson(request, notificationReadSchema);
+        return jsonResponse(await notifications.markRead(owner, id));
+      },
+    ),
     pushSubscriptions: collection(false, async (_, { push, owner }) =>
       jsonResponse(await push.list(owner)),
     ),

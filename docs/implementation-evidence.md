@@ -374,3 +374,18 @@ The closed-tab Chromium test used a synthetic push through the browser's service
 To review, open a task, enter a date and time, and select the 30-minute, 1-hour, and 2-hour options. Save, reopen the task, and clear its time to confirm the offsets are removed. With Web Push configured, open **Settings**, opt in on the current device, and use **Disable notifications on this device** to revoke it.
 
 Automated coverage maps to AT-04, AT-06, AT-12, the reminder portions of AT-05/07, and the UAT-05/06/11/25 scenarios. M15 covers digest exclusion for completed tasks. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json), [transport tests](../tests/unit/push.test.ts), [database tests](../tests/integration/reminder-jobs.test.ts), [browser tests](../tests/e2e/reminders.spec.ts)
+
+## M15 — Daily Summary and in-app notifications
+
+Completed on 23 November 2026 in Asia/Saigon. Branch `codex/m15-daily-summary` starts from M14 merge commit `216ad35`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M15 daily summary and notifications$"`.
+
+The worker plans one job per owner and local date, assembles unfinished tasks at dispatch, and skips historical dates after downtime. The notification center shows a five-task preview and total for Today and tomorrow through Sunday, with paginated views and a persistent read state. Completed or deleted tasks drop out of saved summaries. In-app delivery defaults to 06:00 local independently of browser permission. Separate opt-in controls summary push to subscribed devices.
+
+| Command                              | Result on Windows, Node 24.11.0, PostgreSQL 18                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                      | Passed lint, type generation, typechecking, handoff, OpenAPI, and formatting checks.                                                          |
+| `npm run test:unit`                  | 40 passed, including Sunday, local midnight, and DST calendar cases.                                                                          |
+| `npm run test:integration`           | 107 passed on disposable databases. Four M15 cases covered settings, ownership, previews, completion, deletion, recovery, and device retries. |
+| `npm run test:e2e -- --reporter=dot` | Production build succeeded, 100 browser checks passed, and 2 desktop-only push variants were skipped.                                         |
+
+To review, open **Notifications** from the workspace and open notification settings. Verify the displayed timezone and 06:00 default, change the time, and save. With the worker running, open the current summary after its scheduled time, expand a group with more than five tasks, and mark it read. The browser tests denied push permission and the integration tests used a fake push adapter. M17 verifies real provider and device delivery, and M18 records owner UAT. [Traceability](pre-development/test-traceability.json), [worker guide](../workers/README.md#daily-summary)

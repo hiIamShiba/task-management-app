@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **22 November 2026**. **M00–M14 are complete.** M15–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **23 November 2026**. **M00–M15 are complete.** M16–M18 are pending.
 
 ## Baseline and authority
 
@@ -25,7 +25,7 @@ Current verification covers bilingual accounts, personal lists, task editing, ne
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M15.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M16.
 
 | ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
 | --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
@@ -44,7 +44,7 @@ Dependencies below are prerequisites for accepting a milestone. Execute the mile
 | M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | Complete |
 | M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete |
 | M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | Complete |
-| M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | L        |
+| M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | Complete |
 | M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | L        |
 | M17 | Deployment candidate and operational recovery                    | M16                | D                  | L        |
 | M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | M        |
@@ -199,6 +199,8 @@ Completed on 22 November 2026. Competing-worker, deletion, lease recovery, and f
 
 ### M15 — Deliver Daily Summary and in-app fallback
 
+Completed on 23 November 2026. [M15 evidence](implementation-evidence.md#m15--daily-summary-and-in-app-notifications)
+
 - Implement enabled-by-default in-app Daily Summary at 06:00 local, configurable time/on-off, and optional browser push independent of in-app enablement/availability.
 - Build Today and tomorrow-through-Sunday groups without overlap. Exclude completed tasks; sort priority descending, due time ascending/null last, created time, then ID. Preview five per group with totals and View all.
 - Keep one logical digest identity per owner/local date across time, timezone, and locale edits. Assemble from current task state at dispatch; create the in-app summary once and track each subscription separately. Replan pending timing transactionally.
@@ -280,4 +282,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M15 — Daily Summary and in-app fallback**. Branch it from `codex/m14-deadline-reminders`.
+The next milestone is **M16 — Verify the complete MVP candidate**. Branch it from `codex/m15-daily-summary`.

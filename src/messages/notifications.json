@@ -1,0 +1,28 @@
+{
+  "en": {
+    "notifications.settings": "Notification settings",
+    "notifications.read": "Read",
+    "notifications.older": "Older summaries",
+    "notifications.latest": "Latest summaries",
+    "summary.inApp": "Show summaries in the app",
+    "summary.sendPush": "Send summaries to subscribed browsers",
+    "summary.total": "Total: {count}",
+    "summary.emptyGroup": "No unfinished tasks.",
+    "summary.viewGroup": "View all tasks for {group}",
+    "summary.previousTasks": "Previous tasks",
+    "summary.nextTasks": "Next tasks"
+  },
+  "vi": {
+    "notifications.settings": "Cài đặt thông báo",
+    "notifications.read": "Đã đọc",
+    "notifications.older": "Tóm tắt cũ hơn",
+    "notifications.latest": "Tóm tắt mới nhất",
+    "summary.inApp": "Hiện tóm tắt trong ứng dụng",
+    "summary.sendPush": "Gửi tóm tắt đến các trình duyệt đã đăng ký",
+    "summary.total": "Tổng số: {count}",
+    "summary.emptyGroup": "Không có công việc chưa hoàn thành.",
+    "summary.viewGroup": "Xem tất cả công việc trong mục {group}",
+    "summary.previousTasks": "Trang công việc trước",
+    "summary.nextTasks": "Trang công việc sau"
+  }
+}

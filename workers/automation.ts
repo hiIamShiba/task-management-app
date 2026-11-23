@@ -3,6 +3,11 @@ import { closePool, getPool } from "../src/server/db/pool.ts";
 import { generateOccurrences } from "../src/server/recurrence/generation.ts";
 import { readPushConfig } from "../src/server/push/config.ts";
 import { prepareDeadlinePush } from "../src/server/push/deadline.ts";
+import {
+  prepareDigestPush,
+  writeDigest,
+} from "../src/server/notifications/digest.ts";
+import { planDueDigests } from "../src/server/notifications/digest-plan.ts";
 import { createWebPushTransport } from "../src/server/push/transport.ts";
 import { localAccountMailBatch } from "./local-account-mail.ts";
 import { runWorker } from "./loop.ts";
@@ -22,10 +27,15 @@ try {
     accountMail,
     automation: {
       generate: generateOccurrences,
+      planDigests: planDueDigests,
+      writeDigest,
       ...(push
         ? {
             push: {
-              prepare: prepareDeadlinePush,
+              prepare: (client, job) =>
+                job.kind === "digest"
+                  ? prepareDigestPush(client, job)
+                  : prepareDeadlinePush(client, job),
               transport: createWebPushTransport(push),
             },
           }

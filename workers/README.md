@@ -1,6 +1,6 @@
 # Durable worker
 
-After `npm run setup` and `npm run db:migrate`, run `npm run worker:run` in a separate terminal. Use `npm run worker:run -- --once` for one iteration. The entry point generates weekly and monthly occurrences and captures account mail locally. `npm run mail:dispatch` runs an account mail batch and accepts `-- --watch`.
+After `npm run setup` and `npm run db:migrate`, run `npm run worker:run` in a separate terminal. Use `npm run worker:run -- --once` for one iteration. The entry point generates weekly and monthly occurrences, processes Daily Summaries, and captures account mail locally. `npm run mail:dispatch` runs an account mail batch and accepts `-- --watch`.
 
 A recurrence job becomes eligible at the previous occurrence's original due boundary. Each transaction processes up to 100 slots for one series, then immediately requeues any remaining catch-up. For monthly rules, the worker applies the stored missing-day policy and reserves each distinct effective date once. Keep the worker running to finish the backlog and maintain the next occurrence.
 
@@ -9,6 +9,12 @@ Run the web app and worker with the same `DATABASE_URL`, `APP_ORIGIN`, and `MAIL
 The bundled adapter requires loopback HTTP and a loopback database. It writes one JSON capture per accepted job to `.local-mail/` or the dedicated directory set by `MAIL_CAPTURE_DIR`. Use the `text` field to open links manually. Keep the capture directory private and outside served or synced folders. The worker removes expired captures while watching or on its next run. Captures are local development mail.
 
 The dispatcher leases one due job at a time, calls the adapter outside the database transaction, and records the outcome. A provider has up to ten seconds to respond. Explicit temporary failures retry after one minute and then five minutes, within the original expiry. A rejection or exhausted retry becomes `failed`. An exception, timed-out call, or interrupted lease becomes `unknown` and ends automatic attempts. An account job expires after 24 hours and a reset job expires with its token after 30 minutes. Terminal transitions in PostgreSQL purge the encrypted payload. An accepted state records acceptance by the configured adapter.
+
+## Daily Summary
+
+The worker plans summaries for each account's current local day. After downtime it can deliver today's summary late, until local midnight. It uses one job identity per account and local date. Preference and timezone changes replan pending work in the same transaction. A completed date keeps its job identity and does not send again when settings change.
+
+The in-app channel works independently of Web Push configuration and browser permission. Summary push requires the saved summary-push setting and an active browser subscription. The push displays group counts and links to the notification center, or to Today for push-only accounts. Device retry and ambiguous delivery use the same handoff rules as deadline reminders.
 
 ## Deadline push
 

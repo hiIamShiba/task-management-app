@@ -1,5 +1,7 @@
 const taskPath =
   /^\/app\/tasks\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const allowedPath = (path) =>
+  path === "/app/notifications" || path === "/app/today" || taskPath.test(path);
 
 self.addEventListener("install", (event) =>
   event.waitUntil(self.skipWaiting()),
@@ -18,7 +20,7 @@ self.addEventListener("push", (event) => {
   if (
     !notification ||
     typeof notification.path !== "string" ||
-    !taskPath.test(notification.path) ||
+    !allowedPath(notification.path) ||
     typeof notification.title !== "string" ||
     typeof notification.body !== "string"
   )
@@ -35,7 +37,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const path = event.notification.data?.path;
-  if (typeof path !== "string" || !taskPath.test(path)) return;
+  if (typeof path !== "string" || !allowedPath(path)) return;
   event.waitUntil(
     (async () => {
       const target = new URL(path, self.location.origin).href;

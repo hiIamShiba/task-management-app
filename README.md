@@ -19,9 +19,9 @@ Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell
 
 `npm run db:down` stops services and retains the volume. For Docker errors, start Docker Desktop's Linux engine and rerun `npm run db:up`. M02 adds seven application tables and a versioned migration; runtime and migration roles are separate.
 
-Run `npm run worker:run` in a second terminal to generate weekly and monthly occurrences and capture account mail locally. To test account recovery, choose **Forgot password?** on the login page and open the reset link in the matching JSON capture under `.local-mail/`. [Worker commands and recovery](workers/README.md)
+Run `npm run worker:run` in a second terminal to generate weekly and monthly occurrences, create Daily Summaries, and capture account mail locally. To test account recovery, choose **Forgot password?** on the login page and open the reset link in the matching JSON capture under `.local-mail/`. [Worker commands and recovery](workers/README.md)
 
-Timed tasks can schedule browser reminders. Configure Web Push for the app and worker, then enable notifications from **Settings** on the device that should receive them. [Web Push configuration](workers/README.md#deadline-push)
+Open **Notifications** to read Daily Summaries and edit their local delivery time. Configure Web Push for the app and worker, then enable browser notifications on each device for timed task reminders or optional Daily Summary push. [Web Push configuration](workers/README.md#deadline-push)
 
 ## Verification
 
@@ -61,6 +61,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M11.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed milestones and their verification.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

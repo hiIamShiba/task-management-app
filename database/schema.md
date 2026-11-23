@@ -51,6 +51,8 @@ Indexes cover email, token lookup and expiry, ready mail jobs and leases, owner 
 
 Service mutations and the worker enforce the dispatch guard and share the resource lock order. [Worker protocol](../docs/m11-worker-spike.md)
 
+Daily Summary adds an indexed `digest_plans` row per owner for their next planning check. Preference creation initializes it. The migration seeds existing owners so the next cycle can plan their current local day. The job records its local-day expiry. Owned `digest_tasks` links capture membership at dispatch and cascade when a notification or task is deleted. Displayed task data comes from current owned task rows, and completed items are filtered on read. [Daily Summary migration](migrations/1795824000000_daily_summary.sql)
+
 Weekly series must match the initial weekday on insert. Later rule revisions can remove that weekday while retaining the original Monday anchor. The series DELETE operation records its audit event in the same transaction as cancellation and future task removal. [Weekly recurrence migration](migrations/1795564800000_weekly_recurrence.sql)
 
 Monthly inserts validate the start date against the selected days and missing-day policy. The existing constraint requires an explicit policy for days 29–31. Both frequencies use the same immutable slot reservation, keyed by the series and effective local date. [Monthly recurrence migration](migrations/1795651200000_monthly_recurrence.sql)

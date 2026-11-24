@@ -413,10 +413,16 @@ describe("M15 Daily Summary", () => {
       return "accepted";
     });
     await Promise.all([run({ send }), run({ send })]);
-    await run({ send });
-    expect(
-      send.mock.calls.map(([message]) => message.subscriptionId).sort(),
-    ).toEqual([accepted, retried, ambiguous].sort());
+    // A contended claim can be deferred for one second by the worker.
+    await vi.waitFor(
+      async () => {
+        await run({ send });
+        expect(
+          send.mock.calls.map(([message]) => message.subscriptionId).sort(),
+        ).toEqual([accepted, retried, ambiguous].sort());
+      },
+      { timeout: 5000 },
+    );
     expect(send.mock.calls[0][0].notification).toMatchObject({
       title: "Tóm tắt hằng ngày của bạn",
       path: "/app/notifications",

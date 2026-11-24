@@ -1,25 +1,44 @@
 import "server-only";
 import type { Pool, PoolClient } from "pg";
 import {
+  dateSchema,
   idSchema,
   instantSchema,
   taskTitlePatchSchema,
+  type DashboardQuery,
+  type SubtaskCreate,
+  type TaskCollectionPage,
   type TaskCollectionQuery,
   type TaskCreate,
+  type TaskDetailsQuery,
   type TaskPage,
   type TaskPatch,
 } from "../../contracts/resources.ts";
 import { ApiError } from "../api/errors.ts";
 import { createCursorCodec } from "../api/pagination.ts";
 import { requireVersion } from "../api/preconditions.ts";
-import { lockOwnedResources, withOwnerTransaction } from "../db/transaction.ts";
-import { findOwnedList } from "../repositories/lists.ts";
 import {
+  lockOwnedResources,
+  withAutomationOwnerTransaction,
+  withReadSnapshot,
+} from "../db/transaction.ts";
+import { readOwnerTimezone } from "../db/timezone.ts";
+import { findOwnedList } from "../repositories/lists.ts";
+import { readServerEnvironment } from "../env.ts";
+import { calendar } from "../calendar.ts";
+import { systemClock } from "../ports.ts";
+import {
+  countOwnedDashboardTasks,
   editOwnedTask,
   findOwnedTask,
   findOwnedTaskDetails,
-  findOwnedTaskPage,
+  findOwnedTaskCollection,
+  findOwnedSubtaskPage,
+  findOwnedSubtree,
   insertOwnedTask,
+  readOccurrenceSchedule,
+  type TaskCollectionPosition,
+  type TaskQueryScope,
 } from "../repositories/tasks.ts";
 import {
   auditResource,
@@ -28,76 +47,238 @@ import {
   type CancelResourceWork,
 } from "./resource-deletion.ts";
 
+function invalidHierarchy(field: "list_id" | "parent_task_id") {
+  return new ApiError("VALIDATION_ERROR", {
+    [field]: { message_key: "error.invalidField", params: {} },
+  });
+}
+
+function cursorPosition(tuple: readonly unknown[]) {
+  const createdAt = instantSchema.safeParse(tuple[0]);
+  const id = idSchema.safeParse(tuple[1]);
+  if (!createdAt.success || !id.success) throw new ApiError("VALIDATION_ERROR");
+  return { createdAt: createdAt.data, id: id.data };
+}
+
+function collectionPosition(
+  tuple: (string | number | null)[],
+  sort: TaskQueryScope["sort"],
+): TaskCollectionPosition {
+  const position = cursorPosition(tuple);
+  const key = tuple[2];
+  const valid =
+    sort === "created_at"
+      ? tuple.length === 2
+      : tuple.length === 3 &&
+        (sort === "due_date"
+          ? key === null || dateSchema.safeParse(key).success
+          : typeof key === "number" &&
+            Number.isInteger(key) &&
+            key >= 1 &&
+            key <= 4);
+  if (!valid) throw new ApiError("VALIDATION_ERROR");
+  return { ...position, key: key ?? null };
+}
+
 export function createTaskService(
   pool: Pool,
   authorize?: (client: PoolClient) => Promise<void>,
   cancel: CancelResourceWork = cancelResourceWork,
+  adapter = calendar,
+  clock = systemClock,
 ) {
   async function lockTask(
     client: PoolClient,
     ownerId: string,
     taskId: string,
-    targetList?: string,
+    patch: TaskPatch = {},
+    deleting = false,
   ) {
     await authorize?.(client);
-    const current = await findOwnedTask(client, ownerId, taskId);
+    const current = await findOwnedTask(client, ownerId, taskId, adapter);
+    const listId = patch.list_id ?? current.list_id;
+    const parentId =
+      patch.parent_task_id === undefined
+        ? current.parent_task_id
+        : patch.parent_task_id;
+    const subtree =
+      deleting ||
+      listId !== current.list_id ||
+      patch.status === "completed" ||
+      parentId !== current.parent_task_id
+        ? await findOwnedSubtree(client, ownerId, current.id)
+        : [];
     await lockOwnedResources(client, ownerId, {
-      lists: targetList ? [current.list_id, targetList] : [current.list_id],
-      tasks: [taskId],
+      lists: [current.list_id, listId],
+      tasks: [
+        current.id,
+        ...subtree.map(({ id }) => id),
+        ...(current.parent_task_id ? [current.parent_task_id] : []),
+        ...(parentId ? [parentId] : []),
+      ],
     });
-    return findOwnedTask(client, ownerId, taskId);
+    return {
+      current: await findOwnedTask(client, ownerId, taskId, adapter),
+      listId,
+      parentId,
+      subtree,
+    };
+  }
+
+  async function readSubtasks(
+    db: PoolClient,
+    ownerId: string,
+    parentId: string,
+    query: TaskDetailsQuery,
+  ): Promise<TaskPage> {
+    const codec = createCursorCodec(readServerEnvironment().CURSOR_SECRET);
+    const scope = { parentId };
+    let after = null;
+    if (query.subtask_cursor) {
+      const tuple = codec.decode(query.subtask_cursor, ownerId, scope);
+      if (tuple.length !== 2) throw new ApiError("VALIDATION_ERROR");
+      after = cursorPosition(tuple);
+    }
+    const { items, hasMore } = await findOwnedSubtaskPage(
+      db,
+      ownerId,
+      parentId,
+      query.limit,
+      after,
+      adapter,
+    );
+    const last = items.at(-1);
+    return {
+      items: items.map(({ task }) => task),
+      next_cursor:
+        hasMore && last
+          ? codec.encode(ownerId, scope, [last.cursorTime, last.task.id])
+          : null,
+    };
   }
 
   return {
-    async collection(
+    dashboard: (ownerId: string, filters: DashboardQuery) => {
+      const asOf = clock.now();
+      return withReadSnapshot(pool, async (client) => {
+        if (filters.list_id)
+          await findOwnedList(client, ownerId, filters.list_id);
+        const timezone = await readOwnerTimezone(client, ownerId);
+        return countOwnedDashboardTasks(
+          client,
+          ownerId,
+          filters,
+          asOf,
+          timezone,
+          adapter,
+        );
+      });
+    },
+    collection: (
       ownerId: string,
       query: TaskCollectionQuery,
-      secret: string,
-    ): Promise<TaskPage> {
-      const listId =
-        query.list_id || query.view
-          ? (await findOwnedList(pool, ownerId, query.list_id)).id
+    ): Promise<TaskCollectionPage> =>
+      withReadSnapshot(pool, async (client) => {
+        const view = query.view ?? null;
+        const listId =
+          query.list_id || view === "inbox"
+            ? (await findOwnedList(client, ownerId, query.list_id)).id
+            : null;
+        const today =
+          view === "today" || view === "upcoming"
+            ? adapter.localDate(
+                clock.now().toISOString(),
+                await readOwnerTimezone(client, ownerId),
+              )
+            : null;
+        const sort = query.sort ?? "created_at";
+        const scope: TaskQueryScope = {
+          view,
+          listId,
+          today,
+          status:
+            query.status ?? (view === "completed" ? "completed" : "active"),
+          priority: query.priority ?? null,
+          search: query.search ?? null,
+          dateFrom: query.date_from ?? null,
+          dateTo: query.date_to ?? null,
+          sort,
+          order: query.order ?? (sort === "due_date" ? "asc" : "desc"),
+        };
+        const codec = createCursorCodec(readServerEnvironment().CURSOR_SECRET);
+        const after = query.cursor
+          ? collectionPosition(codec.decode(query.cursor, ownerId, scope), sort)
           : null;
-      const status = query.status ?? "active";
-      const filters = { listId, status };
-      const codec = createCursorCodec(secret);
-      let after = null;
-      if (query.cursor) {
-        const tuple = codec.decode(query.cursor, ownerId, filters);
-        const createdAt = instantSchema.safeParse(tuple[0]);
-        const id = idSchema.safeParse(tuple[1]);
-        if (tuple.length !== 2 || !createdAt.success || !id.success)
-          throw new ApiError("VALIDATION_ERROR");
-        after = { createdAt: createdAt.data, id: id.data };
-      }
-      const { items, hasMore } = await findOwnedTaskPage(
-        pool,
-        ownerId,
-        listId,
-        status,
-        query.limit,
-        after,
-      );
-      const last = items.at(-1);
-      return {
-        items: items.map(({ task }) => task),
-        next_cursor:
-          hasMore && last
-            ? codec.encode(ownerId, filters, [last.cursorTime, last.task.id])
-            : null,
-      };
-    },
+        const { items, hasMore, count } = await findOwnedTaskCollection(
+          client,
+          ownerId,
+          scope,
+          query.limit,
+          after,
+          adapter,
+        );
+        const last = items.at(-1)?.position;
+        return {
+          items: items.map(({ task }) => task),
+          next_cursor:
+            hasMore && last
+              ? codec.encode(
+                  ownerId,
+                  scope,
+                  sort === "created_at"
+                    ? [last.createdAt, last.id]
+                    : [last.createdAt, last.id, last.key],
+                )
+              : null,
+          ...(after ? {} : { total_count: count }),
+        };
+      }),
     read: (ownerId: string, taskId: string) =>
-      findOwnedTask(pool, idSchema.parse(ownerId), idSchema.parse(taskId)),
-    details: (ownerId: string, taskId: string) =>
-      findOwnedTaskDetails(pool, ownerId, taskId),
+      findOwnedTask(
+        pool,
+        idSchema.parse(ownerId),
+        idSchema.parse(taskId),
+        adapter,
+      ),
+    details: (
+      ownerId: string,
+      taskId: string,
+      query: TaskDetailsQuery = { limit: 50 },
+    ) =>
+      withReadSnapshot(pool, async (client) => {
+        const details = await findOwnedTaskDetails(
+          client,
+          ownerId,
+          taskId,
+          adapter,
+        );
+        const subtasks = await readSubtasks(
+          client,
+          ownerId,
+          details.task.id,
+          query,
+        );
+        return { ...details, subtasks };
+      }),
     create: (ownerId: string, input: TaskCreate) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
         await authorize?.(client);
         const listId =
           input.list_id ?? (await findOwnedList(client, ownerId)).id;
         await lockOwnedResources(client, ownerId, { lists: [listId] });
-        return insertOwnedTask(client, ownerId, listId, input);
+        return insertOwnedTask(client, ownerId, listId, input, adapter);
+      }),
+    createSubtask: (ownerId: string, parentId: string, input: SubtaskCreate) =>
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
+        const { current } = await lockTask(client, ownerId, parentId);
+        return insertOwnedTask(
+          client,
+          ownerId,
+          current.list_id,
+          input,
+          adapter,
+          current.id,
+        );
       }),
     edit: (
       ownerId: string,
@@ -106,13 +287,68 @@ export function createTaskService(
       ifMatch: string | null,
       requestId: string,
     ) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
-        const current = await lockTask(client, ownerId, taskId, patch.list_id);
-        requireVersion(ifMatch, current.version);
-        const task = await editOwnedTask(client, ownerId, current, {
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
+        const changes = {
           ...patch,
           list_id: patch.list_id?.toLowerCase(),
-        });
+          parent_task_id:
+            patch.parent_task_id?.toLowerCase() ?? patch.parent_task_id,
+        };
+        const { current, listId, parentId, subtree } = await lockTask(
+          client,
+          ownerId,
+          taskId,
+          changes,
+        );
+        requireVersion(ifMatch, current.version);
+        const changesPlacementOrDeadline =
+          listId !== current.list_id ||
+          parentId !== current.parent_task_id ||
+          changes.due_date !== undefined ||
+          changes.due_time !== undefined ||
+          changes.due_timezone !== undefined;
+        const occurrence = changesPlacementOrDeadline
+          ? await readOccurrenceSchedule(client, ownerId, current.id)
+          : undefined;
+        if (occurrence?.series_id && listId !== current.list_id)
+          throw invalidHierarchy("list_id");
+        if (
+          parentId &&
+          (parentId !== current.parent_task_id || listId !== current.list_id)
+        ) {
+          if (subtree.some(({ id }) => id === parentId))
+            throw invalidHierarchy("parent_task_id");
+          const parent = await findOwnedTask(
+            client,
+            ownerId,
+            parentId,
+            adapter,
+          );
+          if (parent.list_id !== listId)
+            throw invalidHierarchy(
+              changes.parent_task_id ? "parent_task_id" : "list_id",
+            );
+          if (occurrence) throw invalidHierarchy("parent_task_id");
+        }
+        const task = await editOwnedTask(
+          client,
+          ownerId,
+          current,
+          changes,
+          adapter,
+          occurrence?.scheduled_timezone,
+        );
+        if (changes.status === "completed") {
+          for (const item of subtree) {
+            if (item.status !== "completed")
+              await cancel(
+                client,
+                ownerId,
+                { kind: "task", id: item.id },
+                "complete",
+              );
+          }
+        }
         if (patch.title !== undefined)
           await auditResource(
             client,
@@ -132,11 +368,17 @@ export function createTaskService(
       requestId: string,
     ) => {
       idSchema.parse(requestId);
-      return withOwnerTransaction(pool, ownerId, async (client) => {
-        const current = await lockTask(client, ownerId, taskId);
+      return withAutomationOwnerTransaction(pool, ownerId, async (client) => {
+        const { current } = await lockTask(client, ownerId, taskId);
         requireVersion(ifMatch, current.version);
         const patch = taskTitlePatchSchema.parse(input);
-        const task = await editOwnedTask(client, ownerId, current, patch);
+        const task = await editOwnedTask(
+          client,
+          ownerId,
+          current,
+          patch,
+          adapter,
+        );
         await auditResource(
           client,
           ownerId,
@@ -153,13 +395,28 @@ export function createTaskService(
       ifMatch: string | null,
       requestId: string,
     ) =>
-      withOwnerTransaction(pool, ownerId, async (client) => {
-        const task = await lockTask(client, ownerId, taskId);
-        requireVersion(ifMatch, task.version);
+      withAutomationOwnerTransaction(pool, ownerId, async (client) => {
+        const { current, subtree } = await lockTask(
+          client,
+          ownerId,
+          taskId,
+          {},
+          true,
+        );
+        requireVersion(ifMatch, current.version);
+        for (const item of subtree) {
+          if (item.id !== current.id)
+            await cancel(
+              client,
+              ownerId,
+              { kind: "task", id: item.id },
+              "delete",
+            );
+        }
         await deleteResource(
           client,
           ownerId,
-          { kind: "task", id: taskId },
+          { kind: "task", id: current.id },
           requestId,
           cancel,
         );

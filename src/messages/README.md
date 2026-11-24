@@ -4,4 +4,4 @@
 
 Before sign-in, the language switch writes the allowlisted `task_locale` cookie for one year. Vietnamese is the default, matching the database user default. After sign-in, the verified account locale determines the language. Profile settings persist changes across sessions and devices.
 
-Use `formatCalendarDate` for a date-only value and `formatDateTime` for an instant with an explicit IANA zone. These functions format values for display. M07 applies saved timezones to calendar and scheduling behavior.
+Use `formatCalendarDate` for a date-only value and `formatDateTime` for an instant with an explicit IANA zone. These functions format values for display. Task rows format timed deadlines in their recorded zones and standalone date-only deadlines as calendar dates.

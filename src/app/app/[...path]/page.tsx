@@ -6,7 +6,8 @@ export default async function ProtectedPath({
 }: PageProps<"/app/[...path]">) {
   const path = `/app/${(await params).path.join("/")}`;
   await requirePageSession(path);
-  if (path === "/app/settings" || path === "/app/settings/language")
-    redirect("/app/settings/profile");
+  if (path === "/app/settings") redirect("/app/settings/profile");
+  if (path === "/app/settings/language")
+    redirect("/app/settings/profile#profile-locale");
   notFound();
 }

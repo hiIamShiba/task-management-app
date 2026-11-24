@@ -1,6 +1,6 @@
 # Task Management App
 
-Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Manage tasks in Inbox and personal lists, recover your password, and change profile settings in Vietnamese or English.
+Personal task management web app based on the [requirements baseline](docs/planning-documentation/00_README.md). Manage tasks and subtasks in personal lists, plan deadlines in Today and Upcoming, and find tasks by search and filters. The workspace and account settings are available in Vietnamese and English.
 
 ## Local setup
 
@@ -19,7 +19,9 @@ Open [localhost:3000](http://localhost:3000) to register and sign in. The [shell
 
 `npm run db:down` stops services and retains the volume. For Docker errors, start Docker Desktop's Linux engine and rerun `npm run db:up`. M02 adds seven application tables and a versioned migration; runtime and migration roles are separate.
 
-Run `npm run mail:dispatch -- --watch` in a second terminal to capture account mail locally. Register or choose **Forgot password?** on the login page, then open the matching JSON capture under `.local-mail/`. Open the reset link from its `text` field to choose a new password. [Account mail worker](workers/README.md)
+Run `npm run worker:run` in a second terminal to generate weekly and monthly occurrences, create Daily Summaries, and capture account mail locally. To test account recovery, choose **Forgot password?** on the login page and open the reset link in the matching JSON capture under `.local-mail/`. [Worker commands and recovery](workers/README.md)
+
+Open **Notifications** to read Daily Summaries and edit their local delivery time. Configure Web Push for the app and worker, then enable browser notifications on each device for timed task reminders or optional Daily Summary push. [Web Push configuration](workers/README.md#deadline-push)
 
 ## Verification
 
@@ -31,7 +33,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`check` runs ESLint, route type generation, strict TypeScript, handoff validation, generated OpenAPI drift checks, and Prettier. `test:unit` covers API, environment, and localization contracts. `test:integration` and `test:e2e` each provision and remove a disposable local PostgreSQL database. The browser suite checks accounts, tasks, and lists on a production build at 360px, 768px, and desktop widths.
+`check` runs ESLint, route type generation, strict TypeScript, handoff validation, generated OpenAPI drift checks, and Prettier. `test:unit` covers API, environment, and localization contracts plus fixed calendar fixtures for midnight and DST. `test:integration` and `test:e2e` each provision and remove a disposable local PostgreSQL database. The browser suite checks accounts, tasks, and lists on a production build at 360px, 768px, and desktop widths.
 
 Production builds explicitly use Next.js's supported Webpack option. On the verified Windows environment, Turbopack's CSS subprocess exits before connecting, even after a clean install and outside the sandbox. Use a normal host terminal for build/browser and Docker checks: the restricted Codex sandbox also blocks a prerender directory operation and Docker access. Development still defaults to Turbopack; if it encounters the same subprocess error, use `npm run dev -- --webpack`. See [M01 evidence](docs/implementation-evidence.md) for diagnosis, exact results, and prerequisites.
 
@@ -51,7 +53,7 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 | `src/server/`                  | Server-only application and data services                                   |
 | `src/messages/`                | Runtime Vietnamese and English catalogs and formatters                      |
 | `database/`                    | Physical schema, restricted-role provisioning, and versioned SQL migrations |
-| `workers/`                     | Independent account mail dispatcher and future automation boundary          |
+| `workers/`                     | Durable worker, account mail dispatcher, and handoff recovery               |
 | `tests/e2e/`                   | Production browser checks for accounts, tasks, lists, and the shell         |
 | `docs/planning-documentation/` | Product baseline and evidence-linked handoff checklist                      |
 | `docs/pre-development/`        | Prepared engineering/UX/QA drafts and remaining approval/capacity inputs    |
@@ -59,6 +61,6 @@ Tailwind CSS v4 is configured through `postcss.config.mjs` and imported in `src/
 
 The SRS governs business behavior. The [physical schema](database/schema.md) and [API contracts](docs/api-foundations.md) describe the implementation, including HTTPS proxy and origin configuration.
 
-Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed scope through M06.
+Follow the [MVP v1 implementation plan](docs/mvp-v1-plan.md) for milestones and exit gates. [Implementation evidence](docs/implementation-evidence.md) records the completed milestones and their verification.
 
 The [pre-development handoff](docs/pre-development/README.md) separates prepared work from approvals, estimates, and business tests still to come. `npm run check:handoff` validates the P0/UAT mapping, translation key/placeholder parity, and local references; it does not claim product acceptance coverage.

@@ -55,11 +55,14 @@ export function Modal({
       aria-labelledby={headingId}
       aria-busy={busy || undefined}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onDismiss();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab" || event.defaultPrevented) return;
+        if ((event.target as Element).closest("dialog") !== event.currentTarget)
+          return;
         const stops = Array.from(
           event.currentTarget.querySelectorAll<HTMLElement>(
             "a[href], button, input, select, textarea, [tabindex]",

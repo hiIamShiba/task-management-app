@@ -10,10 +10,12 @@ export class FakeClock implements Clock {
   }
 }
 
-// Fixture mappings do not pretend to implement DST semantics; M07 supplies the real adapter.
 export class FakeCalendar implements Calendar {
   readonly dates = new Map<string, string>();
   readonly instants = new Map<string, string>();
+  endOfDate(date: string, zone: string) {
+    return this.resolve(date, "end", zone);
+  }
   localDate(instant: string, zone: string) {
     const result = this.dates.get(`${instant}|${zone}`);
     if (!result) throw new Error("Missing calendar fixture");
@@ -35,10 +37,7 @@ export class FakeMail implements Mail {
 }
 export class FakePush implements Push {
   readonly sent: Parameters<Push["send"]>[0][] = [];
-  result: Awaited<ReturnType<Push["send"]>> = {
-    state: "accepted",
-    reference: "fake-push",
-  };
+  result: Awaited<ReturnType<Push["send"]>> = "accepted";
   async send(message: Parameters<Push["send"]>[0]) {
     this.sent.push(structuredClone(message));
     return this.result;

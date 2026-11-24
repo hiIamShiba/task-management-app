@@ -47,7 +47,7 @@ export async function AccountLayout({
   const copy = catalogs[await getRequestLocale()];
   return (
     <div className="account-layout">
-      <a className="skip-link" href="#main-content">
+      <a className="skip-link" href="#main-content" tabIndex={0}>
         {copy["a11y.skipContent"]}
       </a>
       <header className="shell-header account-header">

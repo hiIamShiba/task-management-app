@@ -9,10 +9,38 @@ import {
 import { Feedback } from "@/components/shell/feedback";
 import { Modal } from "@/components/shell/modal";
 import { countedListSchema, taskDetailsSchema } from "@/contracts/resources";
+import { recurrenceSeriesSchema } from "@/contracts/recurrence";
+import type { MessageKey } from "@/messages/catalog";
 import { useLanguage } from "@/messages/provider";
 import { useLoginRedirect } from "./use-login-redirect";
 
-type Confirmation = { count: number; version: number };
+type Confirmation = { count?: number; version: number; activeSeries?: boolean };
+const deletionCopy = {
+  list: {
+    title: "list.deleteTitle",
+    action: "list.delete",
+    warning: "list.deleteWarningCurrent",
+    changed: "list.changed",
+  },
+  task: {
+    title: "task.deleteTitle",
+    action: "task.delete",
+    warning: "task.deleteWarning",
+    changed: "task.deleteChanged",
+  },
+  occurrence: {
+    title: "repeat.deleteOccurrenceTitle",
+    action: "task.deleteOccurrence",
+    warning: "task.deleteOccurrenceConfirm",
+    changed: "repeat.occurrenceChanged",
+  },
+  series: {
+    title: "repeat.deleteSeriesTitle",
+    action: "repeat.deleteSeries",
+    warning: "repeat.deleteSeriesConfirm",
+    changed: "repeat.seriesChanged",
+  },
+} satisfies Record<string, Record<string, MessageKey>>;
 
 export function DeletionDialog({
   kind,
@@ -20,7 +48,7 @@ export function DeletionDialog({
   onDismiss,
   onDeleted,
 }: {
-  kind: "list" | "task";
+  kind: keyof typeof deletionCopy;
   id: string;
   onDismiss: () => void;
   onDeleted: () => void;
@@ -31,7 +59,8 @@ export function DeletionDialog({
   const [confirmed, setConfirmed] = useState<Confirmation>();
   const [changed, setChanged] = useState(false);
   const cancelButton = useRef<HTMLButtonElement>(null);
-  const path = kind === "list" ? `lists/${id}` : `tasks/${id}`;
+  const path = `${kind === "list" ? "lists" : kind === "series" ? "recurrence-series" : "tasks"}/${id}`;
+  const copy = deletionCopy[kind];
 
   useEffect(() => {
     if (changed && confirmed && !pending) cancelButton.current?.focus();
@@ -43,11 +72,14 @@ export function DeletionDialog({
     if (kind === "list") {
       const list = countedListSchema.parse(data);
       setConfirmed({ count: list.task_count, version: list.version });
+    } else if (kind === "series") {
+      setConfirmed({ version: recurrenceSeriesSchema.parse(data).version });
     } else {
       const details = taskDetailsSchema.parse(data);
       setConfirmed({
         count: details.task_count,
         version: details.task.version,
+        activeSeries: details.recurrence?.active,
       });
     }
   }
@@ -59,7 +91,7 @@ export function DeletionDialog({
   return (
     <Modal
       open
-      title={t(kind === "list" ? "list.deleteTitle" : "task.deleteTitle")}
+      title={t(copy.title)}
       busy={pending && Boolean(confirmed)}
       onDismiss={() => {
         if (!pending || !confirmed) onDismiss();
@@ -70,19 +102,15 @@ export function DeletionDialog({
       {confirmed && (
         <p>
           {t(
-            kind === "list"
-              ? "list.deleteWarningCurrent"
-              : "task.deleteWarning",
-            { count: confirmed.count },
+            kind === "occurrence" && !confirmed.activeSeries
+              ? "repeat.deleteStoppedOccurrenceConfirm"
+              : copy.warning,
+            { count: confirmed.count ?? 0 },
           )}{" "}
           {t("list.irreversible")}
         </p>
       )}
-      {changed && confirmed && (
-        <p role="status">
-          {t(kind === "list" ? "list.changed" : "task.deleteChanged")}
-        </p>
-      )}
+      {changed && confirmed && <p role="status">{t(copy.changed)}</p>}
       {message && (
         <p className="account-error" role="alert">
           {message}
@@ -128,13 +156,7 @@ export function DeletionDialog({
               }, goToLogin)
             }
           >
-            {t(
-              pending
-                ? "common.deleting"
-                : kind === "list"
-                  ? "list.delete"
-                  : "task.delete",
-            )}
+            {t(pending ? "common.deleting" : copy.action)}
           </button>
         ) : (
           message && (

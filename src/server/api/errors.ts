@@ -7,14 +7,16 @@ import {
 } from "../../contracts/errors.ts";
 
 export class ApiError extends Error {
+  readonly code: ErrorCode;
+  readonly fields: FieldErrors;
+  readonly retryAfter?: number;
   readonly status: number;
   readonly messageKey: string;
-  constructor(
-    readonly code: ErrorCode,
-    readonly fields: FieldErrors = {},
-    readonly retryAfter?: number,
-  ) {
+  constructor(code: ErrorCode, fields: FieldErrors = {}, retryAfter?: number) {
     super(code);
+    this.code = code;
+    this.fields = fields;
+    this.retryAfter = retryAfter;
     [this.status, this.messageKey] = errorDefinitions[code];
   }
 }

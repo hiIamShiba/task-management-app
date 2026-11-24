@@ -30,7 +30,7 @@ export function testConfiguration(env) {
   return { admin, migration, runtime };
 }
 
-export async function createDisposableDatabase(env) {
+export async function createDisposableDatabase(env, migrationCount) {
   const config = testConfiguration(env);
   // No caller can select this name. CREATE DATABASE refuses a preexisting name.
   const name = `task_app_test_${randomUUID().replaceAll("-", "")}`;
@@ -54,7 +54,7 @@ export async function createDisposableDatabase(env) {
     const schemaAdminUrl = new URL(config.admin);
     schemaAdminUrl.pathname = `/${name}`;
     await provisionSchemas(schemaAdminUrl.href);
-    const migrations = await migrate(migrationUrl.href);
+    const migrations = await migrate(migrationUrl.href, migrationCount);
     pool = new pg.Pool({
       connectionString: runtimeUrl.href,
       max: 5,
@@ -71,6 +71,7 @@ export async function createDisposableDatabase(env) {
       name,
       pool,
       migrationUrl: migrationUrl.href,
+      runtimeUrl: runtimeUrl.href,
       applied: migrations.length,
       async dispose() {
         await pool.end();

@@ -28,8 +28,15 @@
     "db:provision": "node --env-file=.env scripts/database.mjs provision",
     "db:migrate": "node --env-file=.env scripts/database.mjs migrate",
     "mail:dispatch": "node --conditions=react-server --env-file-if-exists=.env workers/account-mail.ts",
+    "worker:run": "node --conditions=react-server --env-file-if-exists=.env workers/automation.ts",
+    "worker:resolve-handoff": "node --conditions=react-server --env-file-if-exists=.env workers/resolve-handoff.ts",
+    "push:rotate-keys": "node --conditions=react-server --env-file-if-exists=.env workers/rotate-push-keys.ts",
     "api:generate": "node scripts/openapi.ts",
-    "api:check": "node scripts/openapi.ts --check"
+    "api:check": "node scripts/openapi.ts --check",
+    "smoke:deploy": "node --env-file-if-exists=.env scripts/smoke-deploy.mjs",
+    "ops:status": "node --env-file-if-exists=.env scripts/ops-status.mjs",
+    "ops:restore-drill": "node --conditions=react-server --env-file-if-exists=.env scripts/backup-restore-drill.ts",
+    "uat:seed": "node --conditions=react-server --env-file-if-exists=.env scripts/seed-uat.ts"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -37,6 +44,8 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "0.0.1",
+    "temporal-polyfill": "1.0.8",
+    "web-push": "3.6.7",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -46,6 +55,7 @@
     "@types/pg": "8.23.1",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
+    "@types/web-push": "3.6.4",
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "node-pg-migrate": "9.0.0",

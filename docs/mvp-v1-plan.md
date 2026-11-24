@@ -1,6 +1,6 @@
 # MVP v1 implementation plan
 
-Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **19 November 2026**. **M00–M06 are complete.** M07–M18 are pending.
+Prepared on **17 November 2026 (Asia/Saigon)** for the project owner as PO/PM and Codex as engineer. Updated on **24 November 2026**. **M00–M16 are complete** (native Safari support and VoiceOver verification deferred). **M17 local deployment preparation/restore drill and M18 UAT/release handover preparation are complete**; live staging/provider verification, owner UAT sign-off, and production release authorization remain pending before marking MVP v1 complete.
 
 ## Baseline and authority
 
@@ -10,7 +10,7 @@ Read behavior in this order: [SRS](planning-documentation/02_SRS_Business_Rules.
 
 This plan expands the [delivery increments](pre-development/delivery-plan.md); it does not change product scope. All **16 P0 stories plus the P1 dashboard story** are planned for v1. **Recurrence, reminders, browser push with in-app fallback, and full Vietnamese/English support remain v1 requirements.** Guest mode, teams/projects, assignees, collaboration, uploads, external integrations, advanced analytics, and AI assistance remain out of scope.
 
-Current verification covers bilingual accounts, personal lists, and basic task management in Chromium, API contracts, and isolated PostgreSQL integration. **US-02 onboarding and recovery** and **US-03 task creation** have executable acceptance coverage. Hosted CI awaits a Git remote. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
+Current verification covers bilingual accounts, personal lists, task editing, nested subtasks, planning views, task discovery, and the dashboard in Chromium. PostgreSQL tests cover ownership, hierarchy integrity, local dates, signed pagination, and scoped counts. **US-02 onboarding and recovery**, **US-03 task creation**, **US-08 planning views**, **US-09 discovery**, and **US-10 dashboard** have executable acceptance coverage. M17 verifies external provider delivery. [Implementation evidence](implementation-evidence.md)
 
 ## Delivery rules
 
@@ -25,29 +25,29 @@ Current verification covers bilingual accounts, personal lists, and basic task m
 
 ## Milestone sequence
 
-Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M07.
+Dependencies below are prerequisites for accepting a milestone. Execute the milestones in order, continuing with M17.
 
-| ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size     |
-| --- | ---------------------------------------------------------------- | ------------------ | ------------------ | -------- |
-| M00 | Approved preparation and setup committed                         | —                  | Preparation        | Complete |
-| M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete |
-| M02 | Database, API, ownership, and test foundations                   | M01                | A                  | Complete |
-| M03 | Bilingual responsive application shell                           | M02                | A                  | Complete |
-| M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | Complete |
-| M05 | Password recovery and durable account email                      | M04                | A                  | Complete |
-| M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | Complete |
-| M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | L        |
-| M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | L        |
-| M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | L        |
-| M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | M        |
-| M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | L        |
-| M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | L        |
-| M13 | Monthly recurrence and required policy modal                     | M12                | C                  | L        |
-| M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | L        |
-| M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | L        |
-| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | L        |
-| M17 | Deployment candidate and operational recovery                    | M16                | D                  | L        |
-| M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | M        |
+| ID  | Milestone / reviewable result                                    | Depends on         | Increment          | Size                                                 |
+| --- | ---------------------------------------------------------------- | ------------------ | ------------------ | ---------------------------------------------------- |
+| M00 | Approved preparation and setup committed                         | —                  | Preparation        | Complete                                             |
+| M01 | Reproducible production build and smoke tests                    | M00                | Foundation         | Complete                                             |
+| M02 | Database, API, ownership, and test foundations                   | M01                | A                  | Complete                                             |
+| M03 | Bilingual responsive application shell                           | M02                | A                  | Complete                                             |
+| M04 | Registration, login, sessions, and protected routes              | M02, M03           | A                  | Complete                                             |
+| M05 | Password recovery and durable account email                      | M04                | A                  | Complete                                             |
+| M06 | Inbox, custom lists, and basic task CRUD                         | M04                | A                  | Complete                                             |
+| M07 | Deadline/calendar adapter and timezone settings                  | M03, M06           | A/B                | Complete                                             |
+| M08 | Subtasks, transactional completion, and subtree moves            | M06, M07           | A                  | Complete                                             |
+| M09 | Planning views, search, filters, sort, and pagination            | M07, M08           | B                  | Complete                                             |
+| M10 | Dashboard and coherent personal settings                         | M05, M09           | B                  | Complete                                             |
+| M11 | Durable worker and cancellation/concurrency proof                | M05, M08, M09      | Automation spike/C | Complete                                             |
+| M12 | Weekly recurring series and independent occurrences              | M07, M08, M11      | C                  | Complete                                             |
+| M13 | Monthly recurrence and required policy modal                     | M12                | C                  | Complete                                             |
+| M14 | Deadline reminders and browser push                              | M07, M11, M13      | C                  | Complete                                             |
+| M15 | Daily Summary and in-app notification center                     | M09, M11, M14      | C                  | Complete                                             |
+| M16 | Complete security, reliability, UX, and performance verification | M10, M13, M14, M15 | D                  | Complete                                             |
+| M17 | Deployment candidate and operational recovery                    | M16                | D                  | Local prep complete (staging pending owner auth)     |
+| M18 | Owner UAT, release acceptance, and MVP v1 release                | M17                | D                  | UAT/release prep complete (owner UAT & auth pending) |
 
 The critical path is reliable build → persistence/auth/core tasks → verified time semantics and deletion → worker protocol → recurrence/reminders/digest → system verification → operational candidate → UAT/release. M07 proves calendar behavior before automation; M11 proves dispatch/deletion behavior before automation acceptance.
 
@@ -122,6 +122,8 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 
 ### M07 — Prove calendar semantics and deliver deadlines/timezones
 
+Completed on 20 November 2026. The automated deadline assertions for AT-04 and UAT-04/24 passed. [M07 evidence](implementation-evidence.md#m07--deadlines-and-timezones)
+
 - Implement an injected calendar adapter using supported calendar tooling. Prove D-05's first-valid instant for DST gaps and earlier instant for overlaps before using it in stored deadlines or jobs.
 - Support no deadline, date-only, and date+time; reject time without date. Store input wall time, recorded zone/instant for timed tasks, and immutable scheduled boundaries separately for future occurrences.
 - Make standalone date-only deadlines follow the current profile zone; keep existing timed instants/zones and series calendars unchanged on profile-zone edits. Recompute affected date-only boundaries and provide a transactional revision/replanning hook for jobs.
@@ -148,6 +150,8 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 
 ### M10 — Finish the dashboard and personal settings
 
+Completed on 22 November 2026. AT-10 passed for owner-scoped counts, matching filters, deadline boundaries, and updates after mutations. Browser tests verified profile and language persistence across reload and login. [M10 evidence](implementation-evidence.md#m10--dashboard-and-personal-settings)
+
 - Implement US-10/P1 active/completed/overdue counts using the same filter/timezone definitions as task views; include zero-data and error states.
 - Finish profile/language settings and refresh counts/navigation after edits, completion, and deletion. Reserve notification controls for functional M14/M15 behavior.
 - Review the complete account → capture → organize → plan journey as the first broad working-product checkpoint. Capture defects against their owning milestones.
@@ -155,6 +159,8 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 **Exit:** AT-10 passes; counts never include another owner and agree with corresponding filtered task results. Profile/language changes persist across reload/login. Increment A/B features are reviewable, while automation and final acceptance remain pending.
 
 ### M11 — Prove durable worker, cancellation, and external delivery protocols
+
+Completed on 22 November 2026. Competing-worker, deletion, lease recovery, and forced-crash tests passed. M11 added a durable handoff guard to protect deletion when the pinned database session is lost. [M11 evidence](implementation-evidence.md#m11--durable-worker-and-cancellation)
 
 - Add automation storage: recurrence templates/series/slot ledger, revisioned reminders/jobs, per-device delivery states, encrypted subscriptions, in-app notifications, constraints/indexes, and migration tests. Extend list/task cascade deletion through the full graph.
 - Build an independent supervised Node worker with durable PostgreSQL claiming, lease tokens, expiry recovery, bounded work, retries/backoff, graceful shutdown, heartbeat, and injected adapters. Integrate the account-mail dispatcher without making it depend on browser requests.
@@ -193,6 +199,8 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 
 ### M15 — Deliver Daily Summary and in-app fallback
 
+Completed on 23 November 2026. [M15 evidence](implementation-evidence.md#m15--daily-summary-and-in-app-notifications)
+
 - Implement enabled-by-default in-app Daily Summary at 06:00 local, configurable time/on-off, and optional browser push independent of in-app enablement/availability.
 - Build Today and tomorrow-through-Sunday groups without overlap. Exclude completed tasks; sort priority descending, due time ascending/null last, created time, then ID. Preview five per group with totals and View all.
 - Keep one logical digest identity per owner/local date across time, timezone, and locale edits. Assemble from current task state at dispatch; create the in-app summary once and track each subscription separately. Replan pending timing transactionally.
@@ -203,6 +211,8 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 
 ### M16 — Verify the complete MVP candidate
 
+Completed on 23 November 2026. The owner deferred native Safari support and its manual VoiceOver checks to a future milestone. [M16 verification record](m16-release-verification.md)
+
 - Run the full AT-01–AT-17 matrix, all 26 UAT-equivalent automated scenarios, and ownership-negative tests for every ID route, including notification/subscription/series/subtask endpoints. Populate actual suite paths only after implementation and execution.
 - Repeat recurrence/reminder/digest/list deletion races against the complete services, including crash/restart, expired claims, reset consumption, changed versions, queue recovery, and ambiguous provider outcomes.
 - Review authentication, CSRF, injection/XSS, request limits, secrets/log redaction, cookie attributes, push SSRF, runtime database permissions, and user-data caching across two sessions/users.
@@ -210,7 +220,7 @@ Completed on 19 November 2026. AT-03 and the core list lifecycle assertions pass
 - Select and document representative fixture sizes, concurrency, environment, and measurement method. Measure the proposed p95 CRUD API target below 500ms, query plans/indexes, tree operations, catch-up lock duration, and worker lag; report observed results rather than treating the proposed target as an existing guarantee.
 - Resolve all critical/high defects, reconcile OpenAPI/schema/operator docs with implementation, and assemble a release-candidate evidence index.
 
-**Exit:** all P0 acceptance assertions and planned P1 dashboard assertions pass, with real suite links and revision-specific evidence; all baseline UAT flows are ready for owner execution; no known critical/high defect, cross-user leakage, or data loss remains. Language/accessibility manual reviews and performance findings are recorded, including limitations.
+**Exit:** the P0 assertions in scope and planned P1 dashboard assertions pass, with suite links and revision-specific evidence. Baseline UAT flows are ready for owner execution within the verified browser scope. Record language, accessibility, and performance findings, and track the deferred native checks in the M16 report. Resolve any known critical or high defects, cross-user leakage, or data loss.
 
 ### M17 — Prepare a deployable, recoverable release candidate
 
@@ -253,7 +263,7 @@ AT IDs retain their existing meanings in the [QA plan](pre-development/test-plan
 | US-14 / AT-14 monthly recurrence           | M13                               | 15, 16, 17, 18, 19  |
 | US-15 / AT-15 deletion versus workers      | M11–M16                           | 20                  |
 | US-16 / AT-16 VI/EN                        | M03 onward; complete review M16   | 22                  |
-| US-17 / AT-17 responsive/accessibility     | M03 onward; complete review M16   | 23                  |
+| US-17 / AT-17 responsive/accessibility     | M03 onward; scoped review M16     | 23                  |
 
 M16 consolidates execution evidence; M18 records owner UAT for **every UAT-01–26** and the additional AT cases. D-01 maps to M04/05; D-02 to M06/09; D-03 to M06/11/12; D-04 to M07/09/10; D-05 to M07/12/14/15; D-06–D-09 to M11–M15; D-10 to M06/08; D-11 to M14/15. W-01/02 map to M03/09/10, W-03 to M06–M08/14, W-04 to M12/13, W-05 to M06/12, W-06 to M07/10/14/15, and W-07 to M04/05.
 
@@ -274,4 +284,4 @@ Record each completed milestone in the [implementation evidence index](implement
 | Optional target release date                        | Owner can supply at any time                                                 | Replan after measured milestone throughput; no date invented here                             |
 | Final product acceptance                            | M18                                                                          | Owner UAT/release decision against a specific working revision                                |
 
-The next milestone is **M07 — Calendar semantics, deadlines, and timezones**. Branch it from `codex/m06-task-lists`.
+The next milestone is **M17 — Prepare a deployable, recoverable release candidate**. Branch it from `codex/m16-release-verification`.

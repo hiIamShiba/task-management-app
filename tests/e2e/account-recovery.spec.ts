@@ -50,7 +50,8 @@ async function captureFor(email: string, expectedSubject: string) {
   if (!inbox) throw new Error("Run this test through npm run test:e2e");
   await run(process.execPath, [
     "--conditions=react-server",
-    "workers/account-mail.ts",
+    "workers/automation.ts",
+    "--once",
   ]);
   for (const filename of await readdir(inbox)) {
     if (!filename.endsWith(".json")) continue;
@@ -66,6 +67,7 @@ for (const locale of ["vi", "en"] as const) {
     page,
     browser,
     baseURL,
+    extraHTTPHeaders,
   }) => {
     const t = copy[locale];
     const email = `${randomUUID()}@example.test`;
@@ -100,6 +102,7 @@ for (const locale of ["vi", "en"] as const) {
 
     const recovery = await browser.newContext({
       baseURL,
+      extraHTTPHeaders,
       viewport: page.viewportSize(),
     });
     try {

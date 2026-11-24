@@ -76,7 +76,7 @@ export function Field({
         "aria-describedby": errorId,
       })}
       {error && (
-        <p id={errorId} className="field-error">
+        <p id={errorId} className="field-error" role="alert">
           {error}
         </p>
       )}

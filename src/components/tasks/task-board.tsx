@@ -2,8 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
 import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
+import {
+  ApiRequestError,
   sendApiRequest,
   useApiRequest,
 } from "@/components/account/account-request";
@@ -11,64 +18,156 @@ import { Feedback, Field } from "@/components/shell/feedback";
 import { Icon } from "@/components/shell/icon";
 import {
   taskDetailsSchema,
-  taskPageSchema,
+  planningViewSchema,
+  taskCollectionPageSchema,
   type CountedList,
   type Task,
+  type TaskCollectionQuery,
   type TaskDetails,
+  type TaskFilters,
 } from "@/contracts/resources";
 import { useLanguage } from "@/messages/provider";
+import { formatCalendarDate, formatDateTime } from "@/messages/format";
+import { useDeadlineClock } from "./deadline-clock";
 import { useLoginRedirect } from "./use-login-redirect";
 import { ListActions } from "./list-controls";
-import { listHref, statusKeys, taskTitleError } from "./task-copy";
+import { statusKeys, taskQueryParams, taskTitleError } from "./task-copy";
 import { TaskDetailsEditor } from "./task-details";
+import { TaskFilterForm } from "./task-filters";
+import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
+import { RecurrenceEditor } from "./recurrence-editor";
 
-type TaskRow = Pick<Task, "id" | "title" | "priority" | "status" | "version">;
+type TaskRow = Pick<
+  Task,
+  | "id"
+  | "list_id"
+  | "title"
+  | "priority"
+  | "status"
+  | "version"
+  | "due_date"
+  | "due_timezone"
+  | "due_at_utc"
+  | "due_boundary_utc"
+>;
 type TaskRowsPage = { items: TaskRow[]; next_cursor: string | null };
 
 export function TaskBoard({
+  href,
   list,
   lists,
   initialPage,
-  completed,
+  filters,
+  query,
+  failure,
   initialDetails,
+  timezone,
+  asOf,
+  nextLocalDate,
 }: {
-  list: CountedList;
+  href: string;
+  list?: CountedList;
   lists: CountedList[];
-  initialPage: TaskRowsPage;
-  completed: boolean;
+  initialPage: (TaskRowsPage & { total_count: number }) | null;
+  filters: TaskFilters;
+  query: TaskCollectionQuery;
+  failure?: "validation" | "load";
   initialDetails?: TaskDetails;
+  timezone: string;
+  asOf: number;
+  nextLocalDate?: number;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const goToLogin = useLoginRedirect();
   const router = useRouter();
   const notice = useWorkspaceNotice();
   const detailsRequest = useApiRequest();
   const pageRequest = useApiRequest();
+  const [navigating, startNavigation] = useTransition();
   const [details, setDetails] = useState(initialDetails);
-  const [failedTaskId, setFailedTaskId] = useState<string>();
+  const [creatingSeries, setCreatingSeries] = useState(false);
+  const seriesList = list ?? lists.find((item) => item.is_system);
+  const [confirmComplete, setConfirmComplete] = useState<TaskRow>();
+  const [retryTask, setRetryTask] = useState<() => void>();
+  const [pageRequestBase, setPageRequestBase] = useState(initialPage);
+  const reloadedDate = useRef<number>(undefined);
+  const results = useRef<HTMLDivElement>(null);
   const [extra, setExtra] = useState<{
     base: TaskRowsPage;
     pages: TaskRowsPage;
   }>();
   const page = extra?.base === initialPage ? extra.pages : undefined;
-  const nextCursor = page ? page.next_cursor : initialPage.next_cursor;
+  const pageError =
+    pageRequestBase === initialPage ? pageRequest.message : null;
+  const invalidCursor = Boolean(
+    pageError && pageRequest.code === "VALIDATION_ERROR",
+  );
+  const nextCursor = page ? page.next_cursor : initialPage?.next_cursor;
   const tasks = [
     ...new Map(
-      [...initialPage.items, ...(page?.items ?? [])].map((task) => [
+      [...(initialPage?.items ?? []), ...(page?.items ?? [])].map((task) => [
         task.id,
         task,
       ]),
     ).values(),
   ];
-  const href = listHref(list);
+  const now = useDeadlineClock(asOf, tasks, nextLocalDate);
+  const parsedView = planningViewSchema.safeParse(query.view);
+  const view = parsedView.data;
+  const completed = filters.status === "completed";
+  const filtered = Boolean(
+    filters.search ||
+    filters.priority ||
+    filters.list_id ||
+    filters.date_from ||
+    filters.date_to ||
+    (filters.status !== (view === "completed" ? "completed" : "active") &&
+      !(list && completed)),
+  );
+  const listNames = new Map(
+    lists.map((item) => [item.id, item.is_system ? t("nav.inbox") : item.name]),
+  );
+  const emptyKey = filtered
+    ? "empty.search"
+    : view
+      ? (`empty.${view}` as const)
+      : completed
+        ? "empty.completed"
+        : list?.is_system
+          ? "empty.inbox"
+          : "empty.list";
+
+  useEffect(() => {
+    if (
+      nextLocalDate &&
+      now >= nextLocalDate &&
+      reloadedDate.current !== nextLocalDate
+    ) {
+      reloadedDate.current = nextLocalDate;
+      router.refresh();
+    }
+  }, [nextLocalDate, now, router]);
+
+  function reload() {
+    startNavigation(() => router.refresh());
+  }
+
+  function withFilters(next: TaskFilters) {
+    const params = taskQueryParams(next).toString();
+    return params ? `${href}?${params}` : href;
+  }
+
+  function applyFilters(next: TaskFilters) {
+    startNavigation(() => router.push(withFilters(next), { scroll: false }));
+  }
 
   function openTask(id: string) {
     void detailsRequest.run(async () => {
-      setFailedTaskId(id);
+      setRetryTask(() => () => openTask(id));
       const response = await sendApiRequest(`tasks/${id}`);
       setDetails(taskDetailsSchema.parse(await response.json()));
-      setFailedTaskId(undefined);
+      setRetryTask(undefined);
     }, goToLogin);
   }
 
@@ -78,15 +177,12 @@ export function TaskBoard({
   }
 
   function loadMore() {
-    if (!nextCursor) return;
+    if (!nextCursor || !initialPage) return;
     void pageRequest.run(async () => {
-      const query = new URLSearchParams({
-        list_id: list.id,
-        status: completed ? "completed" : "active",
-        cursor: nextCursor,
-      });
-      const result = taskPageSchema.parse(
-        await (await sendApiRequest(`tasks?${query}`)).json(),
+      setPageRequestBase(initialPage);
+      const params = taskQueryParams({ ...query, cursor: nextCursor });
+      const result = taskCollectionPageSchema.parse(
+        await (await sendApiRequest(`tasks?${params}`)).json(),
       );
       setExtra({
         base: initialPage,
@@ -98,73 +194,134 @@ export function TaskBoard({
     }, goToLogin);
   }
 
-  function reopen(task: TaskRow) {
+  async function changeStatus(task: TaskRow, status: "todo" | "completed") {
+    await sendApiRequest(`tasks/${task.id}`, "PATCH", { status }, task.version);
+    setRetryTask(undefined);
+    results.current?.focus({ preventScroll: true });
+    reload();
+    notice(status === "completed" ? "task.completed" : "task.reopened");
+  }
+
+  function toggleStatus(task: TaskRow) {
     void detailsRequest.run(async () => {
-      await sendApiRequest(
-        `tasks/${task.id}`,
-        "PATCH",
-        { status: "todo" },
-        task.version,
-      );
-      router.refresh();
-      notice("task.reopened");
+      setRetryTask(() => () => toggleStatus(task));
+      if (task.status === "completed") {
+        await changeStatus(task, "todo");
+        return;
+      }
+      const response = await sendApiRequest(`tasks/${task.id}`);
+      const current = taskDetailsSchema.parse(await response.json());
+      if (current.task.version !== task.version) {
+        throw new ApiRequestError(409, {
+          code: "VERSION_CONFLICT",
+          message_key: "error.versionConflict",
+          params: {},
+          fields: {},
+        });
+      }
+      if (current.task_count > 1) setConfirmComplete(task);
+      else await changeStatus(task, "completed");
     }, goToLogin);
+  }
+
+  function recoverRequest() {
+    setRetryTask(undefined);
+    void detailsRequest.run(async () => reload(), goToLogin);
   }
 
   return (
     <div className="workspace-task-board">
       <div className="workspace-task-heading">
-        <h1>{list.is_system ? t("nav.inbox") : list.name}</h1>
-        <ListActions list={list} />
+        <h1>
+          {view
+            ? t(`nav.${view}`)
+            : list?.is_system
+              ? t("nav.inbox")
+              : list?.name}
+        </h1>
+        {list && <ListActions list={list} />}
       </div>
-      <QuickTask list={list} />
-      <nav
-        className="workspace-task-tabs"
-        aria-label={t("task.filterByStatus")}
-      >
-        <Link
-          href={href}
-          prefetch={false}
-          aria-current={completed ? undefined : "page"}
+      {view !== "completed" && (
+        <>
+          <QuickTask list={list} refresh={reload} />
+          {seriesList && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => setCreatingSeries(true)}
+            >
+              {t("repeat.createSeries")}
+            </button>
+          )}
+        </>
+      )}
+      <TaskFilterForm
+        filters={filters}
+        lists={view ? lists : undefined}
+        view={view}
+        pending={navigating}
+        onApply={applyFilters}
+        onClear={() => applyFilters({})}
+      />
+      {list && (
+        <nav
+          className="workspace-task-tabs"
+          aria-label={t("task.filterByStatus")}
         >
-          {t("task.active")}
-        </Link>
-        <Link
-          href={`${href}?status=completed`}
-          prefetch={false}
-          aria-current={completed ? "page" : undefined}
-        >
-          {t("status.completed")}
-        </Link>
-      </nav>
-      {detailsRequest.pending && <Feedback state={{ kind: "loading" }} />}
+          <Link
+            href={withFilters({ ...filters, status: "active" })}
+            prefetch={false}
+            aria-current={filters.status === "active" ? "page" : undefined}
+          >
+            {t("task.active")}
+          </Link>
+          <Link
+            href={withFilters({ ...filters, status: "completed" })}
+            prefetch={false}
+            aria-current={completed ? "page" : undefined}
+          >
+            {t("status.completed")}
+          </Link>
+        </nav>
+      )}
+      {(navigating || detailsRequest.pending || pageRequest.pending) && (
+        <Feedback state={{ kind: "loading" }} />
+      )}
+      {failure === "load" && !navigating && (
+        <Feedback state={{ kind: "error", recover: reload }} />
+      )}
+      {failure === "validation" && !navigating && (
+        <div className="feedback feedback--error" role="alert">
+          {t("search.invalidFilters")}
+        </div>
+      )}
       {detailsRequest.message && (
         <div className="feedback feedback--error" role="alert">
           <p>{detailsRequest.message}</p>
-          {failedTaskId && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => openTask(failedTaskId)}
-            >
-              {t("common.retry")}
-            </button>
-          )}
-          {detailsRequest.code === "VERSION_CONFLICT" && (
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                void detailsRequest.run(async () => {
-                  router.refresh();
-                })
-              }
-            >
+          {detailsRequest.code === "VERSION_CONFLICT" ||
+          detailsRequest.code === "NOT_FOUND" ? (
+            <button type="button" className="button" onClick={recoverRequest}>
               {t("common.reload")}
             </button>
+          ) : (
+            retryTask && (
+              <button type="button" className="button" onClick={retryTask}>
+                {t("common.retry")}
+              </button>
+            )
           )}
         </div>
       )}
+      <div
+        className="workspace-results muted"
+        role="status"
+        ref={results}
+        tabIndex={-1}
+      >
+        {initialPage &&
+          tasks.length > 0 &&
+          t("search.results", { count: initialPage.total_count })}
+      </div>
       {tasks.length ? (
         <ul className="workspace-task-rows">
           {tasks.map((task) => (
@@ -172,9 +329,11 @@ export function TaskBoard({
               <Link
                 href={`/app/tasks/${task.id}`}
                 prefetch={false}
+                tabIndex={0}
+                onClick={(event) => event.currentTarget.focus()}
                 onNavigate={(event) => {
                   event.preventDefault();
-                  if (!detailsRequest.pending) openTask(task.id);
+                  if (!detailsRequest.pending && !navigating) openTask(task.id);
                 }}
               >
                 <span className="row-mark">
@@ -189,69 +348,141 @@ export function TaskBoard({
                       {t(`priority.${task.priority}`)}
                     </span>
                     <span>{t(statusKeys[task.status])}</span>
+                    {view && <span>{listNames.get(task.list_id)}</span>}
+                    {task.due_date && (
+                      <time dateTime={task.due_at_utc ?? task.due_date}>
+                        {task.due_at_utc && task.due_timezone
+                          ? `${formatDateTime(locale, new Date(task.due_at_utc), task.due_timezone)} (${task.due_timezone})`
+                          : formatCalendarDate(locale, task.due_date)}
+                      </time>
+                    )}
+                    {task.status !== "completed" &&
+                      task.due_boundary_utc &&
+                      now >= Date.parse(task.due_boundary_utc) && (
+                        <strong className="deadline-overdue">
+                          {t("task.overdue")}
+                        </strong>
+                      )}
                   </span>
                 </span>
               </Link>
-              {task.status === "completed" && (
-                <button
-                  type="button"
-                  className="button"
-                  disabled={detailsRequest.pending}
-                  onClick={() => reopen(task)}
-                >
-                  {t("task.reopen")}
-                </button>
-              )}
+              <button
+                type="button"
+                className="button workspace-row-action"
+                aria-disabled={
+                  detailsRequest.pending || navigating || undefined
+                }
+                aria-label={t(
+                  task.status === "completed"
+                    ? "task.reopenNamed"
+                    : "task.completeNamed",
+                  { title: task.title },
+                )}
+                onClick={() => {
+                  if (!detailsRequest.pending && !navigating)
+                    toggleStatus(task);
+                }}
+              >
+                {t(
+                  task.status === "completed" ? "task.reopen" : "task.complete",
+                )}
+              </button>
             </li>
           ))}
         </ul>
-      ) : (
+      ) : initialPage && !navigating ? (
         <div className="workspace-empty">
           <span className="row-mark">
             <Icon name={completed ? "completed" : "inbox"} />
           </span>
-          <p role="status">
-            {t(
-              completed
-                ? "empty.completed"
-                : list.is_system
-                  ? "empty.inbox"
-                  : "empty.list",
-            )}
-          </p>
+          <p role="status">{t(emptyKey)}</p>
         </div>
-      )}
-      {pageRequest.message && (
+      ) : null}
+      {pageError && !invalidCursor && (
         <p role="alert" className="account-error">
-          {pageRequest.message}
+          {pageError}
         </p>
       )}
-      {nextCursor && (
-        <button
-          type="button"
-          className="button workspace-load-more"
-          onClick={loadMore}
-          disabled={pageRequest.pending}
-        >
-          {t(pageRequest.pending ? "common.loading" : "common.loadMore")}
-        </button>
+      {invalidCursor ? (
+        <div className="feedback feedback--error">
+          <p role="alert">{t("error.invalidCursor")}</p>
+          <button
+            type="button"
+            className="button"
+            onClick={() =>
+              void pageRequest.run(async () => reload(), goToLogin)
+            }
+          >
+            {t("common.reload")}
+          </button>
+        </div>
+      ) : (
+        nextCursor && (
+          <button
+            type="button"
+            className="button workspace-load-more"
+            onClick={loadMore}
+            disabled={pageRequest.pending || navigating}
+          >
+            {t(
+              pageRequest.pending
+                ? "common.loading"
+                : pageError
+                  ? "common.retry"
+                  : "common.loadMore",
+            )}
+          </button>
+        )
+      )}
+      {creatingSeries && seriesList && (
+        <RecurrenceEditor
+          lists={lists}
+          listId={seriesList.id}
+          timezone={timezone}
+          onDismiss={() => setCreatingSeries(false)}
+          onSaved={() => {
+            setCreatingSeries(false);
+            reload();
+            notice("repeat.seriesCreated");
+          }}
+        />
       )}
       {details && (
         <TaskDetailsEditor
           key={details.task.id}
           details={details}
+          timezone={timezone}
           lists={lists}
           onClose={closeTask}
+          onOpen={setDetails}
+        />
+      )}
+      {confirmComplete && (
+        <TaskCompletionDialog
+          onDismiss={() => setConfirmComplete(undefined)}
+          onComplete={() => {
+            const task = confirmComplete;
+            setConfirmComplete(undefined);
+            void detailsRequest.run(
+              () => changeStatus(task, "completed"),
+              goToLogin,
+            );
+          }}
         />
       )}
     </div>
   );
 }
 
-function QuickTask({ list }: { list: CountedList }) {
+function QuickTask({
+  list,
+  refresh,
+}: {
+  list?: CountedList;
+  refresh: () => void;
+}) {
   const { t } = useLanguage();
   const goToLogin = useLoginRedirect();
-  const router = useRouter();
   const notice = useWorkspaceNotice();
   const { run, pending, message, fields } = useApiRequest();
   const [title, setTitle] = useState("");
@@ -268,12 +499,12 @@ function QuickTask({ list }: { list: CountedList }) {
     void run(async () => {
       await sendApiRequest("tasks", "POST", {
         title,
-        ...(list.is_system ? {} : { list_id: list.id }),
+        ...(list && !list.is_system ? { list_id: list.id } : {}),
       });
       setTitle("");
       setTried(false);
-      router.refresh();
-      notice("task.created");
+      refresh();
+      notice(list ? "task.created" : "task.createdInbox");
     }, goToLogin);
   }
 

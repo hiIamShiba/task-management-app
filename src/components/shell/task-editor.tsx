@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react";
 import type { MessageKey } from "@/messages/catalog";
 import { useLanguage } from "@/messages/provider";
 import { Field } from "./feedback";
@@ -25,6 +31,10 @@ export function TaskEditor({
   const [submitted, setSubmitted] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const title = useRef<HTMLInputElement>(null);
+  function closeFromButton(event: MouseEvent<HTMLButtonElement>) {
+    event.currentTarget.focus();
+    onClose();
+  }
   const trimmedTitle = fields.title.trim();
   let error: MessageKey | undefined;
   if (!trimmedTitle) error = "validation.titleRequired";
@@ -62,7 +72,7 @@ export function TaskEditor({
           type="button"
           className="editor-back icon-button"
           aria-label={t("common.back")}
-          onClick={onClose}
+          onClick={closeFromButton}
         >
           <Icon name="back" />
         </button>
@@ -73,7 +83,7 @@ export function TaskEditor({
           type="button"
           className="editor-close icon-button"
           aria-label={t("common.close")}
-          onClick={onClose}
+          onClick={closeFromButton}
         >
           <Icon name="close" />
         </button>

@@ -9,8 +9,14 @@ import type {
 } from "../../contracts/auth.ts";
 import { ApiError } from "../api/errors.ts";
 import { requireVersion } from "../api/preconditions.ts";
-import { withOwnerTransaction, withTransaction } from "../db/transaction.ts";
+import {
+  withAutomationOwnerTransaction,
+  withOwnerTransaction,
+  withTransaction,
+} from "../db/transaction.ts";
+import { validateTimezone } from "../db/timezone.ts";
 import { enqueueMail } from "../mail/outbox.ts";
+import { replanDigest } from "../notifications/digest-plan.ts";
 import { hashPassword } from "./password.ts";
 import {
   equalToken,
@@ -52,25 +58,6 @@ export async function loadSession(
   if (!row) return null;
   const { csrf_hash: csrfHash, ...user } = row;
   return { user, csrfHash };
-}
-
-async function validateTimezone(
-  db: Database,
-  timezone: string,
-): Promise<string> {
-  const {
-    rows: [zone],
-  } = await db.query<{ name: string }>(
-    `
-    SELECT name FROM pg_catalog.pg_timezone_names
-    WHERE lower(name) = lower($1) ORDER BY name = $1 DESC LIMIT 1`,
-    [timezone],
-  );
-  if (!zone)
-    throw new ApiError("VALIDATION_ERROR", {
-      timezone: { message_key: "error.invalidField", params: {} },
-    });
-  return zone.name;
 }
 
 export async function registerAccount(
@@ -194,7 +181,7 @@ export async function updateAccount(
   ifMatch: string | null,
   patch: z.infer<typeof mePatchSchema>,
 ): Promise<Account> {
-  return withOwnerTransaction(db, session.user.id, async (client) => {
+  return withAutomationOwnerTransaction(db, session.user.id, async (client) => {
     const current = await loadSession(client, token, secret, true);
     if (!current) throw new ApiError("UNAUTHORIZED");
     requireSessionCsrf(current, csrf);
@@ -216,6 +203,8 @@ export async function updateAccount(
         timezone,
       ],
     );
+    if (account.timezone !== current.user.timezone)
+      await replanDigest(client, current.user.id);
     return account;
   });
 }

@@ -6,10 +6,5 @@ export const generateMetadata = () => accountTitle("nav.inbox");
 export default async function InboxPage({
   searchParams,
 }: PageProps<"/app/inbox">) {
-  return (
-    <TaskWorkspace
-      kind="inbox"
-      completed={(await searchParams).status === "completed"}
-    />
-  );
+  return <TaskWorkspace kind="inbox" params={await searchParams} />;
 }

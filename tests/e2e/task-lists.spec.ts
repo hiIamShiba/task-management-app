@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { Temporal } from "temporal-polyfill";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
+import account from "../../src/messages/auth.json" with { type: "json" };
 import resources from "../../src/messages/tasks.json" with { type: "json" };
 
 for (const locale of ["vi", "en"] as const) {
@@ -126,8 +128,35 @@ for (const locale of ["vi", "en"] as const) {
     await page.reload();
     await expect(row).toBeVisible();
 
+    const menu = page.getByRole("button", { name: t["nav.menu"] });
+    const drawer = page.getByRole("dialog", { name: t["nav.menu"] });
+    if (isMobile) {
+      const close = drawer.getByRole("button", { name: t["common.close"] });
+      await menu.click();
+      await expect(close).toBeFocused();
+      await expect(
+        drawer.getByRole("link", { name: t["nav.inbox"] }),
+      ).toHaveAttribute("aria-current", "page");
+      await close.press("Shift+Tab");
+      await expect(
+        drawer.getByRole("button", { name: t["list.create"] }),
+      ).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeFocused();
+      await menu.click();
+      await close.click();
+      await expect(menu).toBeFocused();
+      await menu.click();
+    }
     await page.getByRole("button", { name: t["list.create"] }).click();
     const create = page.getByRole("dialog", { name: t["list.create"] });
+    if (isMobile) {
+      await page.keyboard.press("Escape");
+      await expect(create).toBeHidden();
+      const trigger = drawer.getByRole("button", { name: t["list.create"] });
+      await expect(trigger).toBeFocused();
+      await trigger.click();
+    }
     await create.getByLabel(t["list.name"]).fill("Launch");
     await create.getByRole("button", { name: t["list.create"] }).click();
     await expect(
@@ -150,11 +179,19 @@ for (const locale of ["vi", "en"] as const) {
       .getByRole("button", { name: t["common.close"] })
       .click();
     await expect(listRenamed).toHaveCount(0);
+    if (isMobile) {
+      await menu.click();
+      await expect(
+        drawer.getByRole("link", { name: "Planning" }),
+      ).toHaveAttribute("aria-current", "page");
+    }
     await page.getByRole("link", { name: t["nav.inbox"] }).click();
 
     await row.click();
     const editor = page.getByRole("dialog", { name: t["task.details"] });
-    await expect(editor.getByRole("heading")).toBeFocused();
+    await expect(
+      editor.getByRole("heading", { name: t["task.details"] }),
+    ).toBeFocused();
     if (isMobile) {
       const box = await editor.boundingBox();
       expect(box?.width).toBe(360);
@@ -209,8 +246,10 @@ for (const locale of ["vi", "en"] as const) {
     await editor.getByLabel(t["task.status"]).selectOption("completed");
     await editor.getByRole("button", { name: t["common.save"] }).click();
     await expect(editor).toHaveCount(0);
+    if (isMobile) await menu.click();
     await page.getByRole("link", { name: "Planning", exact: true }).click();
     await page
+      .getByRole("main")
       .getByRole("link", { name: t["status.completed"], exact: true })
       .click();
     await expect(
@@ -294,6 +333,77 @@ for (const locale of ["vi", "en"] as const) {
     expect((await page.request.get(`/api/v1/lists/${listId}`)).status()).toBe(
       404,
     );
+    for (const path of [`/app/tasks/${task.id}`, `/app/lists/${listId}`]) {
+      await page.goto(path);
+      await expect(
+        page.getByRole("heading", { name: t["error.notFound"] }),
+      ).toBeVisible();
+      await page.getByRole("link", { name: t["nav.inbox"] }).click();
+      await expect(
+        page.getByRole("heading", { name: t["nav.inbox"], level: 1 }),
+      ).toBeVisible();
+    }
+    await test.step("date-only Inbox task crosses local midnight and can be timed or cleared", async () => {
+      const zone = "Asia/Ho_Chi_Minh";
+      const tomorrow = Temporal.Now.plainDateISO(zone).add({ days: 1 });
+      const created = await page.request.post("/api/v1/tasks", {
+        headers: await csrf(),
+        data: { title: "Review deadline", due_date: tomorrow.toString() },
+      });
+      expect(created.status()).toBe(201);
+      const dated = await created.json();
+      const boundary = tomorrow
+        .add({ days: 1 })
+        .toZonedDateTime(zone).epochMilliseconds;
+      expect(Date.parse(dated.due_boundary_utc)).toBe(boundary);
+      await page.reload();
+      const deadlineRow = page
+        .getByRole("link")
+        .filter({ hasText: "Review deadline" });
+      const overdue = deadlineRow.getByText(t["task.overdue"]);
+      await expect(deadlineRow.locator("time")).toHaveAttribute(
+        "datetime",
+        tomorrow.toString(),
+      );
+      // The server-rendered row is visible before the client clock starts.
+      await deadlineRow.click();
+      await expect(editor).toBeVisible();
+      await editor.getByRole("button", { name: t["common.back"] }).click();
+      await expect(editor).toHaveCount(0);
+      await page.clock.fastForward(boundary - Date.now() - 60_000);
+      await expect(overdue).toHaveCount(0);
+      await page.clock.fastForward(61_000);
+      await expect(overdue).toBeVisible();
+      await deadlineRow.click();
+      const date = editor.getByLabel(t["task.dueDate"], { exact: true });
+      const time = editor.getByLabel(t["task.dueTime"], { exact: true });
+      const save = editor.getByRole("button", { name: t["common.save"] });
+      await expect(time).toHaveValue("");
+      await time.fill("09:15");
+      await save.click();
+      await expect(deadlineRow.locator("time")).toContainText(zone);
+      await deadlineRow.click();
+      await expect(time).toHaveValue("09:15");
+      await time.fill("");
+      await save.click();
+      await expect(deadlineRow.locator("time")).toHaveAttribute(
+        "datetime",
+        tomorrow.toString(),
+      );
+      await deadlineRow.click();
+      await time.fill("12:00");
+      await date.fill("");
+      await expect(time).toBeDisabled();
+      await expect(time).toHaveValue("");
+      await save.click();
+      await expect(deadlineRow.locator("time")).toHaveCount(0);
+      await page.goto("/app/settings/profile");
+      await expect(
+        page.getByLabel(t["profile.timezone"]),
+      ).toHaveAccessibleDescription(
+        `${account[locale]["profile.timezoneHint"]} ${account[locale]["profile.deadlineTimezoneImpact"]}`,
+      );
+    });
     expect(errors).toEqual([]);
   });
 }

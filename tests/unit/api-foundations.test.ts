@@ -255,10 +255,19 @@ describe("concurrency and pagination contracts", () => {
     const api = generateOpenApi();
     expect(api.openapi).toBe("3.1.0");
     expect(Object.keys(api.paths)).toEqual([
+      "/notification-preferences",
+      "/notifications",
+      "/notifications/{id}",
+      "/dashboard",
       "/lists",
       "/lists/{id}",
       "/tasks",
       "/tasks/{id}",
+      "/recurrence-series",
+      "/recurrence-series/{id}",
+      "/tasks/{id}/subtasks",
+      "/push-subscriptions",
+      "/push-subscriptions/{id}",
       "/auth/csrf",
       "/auth/register",
       "/auth/login",

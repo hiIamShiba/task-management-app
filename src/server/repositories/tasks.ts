@@ -3,18 +3,33 @@ import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import {
   taskSchema,
+  type DashboardCounts,
+  type DashboardQuery,
   type Task,
   type TaskPatch,
   type TaskCreate,
   type TaskCollectionQuery,
 } from "../../contracts/resources.ts";
 import { ApiError } from "../api/errors.ts";
+import type { Calendar } from "../ports.ts";
+import { calendar } from "../calendar.ts";
+import { resolveDeadline } from "../services/deadlines.ts";
+import {
+  planTaskReminders,
+  replaceTaskReminders,
+  resolveReminderOffsets,
+} from "../services/reminders.ts";
 
 type Queryable = Pool | PoolClient;
 type TaskRow = Omit<
   Task,
-  "created_at" | "updated_at" | "completed_at" | "due_at_utc"
+  | "created_at"
+  | "updated_at"
+  | "completed_at"
+  | "due_at_utc"
+  | "due_boundary_utc"
 > & {
+  calendar_zone: string | null;
   created_at: Date;
   updated_at: Date;
   completed_at: Date | null;
@@ -22,14 +37,22 @@ type TaskRow = Omit<
 };
 const columns = `id, list_id, parent_task_id, title, description, priority, status,
   due_date::text, to_char(due_time, 'HH24:MI') AS due_time, due_timezone, due_at_utc,
-  completed_at, version, created_at, updated_at`;
-function toTask(row: TaskRow): Task {
+  CASE WHEN due_date IS NOT NULL AND due_time IS NULL THEN
+    COALESCE(scheduled_timezone, (SELECT timezone FROM app.users WHERE id = tasks.user_id)) END AS calendar_zone,
+  completed_at, reminder_offsets_minutes, version, created_at, updated_at`;
+const cursorTime = `to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+function toTask({ calendar_zone, ...row }: TaskRow, adapter: Calendar): Task {
+  const instant = row.due_at_utc?.toISOString() ?? null;
   return taskSchema.parse({
     ...row,
     created_at: row.created_at.toISOString(),
     updated_at: row.updated_at.toISOString(),
     completed_at: row.completed_at?.toISOString() ?? null,
-    due_at_utc: row.due_at_utc?.toISOString() ?? null,
+    due_at_utc: instant,
+    due_boundary_utc:
+      row.due_date && calendar_zone
+        ? adapter.endOfDate(row.due_date, calendar_zone)
+        : instant,
   });
 }
 
@@ -37,13 +60,14 @@ export async function findOwnedTask(
   db: Queryable,
   ownerId: string,
   taskId: string,
+  adapter = calendar,
 ): Promise<Task> {
   const { rows } = await db.query<TaskRow>(
     `SELECT ${columns} FROM app.tasks WHERE user_id = $1 AND id = $2`,
     [ownerId, taskId],
   );
   if (!rows[0]) throw new ApiError("NOT_FOUND");
-  return toTask(rows[0]);
+  return toTask(rows[0], adapter);
 }
 
 // UNION also bounds traversal if older data contains a malformed parent cycle.
@@ -59,51 +83,264 @@ export async function findOwnedTaskDetails(
   db: Queryable,
   ownerId: string,
   taskId: string,
+  adapter = calendar,
 ) {
   const {
     rows: [row],
-  } = await db.query<TaskRow & { task_count: number }>(
+  } = await db.query<
+    TaskRow & {
+      task_count: number;
+      series_id: string | null;
+      series_active: boolean;
+      scheduled_timezone: string | null;
+    }
+  >(
     `${subtree}
-    SELECT ${columns}, (SELECT count(*)::int FROM subtree) AS task_count
+    SELECT ${columns}, series_id, scheduled_timezone, (SELECT count(*)::int FROM subtree) AS task_count,
+      EXISTS (SELECT FROM app.recurrence_series AS s WHERE s.id = tasks.series_id
+        AND s.user_id = tasks.user_id AND s.cancelled_at IS NULL) AS series_active
     FROM app.tasks WHERE user_id = $1 AND id = $2`,
     [ownerId, taskId],
   );
   if (!row) throw new ApiError("NOT_FOUND");
-  const { task_count, ...task } = row;
-  return { task: toTask(task), task_count };
+  const { task_count, series_id, series_active, scheduled_timezone, ...task } =
+    row;
+  return {
+    task: toTask(task, adapter),
+    task_count,
+    ...(series_id && scheduled_timezone
+      ? {
+          recurrence: {
+            series_id,
+            active: series_active,
+            timezone: scheduled_timezone,
+          },
+        }
+      : {}),
+  };
 }
 
-export async function findOwnedTaskPage(
+export async function findOwnedSubtree(
+  db: PoolClient,
+  ownerId: string,
+  taskId: string,
+) {
+  const { rows } = await db.query<{ id: string; status: Task["status"] }>(
+    `${subtree}
+     SELECT id, status FROM app.tasks WHERE user_id = $1
+       AND id IN (SELECT id FROM subtree) ORDER BY id`,
+    [ownerId, taskId],
+  );
+  return rows;
+}
+
+export async function readOccurrenceSchedule(
+  db: PoolClient,
+  ownerId: string,
+  taskId: string,
+) {
+  const {
+    rows: [schedule],
+  } = await db.query<{ series_id: string | null; scheduled_timezone: string }>(
+    `SELECT series_id, scheduled_timezone FROM app.tasks
+     WHERE user_id = $1 AND id = $2 AND scheduled_local_date IS NOT NULL`,
+    [ownerId, taskId],
+  );
+  return schedule;
+}
+
+type TaskPosition = { createdAt: string; id: string };
+
+export async function findOwnedSubtaskPage(
   db: Queryable,
   ownerId: string,
-  listId: string | null,
-  status: TaskCollectionQuery["status"],
+  parentId: string,
   limit: number,
-  after: { createdAt: string; id: string } | null,
+  after: TaskPosition | null,
+  adapter = calendar,
 ) {
   const { rows } = await db.query<TaskRow & { cursor_time: string }>(
-    `SELECT ${columns},
-       to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_time
+    `SELECT ${columns}, ${cursorTime} AS cursor_time
      FROM app.tasks
-     WHERE user_id = $1 AND ($2::uuid IS NULL OR list_id = $2)
-       AND ($3::text = 'all' OR ($3 = 'active' AND status <> 'completed') OR status = $3)
-       AND ($4::timestamptz IS NULL OR (created_at, id) < ($4, $5::uuid))
+     WHERE user_id = $1 AND parent_task_id = $2
+       AND ($3::timestamptz IS NULL OR (created_at, id) < ($3, $4::uuid))
      ORDER BY created_at DESC, id DESC
-     LIMIT $6`,
-    [
-      ownerId,
-      listId,
-      status,
-      after?.createdAt ?? null,
-      after?.id ?? null,
-      limit + 1,
-    ],
+     LIMIT $5`,
+    [ownerId, parentId, after?.createdAt ?? null, after?.id ?? null, limit + 1],
   );
   const items = rows.slice(0, limit).map(({ cursor_time, ...task }) => ({
-    task: toTask(task),
+    task: toTask(task, adapter),
     cursorTime: cursor_time,
   }));
   return { items, hasMore: rows.length > limit };
+}
+
+export type TaskQueryScope = {
+  view: NonNullable<TaskCollectionQuery["view"]> | null;
+  listId: string | null;
+  today: string | null;
+  status: NonNullable<TaskCollectionQuery["status"]>;
+  priority: NonNullable<TaskCollectionQuery["priority"]> | null;
+  search: string | null;
+  dateFrom: string | null;
+  dateTo: string | null;
+  sort: NonNullable<TaskCollectionQuery["sort"]>;
+  order: NonNullable<TaskCollectionQuery["order"]>;
+};
+export type TaskCollectionPosition = TaskPosition & {
+  key: string | number | null;
+};
+
+const priorityRank = `CASE priority WHEN 'low' THEN 1 WHEN 'medium' THEN 2 WHEN 'high' THEN 3 ELSE 4 END`;
+const activeTask = "status <> 'completed'";
+const completedTask = "status = 'completed'";
+
+function taskPredicates(ownerId: string, filters: DashboardQuery) {
+  const values: (string | number | null)[] = [ownerId];
+  function bind(value: (typeof values)[number]) {
+    return `$${values.push(value)}`;
+  }
+  const where = ["user_id = $1"];
+  if (filters.list_id) where.push(`list_id = ${bind(filters.list_id)}`);
+  if (filters.status === "active") where.push(activeTask);
+  else if (filters.status && filters.status !== "all")
+    where.push(`status = ${bind(filters.status)}`);
+  if (filters.priority) where.push(`priority = ${bind(filters.priority)}`);
+  if (filters.date_from)
+    where.push(`due_date >= ${bind(filters.date_from)}::date`);
+  if (filters.date_to) where.push(`due_date <= ${bind(filters.date_to)}::date`);
+  if (filters.search) {
+    const term = bind(filters.search);
+    where.push(`(strpos(lower(title), lower(${term})) > 0
+      OR strpos(lower(COALESCE(description, '')), lower(${term})) > 0)`);
+  }
+  return { bind, values, where };
+}
+
+export async function countOwnedDashboardTasks(
+  db: Queryable,
+  ownerId: string,
+  filters: DashboardQuery,
+  asOf: Date,
+  timezone: string,
+  adapter: Calendar,
+): Promise<DashboardCounts> {
+  const { bind, values, where } = taskPredicates(ownerId, filters);
+  const now = bind(asOf.toISOString());
+  // Bucket date-only tasks so their boundaries use the same calendar adapter
+  // as task rows, including skipped dates and repeated midnights.
+  const dateOnly = `${activeTask} AND due_date IS NOT NULL AND due_time IS NULL`;
+  const { rows } = await db.query<
+    DashboardCounts & {
+      due_date: string | null;
+      scheduled_timezone: string | null;
+    }
+  >(
+    `SELECT CASE WHEN ${dateOnly} THEN due_date::text END AS due_date,
+        CASE WHEN ${dateOnly} THEN scheduled_timezone END AS scheduled_timezone,
+        count(*) FILTER (WHERE ${activeTask})::int AS active,
+        count(*) FILTER (WHERE ${completedTask})::int AS completed,
+        count(*) FILTER (WHERE ${activeTask} AND due_at_utc <= ${now}::timestamptz)::int AS overdue
+     FROM app.tasks WHERE ${where.join(" AND ")}
+     GROUP BY 1, 2`,
+    values,
+  );
+  const counts = { active: 0, completed: 0, overdue: 0 };
+  for (const row of rows) {
+    counts.active += row.active;
+    counts.completed += row.completed;
+    counts.overdue += row.overdue;
+    if (
+      row.due_date &&
+      Date.parse(
+        adapter.endOfDate(row.due_date, row.scheduled_timezone ?? timezone),
+      ) <= asOf.getTime()
+    )
+      counts.overdue += row.active;
+  }
+  return counts;
+}
+
+export async function findOwnedTaskCollection(
+  db: Queryable,
+  ownerId: string,
+  scope: TaskQueryScope,
+  limit: number,
+  after: TaskCollectionPosition | null,
+  adapter = calendar,
+) {
+  const { bind, values, where } = taskPredicates(ownerId, {
+    list_id: scope.listId ?? undefined,
+    status: scope.status,
+    priority: scope.priority ?? undefined,
+    date_from: scope.dateFrom ?? undefined,
+    date_to: scope.dateTo ?? undefined,
+    search: scope.search ?? undefined,
+  });
+  if (scope.view === "completed") where.push(completedTask);
+  if (scope.today) {
+    where.push(activeTask);
+    const comparison = scope.view === "today" ? "=" : ">";
+    where.push(`due_date ${comparison} ${bind(scope.today)}::date`);
+  }
+
+  const dueSort = scope.sort === "due_date";
+  const prioritySort = scope.sort === "priority";
+  const sortKey = dueSort
+    ? "tasks.due_date"
+    : prioritySort
+      ? priorityRank
+      : null;
+  // Every interpolated SQL expression/direction is chosen above or below from literals.
+  const direction = scope.order === "asc" ? "ASC" : "DESC";
+  if (after) {
+    const comparison = direction === "ASC" ? ">" : "<";
+    const time = bind(after.createdAt);
+    const id = bind(after.id);
+    const tie = `(created_at, id) ${comparison} (${time}::timestamptz, ${id}::uuid)`;
+    if (!sortKey) where.push(tie);
+    else if (dueSort && after.key === null)
+      where.push(`tasks.due_date IS NULL AND ${tie}`);
+    else {
+      const key = bind(after.key);
+      const afterKey = `(${sortKey}, created_at, id) ${comparison}
+          (${key}::${dueSort ? "date" : "int"}, ${time}::timestamptz, ${id}::uuid)`;
+      where.push(
+        dueSort ? `(tasks.due_date IS NULL OR ${afterKey})` : afterKey,
+      );
+    }
+  }
+  const primaryOrder = sortKey
+    ? `${sortKey} ${direction}${dueSort ? " NULLS LAST" : ""}, `
+    : "";
+  const { rows } = await db.query<
+    TaskRow & {
+      cursor_time: string;
+      cursor_key: TaskCollectionPosition["key"];
+      total_count: number | null;
+    }
+  >(
+    `SELECT ${columns}, ${cursorTime} AS cursor_time,
+       ${dueSort ? "tasks.due_date::text" : (sortKey ?? "NULL")} AS cursor_key,
+       ${after ? "NULL" : "count(*) OVER ()::int"} AS total_count
+     FROM app.tasks
+     WHERE ${where.join(" AND ")}
+     ORDER BY ${primaryOrder}created_at ${direction}, id ${direction}
+     LIMIT ${bind(limit + 1)}`,
+    values,
+  );
+  const items = rows
+    .slice(0, limit)
+    .map(({ cursor_time, cursor_key, total_count, ...task }) => ({
+      task: toTask(task, adapter),
+      position: { createdAt: cursor_time, id: task.id, key: cursor_key },
+      totalCount: total_count,
+    }));
+  return {
+    items,
+    hasMore: rows.length > limit,
+    count: items[0]?.totalCount ?? 0,
+  };
 }
 
 export async function insertOwnedTask(
@@ -111,13 +348,35 @@ export async function insertOwnedTask(
   ownerId: string,
   listId: string,
   input: TaskCreate,
+  adapter = calendar,
+  parentId: string | null = null,
+  occurrence?: {
+    seriesId: string;
+    date: string;
+    timezone: string;
+    boundary: string;
+  },
 ) {
+  const deadline = occurrence
+    ? {
+        due_date: occurrence.date,
+        due_time: input.due_time ?? null,
+        due_timezone: input.due_time ? occurrence.timezone : null,
+        due_at_utc: input.due_time ? occurrence.boundary : null,
+      }
+    : await resolveDeadline(db, ownerId, input, adapter);
+  const offsets = resolveReminderOffsets(
+    input.reminder_offsets_minutes,
+    deadline.due_time,
+  );
   const {
     rows: [row],
   } = await db.query<TaskRow>(
-    `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at)
+    `INSERT INTO app.tasks (id, user_id, list_id, title, description, priority, status, completed_at,
+      due_date, due_time, due_timezone, due_at_utc, parent_task_id,
+      series_id, scheduled_local_date, scheduled_timezone, scheduled_due_boundary_utc, reminder_offsets_minutes)
      VALUES ($1, $2, $3, $4, $5, COALESCE($6, 'medium'), COALESCE($7, 'todo'),
-       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END)
+       CASE WHEN $7 = 'completed' THEN transaction_timestamp() END, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
      RETURNING ${columns}`,
     [
       randomUUID(),
@@ -126,10 +385,22 @@ export async function insertOwnedTask(
       input.title,
       input.description ?? null,
       input.priority ?? null,
-      input.status ?? null,
+      parentId ? null : (input.status ?? null),
+      deadline.due_date,
+      deadline.due_time,
+      deadline.due_timezone,
+      deadline.due_at_utc,
+      parentId,
+      occurrence?.seriesId ?? null,
+      occurrence?.date ?? null,
+      occurrence?.timezone ?? null,
+      occurrence ? new Date(occurrence.boundary) : null,
+      offsets,
     ],
   );
-  return toTask(row);
+  if (offsets.length && row.status !== "completed")
+    await planTaskReminders(db, ownerId, row.id);
+  return toTask(row, adapter);
 }
 
 export async function editOwnedTask(
@@ -137,13 +408,24 @@ export async function editOwnedTask(
   ownerId: string,
   current: Task,
   patch: TaskPatch,
+  adapter = calendar,
+  scheduledTimezone?: string,
 ): Promise<Task> {
+  const deadline = await resolveDeadline(
+    db,
+    ownerId,
+    patch,
+    adapter,
+    current,
+    scheduledTimezone,
+  );
   const listId = patch.list_id ?? current.list_id;
   const status = patch.status ?? current.status;
-  if (listId !== current.list_id && current.parent_task_id)
-    throw new ApiError("VALIDATION_ERROR", {
-      list_id: { message_key: "error.invalidField", params: {} },
-    });
+  const offsets = resolveReminderOffsets(
+    patch.reminder_offsets_minutes,
+    deadline.due_time,
+    current.reminder_offsets_minutes,
+  );
   const completeDescendants = patch.status === "completed";
   if (listId !== current.list_id || completeDescendants) {
     // Update descendants in the same transaction and keep both ends of the composite FK consistent.
@@ -165,6 +447,10 @@ export async function editOwnedTask(
     rows: [row],
   } = await db.query<TaskRow>(
     `UPDATE app.tasks SET list_id = $3, title = $4, description = $5, priority = $6, status = $7,
+       due_date = $8, due_time = $9, due_timezone = $10,
+       due_at_utc = CASE WHEN (due_date, due_time, due_timezone) IS DISTINCT FROM ($8::date, $9::time, $10::text)
+         THEN $11::timestamptz ELSE due_at_utc END,
+       parent_task_id = $12, reminder_offsets_minutes = $13,
        completed_at = CASE WHEN $7 = 'completed' THEN COALESCE(completed_at, transaction_timestamp()) END
      WHERE user_id = $1 AND id = $2 RETURNING ${columns}`,
     [
@@ -175,7 +461,25 @@ export async function editOwnedTask(
       patch.description === undefined ? current.description : patch.description,
       patch.priority ?? current.priority,
       status,
+      deadline.due_date,
+      deadline.due_time,
+      deadline.due_timezone,
+      deadline.due_at_utc,
+      patch.parent_task_id === undefined
+        ? current.parent_task_id
+        : patch.parent_task_id,
+      offsets,
     ],
   );
-  return toTask(row);
+  if (
+    status !== "completed" &&
+    (offsets.length || current.reminder_offsets_minutes.length) &&
+    (current.status === "completed" ||
+      current.due_date !== deadline.due_date ||
+      current.due_time !== deadline.due_time ||
+      current.due_timezone !== deadline.due_timezone ||
+      current.reminder_offsets_minutes.join() !== offsets.join())
+  )
+    await replaceTaskReminders(db, ownerId, row.id);
+  return toTask(row, adapter);
 }

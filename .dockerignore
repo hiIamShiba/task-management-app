@@ -1,0 +1,12 @@
+.git
+.gitignore
+.next
+.env
+.env.*
+!.env.example
+.local-mail
+node_modules
+test-results
+playwright-report
+coverage
+*.tsbuildinfo

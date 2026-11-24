@@ -4,6 +4,8 @@ The review covers `f8c4064..2aac382`, including the M06 fixes for toast timing a
 
 The production build, static checks, 19 unit tests, 49 PostgreSQL integration tests, and 42 Chromium tests across desktop, tablet, and mobile passed on `2aac382`. The findings come from reviewing the diff against the project standards and milestone requirements.
 
+The follow-up on `codex/m01-m06-fixes` addresses all seven findings. The [PostgreSQL integration tests](../tests/integration) cover queue failure parity, login refunds, workspace pagination, and resource ownership. The [Chromium tests](../tests/e2e) cover profile conflict recovery, deleted links, and the signed-in drawer in Vietnamese and English.
+
 ## Correctness and standards
 
 ### P2 — Password reset can disclose account existence during a mail-queue failure

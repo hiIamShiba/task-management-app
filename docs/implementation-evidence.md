@@ -227,3 +227,195 @@ Windows with PowerShell, Node.js 24.11.0, npm 11.6.1, Next.js 16.4.6 with Webpac
 [AT-03](pre-development/test-traceability.json) has executable coverage. The [integration suite](../tests/integration/task-lists.test.ts) and [browser suite](../tests/e2e/task-lists.spec.ts) also cover core AT-07 and portions of AT-01, AT-04, AT-16, and AT-17. Deadline editing starts in M07, subtask creation in M08, and automation cancellation and race verification in M11–M15. Full screen-reader review and owner UAT remain at M16 and M18.
 
 For local review, run the [setup commands](../README.md#local-setup), including `npm run db:migrate`. Sign in, add a task from Inbox, create a list, and open the task to edit and move it. Return to the custom list, open **Delete list**, and review the task count before confirming. The app returns to Inbox after the deletion commits.
+
+## M07 — Deadlines and timezones
+
+Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m07-deadlines-timezones` starts from fixes commit `332d5ee`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M07 deadlines and timezones$"`.
+
+| Verification               | Result                                                                                                                                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run test:unit`        | 25 passed. Fixed fixtures cover gaps and overlaps in New York and Berlin, Vietnam midnight, a 23-hour day and a skipped calendar date. [Calendar tests](../tests/unit/calendar.test.ts)                                                                                                    |
+| `npm run test:integration` | 55 passed on disposable PostgreSQL databases. Route tests verify validation, clearing, timezone changes, stale writes, revision increments and immutable occurrence boundaries. [Task API tests](../tests/integration/task-lists.test.ts)                                                  |
+| `npm run test:e2e`         | Production Webpack build and 42 Chromium tests passed. Vietnamese and English Inbox rows became overdue across local midnight while open. Editors saved timed, date-only and cleared deadlines on desktop, 768px tablet and 360px mobile. [Browser tests](../tests/e2e/task-lists.spec.ts) |
+| `npm run db:migrate`       | Applied one migration to the local development database. The integration suite also verified a fresh installation and a repeat migration.                                                                                                                                                  |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift and formatting passed.                                                                                                                                                                                                  |
+
+To review, open a task in Inbox and give it a due date. Add a time, save, then change the profile timezone. The row shows its recorded zone. Clear its time to make it due through the end of the selected day in the new profile zone. [Deadline API](api-foundations.md#deadlines)
+
+Automated coverage includes the deadline portions of AT-04 and scenarios UAT-04/24. M14 covers reminder selection, cancellation and dispatch. Owner UAT remains scheduled for M18.
+
+## M08 — Subtask integrity and atomic lifecycle changes
+
+Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m08-subtasks` starts from M07 commit `88471f4`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M08 subtask hierarchy$"`.
+
+The editor can create and open nested subtasks in Vietnamese and English. It loads direct children in pages, supports completing or reopening a child, and shows the effect of completing, reopening, moving, or deleting a task with descendants. The API additionally supports reparenting and detaching a subtree. PostgreSQL retains the composite owner/list constraints and updates membership versions during hierarchy changes. [API contracts](api-foundations.md#personal-lists-and-tasks)
+
+| Verification               | Result                                                                                                                                                                                                                                                          |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                                                                                      |
+| `npm run test:unit`        | 25 passed, including OpenAPI route coverage and signed cursor validation.                                                                                                                                                                                       |
+| `npm run test:integration` | 61 passed on disposable PostgreSQL databases. Six hierarchy cases cover bounded pages, ownership, nested edits and deletes, completion timestamps, rollback, and concurrent writes. [Integration tests](../tests/integration/task-hierarchy.test.ts)            |
+| `npm run test:e2e`         | Production Webpack build and 48 Chromium tests passed. Six hierarchy cases cover navigation, paging, completion, reopen, and keyboard focus in both languages at desktop, 768px tablet, and 360px mobile widths. [Browser tests](../tests/e2e/subtasks.spec.ts) |
+| `npm run db:migrate`       | Applied the subtask pagination index to the local development database. The integration suite verified a fresh installation and a repeat migration.                                                                                                             |
+
+To review, open a task in Inbox, add a subtask, then open it and add a grandchild. Complete the grandchild and check that its ancestors stay active. Reopen the grandchild, complete its root from the editor, then reopen the root and check that the descendants stay completed. Move the root to another list and check the full subtree moves with it.
+
+Automated checks cover core AT-05/06 behavior and the UAT-07/08 scenarios. The failure-injection test verifies that the cancellation hook shares the transaction. M12 covers recurrence cloning, M14 covers live reminder cancellation, and M15 covers digest exclusion. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json)
+
+## M09 — Planning and discovery views
+
+Completed on 20 November 2026 in Asia/Saigon. Branch `codex/m09-planning-discovery` starts from M08 commit `70d3bc5`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M09 planning and discovery views$"`.
+
+Today, Upcoming, and Completed aggregate across owned lists. Dated tasks still appear in Inbox when they belong to it. Search and filters are reflected in the view URL, and Load more uses a signed cursor bound to that query. The first page provides the matching count. Filters survive retries and reloads. Quick add in Today and Upcoming creates a title-only task in Inbox. [API behavior](api-foundations.md#planning-and-discovery)
+
+| Verification               | Result                                                                                                                                                                                                                                                                                  |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                                                                                                              |
+| `npm run test:unit`        | 25 passed, including cursor signing and contract generation.                                                                                                                                                                                                                            |
+| `npm run test:integration` | 64 passed on disposable PostgreSQL databases. M09 covers owner isolation, Vietnam midnight and New York's local date, literal search, combined filters, and every sort direction with nulls and microsecond ties. [Integration tests](../tests/integration/task-planning.test.ts)       |
+| `npm run test:e2e`         | Production Webpack build and 60 Chromium tests passed. Twelve M09 cases cover planning, completion and reopen, stale and expired links, filters, paging, and retry in Vietnamese and English on desktop, 768px tablet, and 360px mobile. [Browser tests](../tests/e2e/planning.spec.ts) |
+
+To review, add dates to tasks in Inbox and a personal list. Open Today, narrow the results to one list, and copy the URL to reopen the same query. Complete a task from Today, open Completed, and reopen it. A task with children displays a completion confirmation before changing its subtree.
+
+Automated checks cover AT-08, AT-09, and the UAT-21 scenario. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json)
+
+## M10 — Dashboard and personal settings
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m10-dashboard-settings` starts from M09 commit `e15c2f7`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M10 dashboard and personal settings$"`.
+
+The dashboard shows active, completed, and overdue counts across Inbox and personal lists, including subtasks. It shares task filters and uses the same deadline boundary rules. A fresh request recalculates counts after changes to tasks or the profile timezone. Filters live in the URL, empty scopes show three zeros, and a failed load offers retry. [API behavior](api-foundations.md#planning-and-discovery)
+
+The language shortcut opens the language field in the profile form. The saved locale applies to the workspace and document language. The timezone help describes the behavior available in this milestone. The account-to-planning review found an M09 sign-in redirect defect: direct planning links returned to Inbox. M10 preserves the requested planning page, with a regression assertion for Today.
+
+| Verification               | Result                                                                                                                                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`            | ESLint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                                                                                               |
+| `npm run test:unit`        | 25 passed, including the dashboard route in the generated OpenAPI contract.                                                                                                                                                                                              |
+| `npm run test:integration` | 66 passed on disposable PostgreSQL databases, including comparisons with filtered task results, two-owner isolation, subtree mutations, and exact deadline boundaries. [Integration tests](../tests/integration/dashboard.test.ts)                                       |
+| `npm run test:e2e`         | Production Webpack build and 66 Chromium tests passed. The six M10 cases covered the full capture-to-dashboard flow and profile persistence in Vietnamese and English at desktop, 768px tablet, and 360px mobile widths. [Browser tests](../tests/e2e/dashboard.spec.ts) |
+
+To review, open Dashboard with an empty account, capture a task in Inbox, then move it to a personal list and give it a past deadline. Filter Dashboard to that list and check the counts after completion and deletion. In Settings, change your display name, timezone, and language, then reload and sign back in. The owner UAT and screen-reader review remain scheduled for M18 and M16 respectively. [AT-10 traceability](pre-development/test-traceability.json)
+
+## M11 — Durable worker and cancellation
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m11-durable-worker` starts from M10 commit `c68d613`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M11 durable worker$"`.
+
+The Node worker runs independently of the web process and dispatches account mail through the existing capture adapter. PostgreSQL now stores recurrence templates and slot reservations, revisioned jobs, encrypted subscription fields, per-device outcomes, and in-app notifications. Concurrent generation and delivery use owner locks, renewable leases, and live eligibility checks. Task and list deletion remove dependent automation in the same transaction. A durable handoff guard preserves deletion safety after loss of a pinned session. [Physical schema](../database/schema.md), [worker spike](m11-worker-spike.md)
+
+| Verification               | Result                                                                                                                                                                                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`            | Lint, route types, TypeScript, handoff references, OpenAPI drift, and formatting passed.                                                                                                                                                                                       |
+| `npm run test:unit`        | 25 passed.                                                                                                                                                                                                                                                                     |
+| `npm run test:integration` | 86 passed on disposable PostgreSQL 18 databases, including 19 worker assertions and an M10-to-M11 upgrade that preserved existing tasks and settings. [Worker tests](../tests/integration/durable-worker.test.ts), [migration tests](../tests/integration/foundations.test.ts) |
+| `npm run test:e2e`         | Production Webpack build and 66 Chromium tests passed. Six account recovery cases exercised the new worker and local capture path in Vietnamese and English across all three viewport sizes. [Browser tests](../tests/e2e/account-recovery.spec.ts)                            |
+
+`npm run db:migrate` applied one migration to the loopback development database.
+
+The protocol covers portions of AT-07 and AT-15 with synthetic recurrence and notification handlers. If a worker crashes with a committed handoff outstanding, the affected writes wait for operator recovery and the delivery is recorded as unknown. Weekly and monthly recurrence, push reminders, and Daily Summary get product-flow coverage in M12–M16. M17 verifies external providers. [Traceability](pre-development/test-traceability.json), [worker commands and recovery](../workers/README.md)
+
+## M12 — Weekly recurrence and occurrence lifecycle
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m12-weekly-recurrence` starts from M11 commit `6f3d65c`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M12 weekly recurrence$"`.
+
+The workspace creates weekly series and previews the next five scheduled dates. The series uses a saved timezone and the Monday anchor of the start week. The first task and a fresh copy of its subtask tree commit with the series. The worker follows each occurrence's original due boundary and recovers missed dates in batches of at most 100. A deleted occurrence's date stays reserved. [OpenAPI contract](openapi.json), [worker commands](../workers/README.md)
+
+Series edits apply after the last reserved date and preserve generated tasks. Changing the due time or weekly rule advances the schedule revision. The creation dialog defaults to the profile timezone, which can be changed before saving. Series timezone, start date, list, and frequency are fixed after creation. Occurrences remain root tasks in the series list. Series deletion keeps past instances, and list deletion removes the full history.
+
+| Verification               | Result                                                                                                                              |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                            |
+| `npm run test:unit`        | 30 passed, including the three published weekly interval fixtures, year boundaries, and strict request validation.                  |
+| `npm run test:integration` | 92 passed on disposable PostgreSQL databases. Six M12 cases exercised generation, rollback, revisions, and deletion.                |
+| `npm run test:e2e`         | Production Webpack build and 72 Chromium tests passed, including all six VI/EN recurrence cases across desktop, tablet, and mobile. |
+| `npm run db:migrate`       | Applied one migration to the loopback development database.                                                                         |
+
+To review, choose **Add recurring task** from Inbox or a list, select a matching date and weekdays, and check the preview for an interval of one, two, or three weeks. Open the first occurrence and use **Edit recurring series** to change the template. Return to the occurrence and confirm its title is unchanged. Use the two deletion actions to verify their different effects. Series controls in the workspace are accessed through an occurrence. When the last visible occurrence is deleted, the API can still manage the active series by its ID.
+
+Automated verification covers AT-13, weekly AT-15, parts of AT-06/07, and UAT-12/13/14/19/26 scenarios. Owner UAT remains scheduled for M18. Monthly recurrence and its missing-day policy follow in M13. [Traceability](pre-development/test-traceability.json), [calendar tests](../tests/unit/weekly-recurrence.test.ts), [database tests](../tests/integration/recurrence-generation.test.ts), [browser tests](../tests/e2e/recurrence.spec.ts)
+
+## M13 — Monthly recurrence and missing-day policy
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m13-monthly-recurrence` starts from M12 commit `0ce5d31`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M13 monthly recurrence$"`.
+
+The recurring task editor supports up to 31 selected month days. Saving with day 29, 30, or 31 requires an explicit missing-day policy. Cancelling the dialog retains the editor draft. Changing the selected days clears any earlier confirmation. The preview uses the same calendar as the worker. In February 2027, selecting 29, 30, and 31 with the last-day policy produces a single occurrence on February 28. [API contract](openapi.json)
+
+Monthly and weekly rules share the same queue, batch limit, series revisions, and slot ledger. A monthly policy change applies after the last reserved date. The start date and frequency remain fixed after creation. [Database schema](../database/schema.md), [worker commands](../workers/README.md)
+
+| Verification               | Result                                                                                                                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                                                        |
+| `npm run test:unit`        | 35 passed. Calendar tests cover every month in a leap year and a non-leap year, collisions, and policy validation.                                                                              |
+| `npm run test:integration` | 95 passed on disposable PostgreSQL databases. Monthly tests cover February 2027, shared worker generation, reservation retention, and stale revisions.                                          |
+| `npm run test:e2e`         | Production Webpack build and 78 Chromium tests passed. Six new cases cover both languages across desktop, tablet, and mobile, including cancellation, reconfirmation, and direct API rejection. |
+| `npm run db:migrate`       | Applied one migration to the loopback development database.                                                                                                                                     |
+
+To review, open **Add recurring task**, choose **Monthly**, select 29, 30, and 31, and use 28 February 2027 as the start. Open the policy dialog and cancel once to verify the draft stays open. Choose **Use the last day of the month** to preview one February date. After saving, edit the series and change the day selection to see the confirmation again.
+
+Automated checks cover AT-14 and the UAT-15–19 scenarios. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json), [calendar tests](../tests/unit/monthly-recurrence.test.ts), [database tests](../tests/integration/recurrence-generation.test.ts), [browser tests](../tests/e2e/recurrence.spec.ts)
+
+## M14 — Deadline reminders and browser push
+
+Completed on 22 November 2026 in Asia/Saigon. Branch `codex/m14-deadline-reminders` starts from M13 commit `66e7a98`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M14 deadline reminders and browser push$"`.
+
+Timed tasks, subtasks, and recurring templates accept at-due and five lead-time options. The planner skips past fire times. Clearing a deadline clears its selections, and changing timing or offsets replaces the old revision. Completion cancels work in the same transaction for the selected task and its descendants. Reopening replans the selected task. [API contract](openapi.json), [database schema](../database/schema.md)
+
+Settings requests permission only after consent. The app stores device credentials in versioned authenticated ciphertext and erases it when the device is revoked. The worker records individual device outcomes, rejects unsafe endpoints and redirects, and sends the task title, localized due time, and authenticated task link. [Worker configuration and rotation](../workers/README.md#deadline-push)
+
+The closed-tab Chromium test used a synthetic push through the browser's service-worker protocol. After closing the app tab, it observed the notification, exercised the click handler, and verified the task link preserves its destination through sign-in. Local live delivery requires Web Push credentials. Live provider and supported-device checks remain in M17.
+
+| Verification               | Result                                                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Lint, route types, TypeScript, handoff validation, OpenAPI drift, and formatting passed.                                                                 |
+| `npm run test:unit`        | 38 passed, including endpoint restrictions, ciphertext integrity, and HTTPS redirect rejection.                                                          |
+| `npm run test:integration` | 103 passed on disposable PostgreSQL databases. Eight M14 cases covered rescheduling, rollback, expiry, device outcomes, key rotation, and handoff races. |
+| `npm run test:e2e`         | Production Webpack build and 94 Chromium tests passed. Two viewport variants of the desktop closed-tab case were skipped.                                |
+| `npm run db:migrate`       | Applied one migration to the loopback development database.                                                                                              |
+
+To review, open a task, enter a date and time, and select the 30-minute, 1-hour, and 2-hour options. Save, reopen the task, and clear its time to confirm the offsets are removed. With Web Push configured, open **Settings**, opt in on the current device, and use **Disable notifications on this device** to revoke it.
+
+Automated coverage maps to AT-04, AT-06, AT-12, the reminder portions of AT-05/07, and the UAT-05/06/11/25 scenarios. M15 covers digest exclusion for completed tasks. Owner UAT remains scheduled for M18. [Traceability](pre-development/test-traceability.json), [transport tests](../tests/unit/push.test.ts), [database tests](../tests/integration/reminder-jobs.test.ts), [browser tests](../tests/e2e/reminders.spec.ts)
+
+## M15 — Daily Summary and in-app notifications
+
+Completed on 23 November 2026 in Asia/Saigon. Branch `codex/m15-daily-summary` starts from M14 merge commit `216ad35`. Locate the milestone commit with `git log -1 --format=%H --grep="^feat: deliver M15 daily summary and notifications$"`.
+
+The worker plans one job per owner and local date, assembles unfinished tasks at dispatch, and skips historical dates after downtime. The notification center shows a five-task preview and total for Today and tomorrow through Sunday, with paginated views and a persistent read state. Completed or deleted tasks drop out of saved summaries. In-app delivery defaults to 06:00 local independently of browser permission. Separate opt-in controls summary push to subscribed devices.
+
+| Command                              | Result on Windows, Node 24.11.0, PostgreSQL 18                                                                                                |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run check`                      | Passed lint, type generation, typechecking, handoff, OpenAPI, and formatting checks.                                                          |
+| `npm run test:unit`                  | 40 passed, including Sunday, local midnight, and DST calendar cases.                                                                          |
+| `npm run test:integration`           | 107 passed on disposable databases. Four M15 cases covered settings, ownership, previews, completion, deletion, recovery, and device retries. |
+| `npm run test:e2e -- --reporter=dot` | Production build succeeded, 100 browser checks passed, and 2 desktop-only push variants were skipped.                                         |
+
+To review, open **Notifications** from the workspace and open notification settings. Verify the displayed timezone and 06:00 default, change the time, and save. With the worker running, open the current summary after its scheduled time, expand a group with more than five tasks, and mark it read. The browser tests denied push permission and the integration tests used a fake push adapter. M17 verifies real provider and device delivery, and M18 records owner UAT. [Traceability](pre-development/test-traceability.json), [worker guide](../workers/README.md#daily-summary)
+
+## M16 — Release verification
+
+Completed on 23 November 2026 on `codex/m16-release-verification` from M15 commit `77daa88`. The owner deferred native Safari support and its manual VoiceOver checks. The [M16 results](m16-release-verification.md) record ownership, worker reliability, accessibility, browser, and performance checks and the deferred Safari scope.
+
+## M17 — Deployment candidate and operational recovery
+
+Local preparation completed on 24 November 2026 in Asia/Saigon on `codex/m17-deployment-candidate` from M16 commit `c981daf`. Live staging provisioning, real mailbox receipt, and live device push verification remain pending owner service selection, credentials, and deployment authorization. [M17 deployment and operations runbook](m17-deployment-operations.md)
+
+Added liveness (`/api/health`) and readiness (`/api/ready`) endpoints, a production HTTPS transactional email adapter (`MAIL_PROVIDER=resend` in [provider.ts](../src/server/mail/provider.ts)), container packaging ([Dockerfile](../Dockerfile), [compose.production.yaml](../compose.production.yaml)), a release verification workflow ([release.yml](../.github/workflows/release.yml)), post-deploy smoke checks (`npm run smoke:deploy`), operator queue/handoff inspection (`npm run ops:status`), and an automated fresh-migration backup/restore drill (`npm run ops:restore-drill`).
+
+| Verification                             | Result on Windows, Node 24.11.0, PostgreSQL 18                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run check`                          | Passed lint, route types, TypeScript, handoff validation, OpenAPI consistency, and formatting.                                                                                                   |
+| `npm run test:unit`                      | 43 passed (8 suites), including the production HTTPS mail provider adapter tests ([mail-provider.test.ts](../tests/unit/mail-provider.test.ts)).                                                 |
+| `npm run test:integration`               | 110 passed across 12 suites on disposable PostgreSQL 18 databases.                                                                                                                               |
+| `npm run ops:restore-drill`              | Passed: 11 fresh migrations (126 ms), `pg_dump` 77,577 bytes (179 ms), empty DB `psql` restore (370 ms), worker lease recovery (81 ms), zero resurrection of deleted list.                       |
+| `npm run build` + `npm run smoke:deploy` | Passed all 6 post-deploy checks against local production server (`/api/health`, `/api/ready`, CSRF cookie attributes, `/api/v1/me` 401, `/app/today` login redirect, `/push-worker.js` headers). |
+
+## M18 — Owner UAT and release preparation
+
+Prepared on 24 November 2026 in Asia/Saigon on `codex/m18-owner-uat-release` from M17 commit `057e446`. Owner UAT sign-off, live external provider confirmation, and production release authorization remain pending before marking MVP v1 complete.
+
+Added an idempotent, secret-free UAT fixture seeder (`npm run uat:seed` in [scripts/seed-uat.ts](../scripts/seed-uat.ts)), an integration test verifying the seeder on disposable PostgreSQL ([uat-seed.test.ts](../tests/integration/uat-seed.test.ts)), the complete [Owner UAT Execution Guide (UAT-01–26 + AT-02/05/08/10)](m18-owner-uat-checklist.md), and the [MVP v1.0.0 Release Notes & Handover Package](m18-release-notes.md).
+
+| Verification               | Result on Windows, Node 24.11.0, PostgreSQL 18                                                        |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `npm run check`            | Passed lint, route types, TypeScript, handoff validation, OpenAPI consistency, and formatting.        |
+| `npm run test:unit`        | 43 passed (8 suites).                                                                                 |
+| `npm run test:integration` | 111 passed across 13 suites on disposable PostgreSQL 18 databases, including the M18 UAT seeder test. |

@@ -1,5 +1,7 @@
 import "server-only";
 import { randomBytes, randomUUID } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import type { Pool } from "pg";
 import { registerAccount } from "../src/server/auth/accounts.ts";
 import { loopbackHosts } from "../src/server/auth/config.ts";
@@ -260,7 +262,10 @@ export async function seedUatFixtures(
   };
 }
 
-if (import.meta.url === `file://${process.argv[1]?.replaceAll("\\", "/")}`) {
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
+) {
   const allowRemote = process.argv.includes("--allow-remote");
   const env = readServerEnvironment();
   const dbUrl = new URL(env.DATABASE_URL);

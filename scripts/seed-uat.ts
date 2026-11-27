@@ -3,8 +3,10 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Pool } from "pg";
+import { Temporal } from "temporal-polyfill";
 import { registerAccount } from "../src/server/auth/accounts.ts";
 import { loopbackHosts } from "../src/server/auth/config.ts";
+import { calendar } from "../src/server/calendar.ts";
 import { closePool, getPool } from "../src/server/db/pool.ts";
 import { readServerEnvironment } from "../src/server/env.ts";
 import { readMailKey } from "../src/server/mail/outbox.ts";
@@ -29,17 +31,7 @@ export type UatSeedResult = {
   };
 };
 
-function isoDateOffset(days: number): string {
-  const date = new Date(Date.now() + days * 86_400_000);
-  return date.toISOString().slice(0, 10);
-}
-
-function nextMondayIso(): string {
-  const now = new Date();
-  const day = now.getUTCDay(); // 0=Sun, 1=Mon, ...
-  const delta = day === 1 ? 0 : (8 - day) % 7;
-  return isoDateOffset(delta);
-}
+const fixtureTimezone = "Asia/Ho_Chi_Minh";
 
 export async function seedUatFixtures(
   pool: Pool,
@@ -49,8 +41,10 @@ export async function seedUatFixtures(
     ownerBEmail?: string;
     ownerAPassword: string;
     ownerBPassword: string;
+    now?: Date;
   },
 ): Promise<UatSeedResult> {
+  const seedInstant = (options.now ?? new Date()).toISOString();
   const ownerAEmail = options.ownerAEmail ?? "owner-a@uat.local";
   const ownerBEmail = options.ownerBEmail ?? "owner-b@uat.local";
 
@@ -80,7 +74,7 @@ export async function seedUatFixtures(
         email: ownerAEmail,
         password: options.ownerAPassword,
         display_name: "UAT Owner A",
-        timezone: "Asia/Ho_Chi_Minh",
+        timezone: fixtureTimezone,
         locale: "en",
       },
       options.mailKey,
@@ -102,9 +96,16 @@ export async function seedUatFixtures(
     workListId = workList.id;
     disposableListId = disposableList.id;
 
-    const today = isoDateOffset(0);
-    const yesterday = isoDateOffset(-1);
-    const nextWeek = isoDateOffset(5);
+    const localDate = Temporal.PlainDate.from(
+      calendar.localDate(seedInstant, fixtureTimezone),
+    );
+    const today = localDate.toString();
+    const yesterday = localDate.subtract({ days: 1 }).toString();
+    const tomorrow = localDate.add({ days: 1 }).toString();
+    const nextWeek = localDate.add({ days: 5 }).toString();
+    const nextMonday = localDate
+      .add({ days: (8 - localDate.dayOfWeek) % 7 })
+      .toString();
 
     // Core tasks across Inbox and Work for UAT-03, UAT-04, UAT-05, UAT-09, UAT-21, AT-08, AT-10
     await tasks.create(ownerAId, {
@@ -120,7 +121,7 @@ export async function seedUatFixtures(
     await tasks.create(ownerAId, {
       title: "UAT Timed reminder task",
       list_id: workList.id,
-      due_date: isoDateOffset(1),
+      due_date: tomorrow,
       due_time: "14:00",
       priority: "urgent",
       reminder_offsets_minutes: [30, 60, 120],
@@ -178,8 +179,8 @@ export async function seedUatFixtures(
         due_time: "09:00",
         reminder_offsets_minutes: [],
       },
-      start_date: nextMondayIso(),
-      timezone: "Asia/Ho_Chi_Minh",
+      start_date: nextMonday,
+      timezone: fixtureTimezone,
       rule: {
         frequency: "weekly",
         interval_weeks: 1,
@@ -196,8 +197,8 @@ export async function seedUatFixtures(
         due_time: "10:00",
         reminder_offsets_minutes: [],
       },
-      start_date: nextMondayIso(),
-      timezone: "Asia/Ho_Chi_Minh",
+      start_date: nextMonday,
+      timezone: fixtureTimezone,
       rule: {
         frequency: "weekly",
         interval_weeks: 1,
@@ -217,7 +218,7 @@ export async function seedUatFixtures(
         email: ownerBEmail,
         password: options.ownerBPassword,
         display_name: "UAT Owner B",
-        timezone: "Asia/Ho_Chi_Minh",
+        timezone: fixtureTimezone,
         locale: "vi",
       },
       options.mailKey,

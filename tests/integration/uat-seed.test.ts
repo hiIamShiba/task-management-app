@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
 import { seedUatFixtures } from "../../scripts/seed-uat.ts";
+import { createTaskService } from "../../src/server/services/tasks.ts";
 
 let disposable:
   Awaited<ReturnType<typeof createDisposableDatabase>> | undefined;
@@ -11,6 +12,42 @@ afterEach(async () => {
 });
 
 describe("M18 UAT fixture seeder", () => {
+  it.each([
+    ["2026-11-27T16:59:59.999Z", "2026-11-27", "2026-11-26"],
+    ["2026-11-27T17:00:00.000Z", "2026-11-28", "2026-11-27"],
+  ])(
+    "seeds local today and yesterday at %s",
+    async (instant, today, yesterday) => {
+      disposable = await createDisposableDatabase(process.env);
+      const { ownerA } = await seedUatFixtures(disposable.pool, {
+        mailKey: Buffer.alloc(32, 9),
+        ownerAPassword: "TempUatPasswordA1!",
+        ownerBPassword: "TempUatPasswordB1!",
+        now: new Date(instant),
+      });
+      const tasks = createTaskService(disposable.pool);
+      const { items } = await tasks.collection(ownerA.userId, {
+        list_id: ownerA.workListId,
+        limit: 50,
+      });
+
+      expect(items).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            title: "UAT Today date-only task",
+            due_date: today,
+            due_time: null,
+          }),
+          expect.objectContaining({
+            title: "UAT Overdue task",
+            due_date: yesterday,
+            due_time: null,
+          }),
+        ]),
+      );
+    },
+  );
+
   it("seeds two isolated owners with core UAT fixtures and is idempotent on repeat runs", async () => {
     disposable = await createDisposableDatabase(process.env);
     const mailKey = Buffer.alloc(32, 9);

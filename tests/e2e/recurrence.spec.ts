@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import copy from "../../src/messages/tasks.json" with { type: "json" };
+import draftCopy from "../../src/messages/task-create.json" with { type: "json" };
 import {
   recurrenceCreatedSchema,
   recurrenceSeriesSchema,
@@ -40,6 +41,95 @@ async function signIn(page: Page, baseURL: string, locale: "vi" | "en") {
 
 for (const locale of ["vi", "en"] as const) {
   const t = { ...baseline[locale], ...copy[locale] };
+  test(`${locale} protects monthly drafts on Escape and Cancel for new and existing series`, async ({
+    page,
+    baseURL,
+  }) => {
+    await signIn(page, baseURL!, locale);
+    await page.goto("/app/inbox");
+    const add = page.getByRole("button", { name: t["repeat.createSeries"] });
+    const creation = page.getByRole("dialog", {
+      name: t["repeat.createSeries"],
+    });
+    const discard = page.getByRole("dialog", { name: t["task.discardTitle"] });
+    const keep = discard.getByRole("button", {
+      name: draftCopy[locale]["task.keepEditing"],
+    });
+    const confirmDiscard = discard.getByRole("button", {
+      name: draftCopy[locale]["task.discardDraft"],
+    });
+
+    await add.click();
+    await page.keyboard.press("Escape");
+    await expect(creation).toHaveCount(0);
+    await add.click();
+    const title = creation.getByLabel(t["task.title"], { exact: true });
+    const day = creation.getByRole("checkbox", { name: "15", exact: true });
+    await title.fill("Monthly review");
+    await creation.getByLabel(t["repeat.frequency"]).selectOption("monthly");
+    await day.check();
+    await page.keyboard.press("Escape");
+    await expect(discard).toBeVisible();
+    await keep.click();
+    await expect(title).toHaveValue("Monthly review");
+    await expect(day).toBeChecked();
+    await creation.getByRole("button", { name: t["common.cancel"] }).click();
+    await confirmDiscard.click();
+    await expect(creation).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: /Monthly review/ }),
+    ).toHaveCount(0);
+
+    await add.click();
+    await expect(title).toHaveValue("");
+    await title.fill("Monthly review");
+    await creation.getByLabel(t["repeat.frequency"]).selectOption("monthly");
+    await day.check();
+    await creation.getByLabel(t["repeat.startDate"]).fill("2099-01-15");
+    await creation.getByLabel(t["task.dueTime"]).fill("09:30");
+    const reminder = creation.getByRole("checkbox", {
+      name: t["reminder.before15m"],
+    });
+    await reminder.check();
+    await creation.getByRole("button", { name: t["task.addSubtask"] }).click();
+    const child = creation.getByLabel(t["task.subtaskTitle"]);
+    await child.fill("Collect notes");
+    await creation.getByRole("button", { name: t["common.cancel"] }).click();
+    await page.keyboard.press("Escape");
+    await expect(discard).toHaveCount(0);
+    await expect(reminder).toBeChecked();
+    await expect(child).toHaveValue("Collect notes");
+    await creation.getByRole("button", { name: t["common.save"] }).click();
+    const row = page.getByRole("link", { name: /Monthly review/ });
+    await row.click();
+    const occurrence = page.getByRole("dialog", {
+      name: t["task.editOccurrence"],
+    });
+    const edit = occurrence.getByRole("button", { name: t["task.editSeries"] });
+    const editor = page.getByRole("dialog", { name: t["task.editSeries"] });
+    const existingChild = editor.getByLabel(t["task.subtaskTitle"]);
+    const extraDay = editor.getByRole("checkbox", { name: "16", exact: true });
+    await edit.click();
+    await expect(existingChild).toHaveValue("Collect notes");
+    await expect(
+      editor.getByRole("checkbox", { name: t["reminder.before15m"] }),
+    ).toBeChecked();
+    await extraDay.check();
+    await page.keyboard.press("Escape");
+    await keep.click();
+    await expect(extraDay).toBeChecked();
+    await editor.getByRole("button", { name: t["common.cancel"] }).click();
+    await confirmDiscard.click();
+    await edit.click();
+    await expect(extraDay).not.toBeChecked();
+    await existingChild.fill("Collect signed notes");
+    await page.keyboard.press("Escape");
+    await keep.click();
+    await editor.getByRole("button", { name: t["common.save"] }).click();
+    await expect(editor).toHaveCount(0);
+    await edit.click();
+    await expect(existingChild).toHaveValue("Collect signed notes");
+  });
   test(`${locale} previews a weekly series and keeps occurrence edits and deletion separate`, async ({
     page,
     baseURL,

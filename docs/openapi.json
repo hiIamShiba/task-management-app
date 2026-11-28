@@ -545,7 +545,7 @@
     "/tasks": {
       "get": {
         "summary": "Discover owned tasks and planning views",
-        "description": "Today and Upcoming contain unfinished tasks by due date in the account's current timezone. Completed contains completed tasks. Inbox uses system list membership and cannot be combined with list_id. All other views accept an owned list_id. Search is a case-insensitive literal substring of the title or description. Date bounds are inclusive. Default sort is created_at descending. Due dates sort ascending by default with nulls last in both directions. Creation timestamp and UUID break ties. The first page includes total_count.",
+        "description": "Today and Upcoming contain unfinished tasks by due date in the account's current timezone. Completed contains completed tasks. Inbox uses system list membership and cannot be combined with list_id. All other views accept an owned list_id. Search is a case-insensitive literal substring of the title or description. Date bounds are inclusive. Default sort is created_at descending. Due dates sort ascending by default with nulls last in both directions. Creation timestamp and UUID break ties. The first page includes total_count. Set include_parent_titles=true to include a page-local map of direct parent IDs to titles, including parents outside the current results.",
         "security": [{ "sessionCookie": [] }],
         "parameters": [
           {
@@ -631,6 +631,11 @@
               "type": "string",
               "enum": ["inbox", "today", "upcoming", "completed", "overdue"]
             }
+          },
+          {
+            "name": "include_parent_titles",
+            "in": "query",
+            "schema": { "type": "string", "const": "true" }
           }
         ],
         "responses": {
@@ -2880,6 +2885,19 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "parent_titles": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            },
+            "additionalProperties": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
           }
         },
         "required": ["items", "next_cursor"],
@@ -2928,7 +2946,8 @@
           "view": {
             "type": "string",
             "enum": ["inbox", "today", "upcoming", "completed", "overdue"]
-          }
+          },
+          "include_parent_titles": { "type": "string", "const": "true" }
         },
         "additionalProperties": false
       },

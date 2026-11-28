@@ -251,7 +251,7 @@ export function generateOpenApi() {
         get: {
           summary: "Discover owned tasks and planning views",
           description:
-            "Today and Upcoming contain unfinished tasks by due date in the account's current timezone. Completed contains completed tasks. Inbox uses system list membership and cannot be combined with list_id. All other views accept an owned list_id. Search is a case-insensitive literal substring of the title or description. Date bounds are inclusive. Default sort is created_at descending. Due dates sort ascending by default with nulls last in both directions. Creation timestamp and UUID break ties. The first page includes total_count.",
+            "Today and Upcoming contain unfinished tasks by due date in the account's current timezone. Completed contains completed tasks. Inbox uses system list membership and cannot be combined with list_id. All other views accept an owned list_id. Search is a case-insensitive literal substring of the title or description. Date bounds are inclusive. Default sort is created_at descending. Due dates sort ascending by default with nulls last in both directions. Creation timestamp and UUID break ties. The first page includes total_count. Set include_parent_titles=true to include a page-local map of direct parent IDs to titles, including parents outside the current results.",
           security: sessionSecurity,
           parameters: queryParameters(schemas.TaskCollectionQuery),
           responses: {

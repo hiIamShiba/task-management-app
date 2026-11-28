@@ -235,7 +235,14 @@ for (const locale of ["vi", "en"] as const) {
 
     const main = page.getByRole("main");
     const row = (title: string) =>
-      main.getByRole("link").filter({ hasText: title });
+      main
+        .locator(".workspace-task-row")
+        .getByRole("link")
+        .filter({
+          has: page
+            .locator(".row-title")
+            .and(page.getByText(title, { exact: true })),
+        });
     async function navigate(
       view: "today" | "upcoming" | "completed" | "inbox",
     ) {

@@ -213,6 +213,7 @@ export function createTaskService(
         const after = query.cursor
           ? collectionPosition(codec.decode(query.cursor, ownerId, scope), sort)
           : null;
+        const includeParentTitles = query.include_parent_titles === "true";
         const { items, hasMore, count } = await findOwnedTaskCollection(
           client,
           ownerId,
@@ -220,7 +221,10 @@ export function createTaskService(
           query.limit,
           after,
           adapter,
-          overdue && timezone ? { asOf, timezone } : undefined,
+          {
+            overdue: overdue && timezone ? { asOf, timezone } : undefined,
+            includeParentTitles,
+          },
         );
         const last = items.at(-1)?.position;
         return {
@@ -236,6 +240,17 @@ export function createTaskService(
                 )
               : null,
           ...(after ? {} : { total_count: count }),
+          ...(includeParentTitles
+            ? {
+                parent_titles: Object.fromEntries(
+                  items.flatMap(({ task, parentTitle }) =>
+                    task.parent_task_id && parentTitle
+                      ? [[task.parent_task_id, parentTitle]]
+                      : [],
+                  ),
+                ),
+              }
+            : {}),
         };
       }),
     read: (ownerId: string, taskId: string) =>

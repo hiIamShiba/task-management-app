@@ -258,6 +258,7 @@ export const taskFiltersSchema = taskFilterObject.refine(validDateRange, {
 const taskCollectionScope = {
   ...taskFilterFields,
   view: taskViewSchema.optional(),
+  include_parent_titles: z.literal("true").optional(),
 };
 export const taskCollectionQuerySchema = pageQuerySchema
   .extend(taskCollectionScope)
@@ -271,6 +272,7 @@ export type TaskCollectionQuery = z.infer<typeof taskCollectionQuerySchema>;
 export type PlanningView = z.infer<typeof planningViewSchema>;
 export const taskCollectionPageSchema = taskPageSchema.extend({
   total_count: taskCountSchema.optional(),
+  parent_titles: z.record(idSchema, titleSchema).optional(),
 });
 export type TaskCollectionPage = z.infer<typeof taskCollectionPageSchema>;
 

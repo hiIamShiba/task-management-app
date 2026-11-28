@@ -74,6 +74,7 @@ export async function loadTaskWorkspace(
     ...(list && !list.is_system ? { list_id: list.id } : {}),
     view,
     limit: 50,
+    include_parent_titles: "true",
   };
   const base = { lists, list, details, filters, query };
   if (!valid) return { ...base, failure: "validation" as const, page: null };

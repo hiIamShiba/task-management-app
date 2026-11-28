@@ -65,6 +65,7 @@ export async function TaskWorkspace({
               ({
                 id,
                 list_id,
+                parent_task_id,
                 title,
                 priority,
                 status,
@@ -76,6 +77,7 @@ export async function TaskWorkspace({
               }) => ({
                 id,
                 list_id,
+                parent_title: page.parent_titles?.[parent_task_id ?? ""],
                 title,
                 priority,
                 status,

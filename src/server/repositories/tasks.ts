@@ -287,7 +287,10 @@ export async function findOwnedTaskCollection(
   limit: number,
   after: TaskCollectionPosition | null,
   adapter = calendar,
-  overdue?: OverdueDeadline,
+  {
+    overdue,
+    includeParentTitles = false,
+  }: { overdue?: OverdueDeadline; includeParentTitles?: boolean } = {},
 ) {
   const { bind, values, where } = taskPredicates(ownerId, {
     list_id: scope.listId ?? undefined,
@@ -355,16 +358,23 @@ export async function findOwnedTaskCollection(
   const primaryOrder = sortKey
     ? `${sortKey} ${direction}${dueSort ? " NULLS LAST" : ""}, `
     : "";
+  const parentTitle = includeParentTitles
+    ? `(SELECT parent.title FROM app.tasks AS parent
+        WHERE parent.id = tasks.parent_task_id
+          AND parent.user_id = tasks.user_id AND parent.list_id = tasks.list_id)`
+    : "NULL";
   const { rows } = await db.query<
     TaskRow & {
       cursor_time: string;
       cursor_key: TaskCollectionPosition["key"];
       total_count: number | null;
+      parent_title: string | null;
     }
   >(
     `SELECT ${columns}, ${cursorTime} AS cursor_time,
        ${dueSort ? "tasks.due_date::text" : (sortKey ?? "NULL")} AS cursor_key,
-       ${after ? "NULL" : "count(*) OVER ()::int"} AS total_count
+       ${after ? "NULL" : "count(*) OVER ()::int"} AS total_count,
+       ${parentTitle} AS parent_title
      FROM app.tasks
      WHERE ${where.join(" AND ")}
      ORDER BY ${primaryOrder}created_at ${direction}, id ${direction}
@@ -373,10 +383,11 @@ export async function findOwnedTaskCollection(
   );
   const items = rows
     .slice(0, limit)
-    .map(({ cursor_time, cursor_key, total_count, ...task }) => ({
+    .map(({ cursor_time, cursor_key, total_count, parent_title, ...task }) => ({
       task: toTask(task, adapter),
       position: { createdAt: cursor_time, id: task.id, key: cursor_key },
       totalCount: total_count,
+      parentTitle: parent_title,
     }));
   return {
     items,

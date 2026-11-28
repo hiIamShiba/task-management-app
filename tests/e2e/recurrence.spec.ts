@@ -100,7 +100,7 @@ for (const locale of ["vi", "en"] as const) {
     await expect(reminder).toBeChecked();
     await expect(child).toHaveValue("Collect notes");
     await creation.getByRole("button", { name: t["common.save"] }).click();
-    const row = page.getByRole("link", { name: /Monthly review/ });
+    const row = page.getByRole("link", { name: /^Monthly review / });
     await row.click();
     const occurrence = page.getByRole("dialog", {
       name: t["task.editOccurrence"],
@@ -173,7 +173,7 @@ for (const locale of ["vi", "en"] as const) {
     await creation.getByRole("button", { name: t["common.save"] }).click();
     await expect(page.getByText(t["repeat.seriesCreated"])).toBeVisible();
 
-    const row = page.getByRole("link", { name: /Weekly design review/ });
+    const row = page.getByRole("link", { name: /^Weekly design review / });
     const taskUrl = await row.getAttribute("href");
     const read = async () =>
       taskDetailsSchema.parse(
@@ -342,7 +342,7 @@ for (const locale of ["vi", "en"] as const) {
     await save.click();
     await expect(page.getByText(t["repeat.seriesCreated"])).toBeVisible();
 
-    const row = page.getByRole("link", { name: /Month-end close/ });
+    const row = page.getByRole("link", { name: /^Month-end close / });
     const taskUrl = (await row.getAttribute("href"))!.replace(
       "/app/",
       "/api/v1/",

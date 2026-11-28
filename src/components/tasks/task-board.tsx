@@ -52,7 +52,7 @@ type TaskRow = Pick<
   | "due_timezone"
   | "due_at_utc"
   | "due_boundary_utc"
->;
+> & { parent_title?: string };
 type TaskRowsPage = { items: TaskRow[]; next_cursor: string | null };
 
 export function TaskBoard({
@@ -207,7 +207,13 @@ export function TaskBoard({
       setExtra({
         base: initialPage,
         pages: {
-          items: [...(page?.items ?? []), ...result.items],
+          items: [
+            ...(page?.items ?? []),
+            ...result.items.map((task) => ({
+              ...task,
+              parent_title: result.parent_titles?.[task.parent_task_id ?? ""],
+            })),
+          ],
           next_cursor: result.next_cursor,
         },
       });
@@ -373,6 +379,11 @@ export function TaskBoard({
                 </span>
                 <span className="workspace-task-row-content">
                   <span className="row-title">{task.title}</span>
+                  {task.parent_title && (
+                    <span className="row-meta">
+                      {t("task.subtaskOf", { title: task.parent_title })}
+                    </span>
+                  )}
                   <span className="row-meta">
                     <span className="priority" data-priority={task.priority}>
                       {t(`priority.${task.priority}`)}

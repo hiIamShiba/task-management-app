@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  taskCollectionPageSchema,
   taskDetailsSchema,
   taskSchema,
 } from "../../src/contracts/resources.ts";
@@ -236,6 +237,54 @@ describe("M08 task hierarchy against PostgreSQL", () => {
       expect((await call("GET", parent.id, { query: invalid })).status).toBe(
         422,
       );
+  });
+
+  it("returns opt-in parent titles for each flat page, including filtered-out parents", async () => {
+    const parent = await rootTask("Flat hierarchy parent", owner.list);
+    const child = await childTask(parent.id, "Flat hierarchy child");
+    const grandchild = await childTask(child.id, "Flat hierarchy grandchild");
+    const url = new URL("/api/v1/tasks", config.origin);
+    url.searchParams.set("list_id", owner.list);
+    url.searchParams.set("search", "Flat hierarchy");
+    url.searchParams.set("limit", "1");
+    async function collection() {
+      const response = await routes.tasks(
+        new NextRequest(url, {
+          headers: { Cookie: `__Host-task_session=${session.token}` },
+        }),
+      );
+      expect(response.status).toBe(200);
+      return taskCollectionPageSchema.parse(await response.json());
+    }
+    const original = await collection();
+    expect(original.total_count).toBe(3);
+    expect(original).not.toHaveProperty("parent_titles");
+    expect(original.items[0]).toEqual(grandchild);
+
+    url.searchParams.set("include_parent_titles", "true");
+    const first = await collection();
+    expect(first).toEqual({
+      ...original,
+      parent_titles: { [child.id]: child.title },
+    });
+    url.searchParams.set("cursor", first.next_cursor!);
+    const second = await collection();
+    expect(second.items.map(({ id }) => id)).toEqual([child.id]);
+    expect(second.parent_titles).toEqual({ [parent.id]: parent.title });
+    expect(second).not.toHaveProperty("total_count");
+    url.searchParams.set("cursor", second.next_cursor!);
+    const third = await collection();
+    expect(third.items.map(({ id }) => id)).toEqual([parent.id]);
+    expect(third.parent_titles).toEqual({});
+
+    url.searchParams.delete("cursor");
+    url.searchParams.set("search", grandchild.title);
+    expect(await collection()).toEqual({
+      items: [grandchild],
+      next_cursor: null,
+      total_count: 1,
+      parent_titles: { [child.id]: child.title },
+    });
   });
 
   it("completes all unfinished descendants with one timestamp and reopens only the selected task", async () => {

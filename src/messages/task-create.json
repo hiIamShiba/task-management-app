@@ -1,0 +1,14 @@
+{
+  "en": {
+    "task.create": "Create task",
+    "task.keepEditing": "Keep editing",
+    "task.discardDraft": "Discard draft",
+    "task.upcomingDateHint": "Choose a future due date to show an active task in Upcoming."
+  },
+  "vi": {
+    "task.create": "Tạo công việc",
+    "task.keepEditing": "Tiếp tục chỉnh sửa",
+    "task.discardDraft": "Bỏ bản nháp",
+    "task.upcomingDateHint": "Chọn ngày đến hạn trong tương lai để công việc chưa hoàn thành xuất hiện trong mục Sắp tới."
+  }
+}

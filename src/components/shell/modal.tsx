@@ -99,7 +99,9 @@ export function DiscardDialog({
   open,
   onDismiss,
   onDiscard,
+  draft,
 }: {
+  draft?: boolean;
   open: boolean;
   onDismiss: () => void;
   onDiscard: () => void;
@@ -115,7 +117,7 @@ export function DiscardDialog({
           data-initial-focus
           onClick={onDismiss}
         >
-          {t("common.cancel")}
+          {t(draft ? "task.keepEditing" : "common.cancel")}
         </button>
         <button
           type="button"
@@ -125,7 +127,7 @@ export function DiscardDialog({
             onDiscard();
           }}
         >
-          {t("task.discard")}
+          {t(draft ? "task.discardDraft" : "task.discard")}
         </button>
       </div>
     </Modal>

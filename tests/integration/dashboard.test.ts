@@ -66,6 +66,14 @@ describe("AT-10 dashboard counts against PostgreSQL", () => {
     return dashboardCountsSchema.parse(await response.json());
   }
 
+  async function overduePage(params: Record<string, string>) {
+    const response = await routes.tasks(
+      request("tasks", { ...params, view: "overdue" }),
+    );
+    expect(response.status).toBe(200);
+    return taskCollectionPageSchema.parse(await response.json());
+  }
+
   async function matchesTaskResults(filters: Record<string, string>) {
     const response = await routes.tasks(
       request("tasks", { status: "all", ...filters }),
@@ -76,14 +84,18 @@ describe("AT-10 dashboard counts against PostgreSQL", () => {
     );
     const active = items.filter((task) => task.status !== "completed");
     expect(items).toHaveLength(total_count!);
+    const overdue = active.filter(
+      ({ due_boundary_utc }) =>
+        due_boundary_utc && Date.parse(due_boundary_utc) <= Date.parse(now),
+    );
     expect(await counts(filters)).toEqual({
       active: active.length,
       completed: items.length - active.length,
-      overdue: active.filter(
-        ({ due_boundary_utc }) =>
-          due_boundary_utc && Date.parse(due_boundary_utc) <= Date.parse(now),
-      ).length,
+      overdue: overdue.length,
     });
+    const page = await overduePage(filters);
+    expect(page.total_count).toBe(overdue.length);
+    expect(page.items.map(({ id }) => id)).toEqual(overdue.map(({ id }) => id));
   }
 
   it("shares task predicates, isolates owners, and reflects committed subtree mutations", async () => {
@@ -123,7 +135,9 @@ describe("AT-10 dashboard counts against PostgreSQL", () => {
       completed: 1,
       overdue: 1,
     });
+    await matchesTaskResults({ search });
     await matchesTaskResults(filters);
+    await matchesTaskResults({ search, status: "completed" });
     await matchesTaskResults({
       ...filters,
       priority: "high",
@@ -188,18 +202,19 @@ describe("AT-10 dashboard counts against PostgreSQL", () => {
   });
 
   it("uses the saved timed instant and recalculates date-only deadlines after a timezone change", async () => {
-    const { owner } = owners[0];
+    const { owner, list } = owners[0];
     await database.pool.query(
       "UPDATE app.users SET timezone = 'Asia/Ho_Chi_Minh' WHERE id = $1",
       [owner],
     );
     const search = "Dashboard boundary";
-    await service.create(owner, {
+    const dateOnly = await service.create(owner, {
       title: `${search} date-only`,
       due_date: "2027-03-14",
     });
-    await service.create(owner, {
+    const timed = await service.create(owner, {
       title: `${search} timed`,
+      list_id: list,
       due_date: "2027-03-14",
       due_time: "17:00",
       due_timezone: "UTC",
@@ -211,6 +226,7 @@ describe("AT-10 dashboard counts against PostgreSQL", () => {
       completed: 0,
       overdue: 0,
     });
+    await matchesTaskResults({ search });
     now = "2027-03-14T17:00:00.000Z";
     expect(await counts({ search })).toEqual({
       active: 3,
@@ -218,6 +234,17 @@ describe("AT-10 dashboard counts against PostgreSQL", () => {
       overdue: 2,
     });
     await matchesTaskResults({ search });
+    const params = { search, limit: "1", sort: "created_at", order: "desc" };
+    const first = await overduePage(params);
+    expect(first.items).toHaveLength(1);
+    expect(first.total_count).toBe(2);
+    expect(first.next_cursor).toBeTruthy();
+    const second = await overduePage({ ...params, cursor: first.next_cursor! });
+    expect(second.items).toHaveLength(1);
+    expect(second.next_cursor).toBeNull();
+    expect(
+      new Set([...first.items, ...second.items].map(({ id }) => id)),
+    ).toEqual(new Set([dateOnly.id, timed.id]));
 
     await database.pool.query(
       "UPDATE app.users SET timezone = 'America/New_York' WHERE id = $1",

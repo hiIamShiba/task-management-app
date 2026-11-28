@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test";
 import { Temporal } from "temporal-polyfill";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import account from "../../src/messages/auth.json" with { type: "json" };
@@ -14,6 +14,12 @@ for (const locale of ["vi", "en"] as const) {
     test.setTimeout(45_000);
     const t = { ...baseline[locale], ...resources[locale] };
     const title = "<b>Prepare launch notes</b>";
+    const createdNotice = (value: string) =>
+      page.getByRole("status").filter({
+        hasText: t["task.createdIn"]
+          .replace("{title}", value)
+          .replace("{list}", t["nav.inbox"]),
+      });
     const email = `${randomUUID()}@example.test`;
     const password = "Browser task verification password";
     const errors: string[] = [];
@@ -97,9 +103,7 @@ for (const locale of ["vi", "en"] as const) {
       t["error.generic"],
     );
     await expect(quickTitle).toHaveValue(`  ${title}  `);
-    await expect(
-      page.getByText(t["task.created"], { exact: true }),
-    ).toHaveCount(0);
+    await expect(createdNotice(title)).toHaveCount(0);
     expect(submissions).toBe(1);
     await page.unroute("**/api/v1/tasks");
     await add.click();
@@ -111,20 +115,18 @@ for (const locale of ["vi", "en"] as const) {
     ).json();
     const task = inbox.items[0];
     expect(task).toMatchObject({ title, priority: "medium", status: "todo" });
-    const taskCreated = page
-      .getByRole("status")
-      .filter({ hasText: t["task.created"] });
-    await expect(taskCreated).toBeVisible();
+    await expect(createdNotice(title)).toBeVisible();
+    await expect(quickTitle).toBeFocused();
     await page.clock.fastForward(3_000);
     await quickTitle.fill("Second task");
-    await add.click();
+    await quickTitle.press("Enter");
     await expect(
       page.getByRole("link").filter({ hasText: "Second task" }),
     ).toBeVisible();
     await page.clock.fastForward(2_500);
-    await expect(taskCreated).toBeVisible();
+    await expect(createdNotice("Second task")).toBeVisible();
     await page.clock.fastForward(3_000);
-    await expect(taskCreated).toHaveCount(0);
+    await expect(createdNotice("Second task")).toHaveCount(0);
     await page.reload();
     await expect(row).toBeVisible();
 
@@ -252,6 +254,7 @@ for (const locale of ["vi", "en"] as const) {
       .getByRole("main")
       .getByRole("link", { name: t["status.completed"], exact: true })
       .click();
+    await expect(quickTitle).toHaveCount(0);
     await expect(
       page.getByRole("link").filter({ hasText: "Launch notes" }),
     ).toBeVisible();

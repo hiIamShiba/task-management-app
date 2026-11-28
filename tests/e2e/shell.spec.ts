@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../support/browser-test";
 
 const copy = {
   vi: {
@@ -27,7 +27,8 @@ const copy = {
     conflict: "Mục này đã được thay đổi ở nơi khác. Hãy tải lại trước khi lưu.",
     session: "Phiên đăng nhập đã hết hạn. Hãy đăng nhập để tiếp tục.",
     sample: "Lên kế hoạch cho tuần tới",
-    later: "giai đoạn triển khai sau",
+    previewScope:
+      "Thử chỉnh sửa công việc mẫu trong Hộp thư đến hoặc xem ví dụ ở mục Trạng thái giao diện.",
     date: "21 thg 11, 2026",
   },
   en: {
@@ -56,7 +57,8 @@ const copy = {
     conflict: "This item changed elsewhere. Reload it before saving.",
     session: "Your session has expired. Log in to continue.",
     sample: "Plan the week ahead",
-    later: "later milestone",
+    previewScope:
+      "Try sample tasks in Inbox or explore the examples in Interface states.",
     date: "Nov 21, 2026",
   },
 } as const;
@@ -95,7 +97,7 @@ test("language survives reload and leaves the current preview view selected", as
 for (const locale of ["vi", "en"] as const) {
   const t = copy[locale];
 
-  test(`${locale} navigation marks the current view and keeps upcoming work labeled`, async ({
+  test(`${locale} navigation marks the current view and describes the sample preview`, async ({
     page,
     viewport,
   }) => {
@@ -148,7 +150,7 @@ for (const locale of ["vi", "en"] as const) {
     await expect(
       page.getByRole("heading", { name: t.today, level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText(t.later, { exact: false })).toBeVisible();
+    await expect(page.getByText(t.previewScope, { exact: true })).toBeVisible();
     if (mobile) await page.getByRole("button", { name: t.menu }).click();
     await expect(
       page.getByRole("navigation").getByRole("link", { name: t.today }),
@@ -207,6 +209,16 @@ for (const locale of ["vi", "en"] as const) {
     await expect(title).toHaveValue("A draft without saving");
     await back.click();
     await confirm.getByRole("button", { name: t.discard }).click();
+    await expect(editor).toBeHidden();
+    await expect(sampleRow).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(title).toHaveValue(t.sample);
+    await title.fill("Another unsaved draft");
+    await page.keyboard.press("Escape");
+    await expect(keep).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
     await expect(editor).toBeHidden();
     await expect(sampleRow).toBeFocused();
 

@@ -1,12 +1,19 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import {
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type FormEvent,
+  type Ref,
+} from "react";
 import {
   sendApiRequest,
   useApiRequest,
 } from "@/components/account/account-request";
 import { Feedback, Field } from "@/components/shell/feedback";
-import { Modal } from "@/components/shell/modal";
+import { DiscardDialog, Modal } from "@/components/shell/modal";
 import {
   recurrenceSeriesSchema,
   type RecurrenceSeries,
@@ -69,7 +76,15 @@ export function RecurrenceEditor(props: EditorProps) {
   const request = useApiRequest();
   const [series, setSeries] = useState<RecurrenceSeries>();
   const [busy, setBusy] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const form = useRef<{ hasChanges: () => boolean }>(null);
   const creating = !props.seriesId;
+
+  function dismiss() {
+    if (busy) return;
+    if (form.current?.hasChanges()) setConfirmDiscard(true);
+    else props.onDismiss();
+  }
 
   function reload() {
     if (!props.seriesId) return;
@@ -88,14 +103,14 @@ export function RecurrenceEditor(props: EditorProps) {
       title={t(creating ? "repeat.createSeries" : "task.editSeries")}
       busy={busy || request.pending}
       onOpen={reload}
-      onDismiss={() => {
-        if (!busy) props.onDismiss();
-      }}
+      onDismiss={dismiss}
     >
       {(creating || series) && (
         <RecurrenceForm
           key={series?.version}
           {...props}
+          formRef={form}
+          onDismiss={dismiss}
           series={series}
           reload={reload}
           loading={request.pending}
@@ -120,6 +135,14 @@ export function RecurrenceEditor(props: EditorProps) {
           </button>
         </>
       )}
+      {confirmDiscard && (
+        <DiscardDialog
+          draft
+          open
+          onDismiss={() => setConfirmDiscard(false)}
+          onDiscard={props.onDismiss}
+        />
+      )}
     </Modal>
   );
 }
@@ -136,11 +159,13 @@ function RecurrenceForm({
   reload,
   loading,
   onBusy,
+  formRef,
 }: EditorProps & {
   series?: RecurrenceSeries;
   reload: () => void;
   loading: boolean;
   onBusy: (busy: boolean) => void;
+  formRef: Ref<{ hasChanges: () => boolean }>;
 }) {
   const { t, locale } = useLanguage();
   const goToLogin = useLoginRedirect();
@@ -185,6 +210,19 @@ function RecurrenceForm({
       item,
     })),
   );
+  function snapshot() {
+    return JSON.stringify({
+      draft,
+      frequency,
+      weekly,
+      monthly,
+      subtasks: subtasks.map(({ item }) => item),
+    });
+  }
+  const [initialSnapshot] = useState(snapshot);
+  useImperativeHandle(formRef, () => ({
+    hasChanges: () => snapshot() !== initialSnapshot,
+  }));
   const busy = request.pending || loading;
   const titleError = taskTitleError(draft.title);
   const descriptionTooLong = Array.from(draft.description).length > 10_000;

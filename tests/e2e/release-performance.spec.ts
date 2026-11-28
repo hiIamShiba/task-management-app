@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type APIResponse } from "@playwright/test";
+import { expect, test, type APIResponse } from "../support/browser-test";
 import pg from "pg";
 
 if (process.env.TASK_APP_PROFILE === "1") {

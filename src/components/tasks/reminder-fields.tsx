@@ -40,6 +40,7 @@ export function ReminderFields({
     <fieldset
       className="repeat-days"
       disabled={disabled}
+      aria-invalid={invalid || undefined}
       aria-describedby={offsets.length || invalid ? hint : undefined}
     >
       <legend>{t("reminder.label")}</legend>

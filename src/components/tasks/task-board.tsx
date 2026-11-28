@@ -16,7 +16,9 @@ import {
 } from "@/components/account/account-request";
 import { Feedback, Field } from "@/components/shell/feedback";
 import { Icon } from "@/components/shell/icon";
+import { useHydrated } from "@/components/shell/use-hydrated";
 import {
+  taskSchema,
   taskDetailsSchema,
   planningViewSchema,
   taskCollectionPageSchema,
@@ -33,6 +35,7 @@ import { useLoginRedirect } from "./use-login-redirect";
 import { ListActions } from "./list-controls";
 import { statusKeys, taskQueryParams, taskTitleError } from "./task-copy";
 import { TaskDetailsEditor } from "./task-details";
+import { TaskCreate } from "./task-create";
 import { TaskFilterForm } from "./task-filters";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
@@ -50,7 +53,7 @@ type TaskRow = Pick<
   | "due_timezone"
   | "due_at_utc"
   | "due_boundary_utc"
->;
+> & { parent_title?: string };
 type TaskRowsPage = { items: TaskRow[]; next_cursor: string | null };
 
 export function TaskBoard({
@@ -64,6 +67,7 @@ export function TaskBoard({
   initialDetails,
   timezone,
   asOf,
+  todayDate,
   nextLocalDate,
 }: {
   href: string;
@@ -76,6 +80,7 @@ export function TaskBoard({
   initialDetails?: TaskDetails;
   timezone: string;
   asOf: number;
+  todayDate?: string;
   nextLocalDate?: number;
 }) {
   const { t, locale } = useLanguage();
@@ -86,8 +91,10 @@ export function TaskBoard({
   const pageRequest = useApiRequest();
   const [navigating, startNavigation] = useTransition();
   const [details, setDetails] = useState(initialDetails);
+  const [creating, setCreating] = useState(false);
+  const [created, setCreated] = useState<Task>();
   const [creatingSeries, setCreatingSeries] = useState(false);
-  const seriesList = list ?? lists.find((item) => item.is_system);
+  const defaultList = list ?? lists.find((item) => item.is_system);
   const [confirmComplete, setConfirmComplete] = useState<TaskRow>();
   const [retryTask, setRetryTask] = useState<() => void>();
   const [pageRequestBase, setPageRequestBase] = useState(initialPage);
@@ -115,6 +122,8 @@ export function TaskBoard({
   const now = useDeadlineClock(asOf, tasks, nextLocalDate);
   const parsedView = planningViewSchema.safeParse(query.view);
   const view = parsedView.data;
+  const canCreate = Boolean(list || view === "today" || view === "upcoming");
+  const createdVisible = tasks.some((task) => task.id === created?.id);
   const completed = filters.status === "completed";
   const filtered = Boolean(
     filters.search ||
@@ -153,6 +162,18 @@ export function TaskBoard({
     startNavigation(() => router.refresh());
   }
 
+  useEffect(() => {
+    if (!created || !createdVisible) return;
+    const timer = window.setTimeout(() => setCreated(undefined), 5000);
+    return () => window.clearTimeout(timer);
+  }, [created, createdVisible]);
+
+  function onCreated(task: Task) {
+    setCreating(false);
+    setCreated(task);
+    reload();
+  }
+
   function withFilters(next: TaskFilters) {
     const params = taskQueryParams(next).toString();
     return params ? `${href}?${params}` : href;
@@ -187,7 +208,13 @@ export function TaskBoard({
       setExtra({
         base: initialPage,
         pages: {
-          items: [...(page?.items ?? []), ...result.items],
+          items: [
+            ...(page?.items ?? []),
+            ...result.items.map((task) => ({
+              ...task,
+              parent_title: result.parent_titles?.[task.parent_task_id ?? ""],
+            })),
+          ],
           next_cursor: result.next_cursor,
         },
       });
@@ -239,21 +266,31 @@ export function TaskBoard({
               ? t("nav.inbox")
               : list?.name}
         </h1>
+        {canCreate && defaultList && (
+          <button
+            type="button"
+            className="button button--primary"
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setCreating(true);
+            }}
+          >
+            {t("task.create")}
+          </button>
+        )}
         {list && <ListActions list={list} />}
       </div>
-      {view !== "completed" && (
-        <>
-          <QuickTask list={list} refresh={reload} />
-          {seriesList && (
-            <button
-              type="button"
-              className="button"
-              onClick={() => setCreatingSeries(true)}
-            >
-              {t("repeat.createSeries")}
-            </button>
-          )}
-        </>
+      {canCreate && defaultList && (
+        <button
+          type="button"
+          className="button"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            setCreatingSeries(true);
+          }}
+        >
+          {t("repeat.createSeries")}
+        </button>
       )}
       <TaskFilterForm
         filters={filters}
@@ -343,6 +380,11 @@ export function TaskBoard({
                 </span>
                 <span className="workspace-task-row-content">
                   <span className="row-title">{task.title}</span>
+                  {task.parent_title && (
+                    <span className="row-meta">
+                      {t("task.subtaskOf", { title: task.parent_title })}
+                    </span>
+                  )}
                   <span className="row-meta">
                     <span className="priority" data-priority={task.priority}>
                       {t(`priority.${task.priority}`)}
@@ -398,6 +440,26 @@ export function TaskBoard({
           <p role="status">{t(emptyKey)}</p>
         </div>
       ) : null}
+      {list && !completed && <QuickTask list={list} onCreated={onCreated} />}
+      {created && (
+        <div className="feedback workspace-create-feedback">
+          <p role="status">
+            {t("task.createdIn", {
+              title: created.title,
+              list: listNames.get(created.list_id) ?? t("task.currentList"),
+            })}
+          </p>
+          {!navigating && !createdVisible && (
+            <Link
+              className="button"
+              href={`/app/tasks/${created.id}`}
+              prefetch={false}
+            >
+              {t("task.openCreated")}
+            </Link>
+          )}
+        </div>
+      )}
       {pageError && !invalidCursor && (
         <p role="alert" className="account-error">
           {pageError}
@@ -434,10 +496,21 @@ export function TaskBoard({
           </button>
         )
       )}
-      {creatingSeries && seriesList && (
+      {creating && defaultList && (
+        <TaskCreate
+          lists={lists}
+          initialListId={defaultList.id}
+          initialDate={view === "today" ? (todayDate ?? null) : null}
+          timezone={timezone}
+          upcoming={view === "upcoming"}
+          onClose={() => setCreating(false)}
+          onCreated={onCreated}
+        />
+      )}
+      {creatingSeries && defaultList && (
         <RecurrenceEditor
           lists={lists}
-          listId={seriesList.id}
+          listId={defaultList.id}
           timezone={timezone}
           onDismiss={() => setCreatingSeries(false)}
           onSaved={() => {
@@ -476,14 +549,15 @@ export function TaskBoard({
 
 function QuickTask({
   list,
-  refresh,
+  onCreated,
 }: {
-  list?: CountedList;
-  refresh: () => void;
+  list: CountedList;
+  onCreated: (task: Task) => void;
 }) {
   const { t } = useLanguage();
+  const hydrated = useHydrated();
   const goToLogin = useLoginRedirect();
-  const notice = useWorkspaceNotice();
+  const input = useRef<HTMLInputElement>(null);
   const { run, pending, message, fields } = useApiRequest();
   const [title, setTitle] = useState("");
   const [tried, setTried] = useState(false);
@@ -493,18 +567,23 @@ function QuickTask({
     event.preventDefault();
     if (error) {
       setTried(true);
-      event.currentTarget.querySelector("input")?.focus();
+      input.current?.focus();
       return;
     }
     void run(async () => {
-      await sendApiRequest("tasks", "POST", {
+      const response = await sendApiRequest("tasks", "POST", {
         title,
-        ...(list && !list.is_system ? { list_id: list.id } : {}),
+        list_id: list.id,
+      }).catch((failure: unknown) => {
+        if (failure instanceof ApiRequestError && failure.detail.fields.title)
+          input.current?.focus();
+        throw failure;
       });
+      const task = taskSchema.parse(await response.json());
       setTitle("");
       setTried(false);
-      refresh();
-      notice(list ? "task.created" : "task.createdInbox");
+      input.current?.focus();
+      onCreated(task);
     }, goToLogin);
   }
 
@@ -513,7 +592,7 @@ function QuickTask({
       className="workspace-quick-task"
       onSubmit={submit}
       noValidate
-      aria-busy={pending || undefined}
+      aria-busy={!hydrated || pending || undefined}
     >
       <div className="workspace-quick-fields">
         <Field
@@ -529,8 +608,10 @@ function QuickTask({
           {(props) => (
             <input
               {...props}
+              ref={input}
               value={title}
               required
+              disabled={!hydrated}
               readOnly={pending}
               onChange={(event) => setTitle(event.target.value)}
             />
@@ -539,7 +620,7 @@ function QuickTask({
         <button
           type="submit"
           className="button button--primary"
-          disabled={pending}
+          disabled={!hydrated || pending}
         >
           {t(pending ? "common.saving" : "task.add")}
         </button>

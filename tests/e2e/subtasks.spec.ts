@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import resources from "../../src/messages/tasks.json" with { type: "json" };
 import { taskDetailsSchema, taskSchema } from "../../src/contracts/resources";
 
 for (const locale of ["vi", "en"] as const) {
-  test(`${locale} creates, navigates, pages, completes and reopens a task tree`, async ({
+  test(`${locale} identifies subtasks in flat lists and completes and reopens a task tree`, async ({
     page,
     baseURL,
     isMobile,
@@ -42,7 +42,7 @@ for (const locale of ["vi", "en"] as const) {
         })
       ).status(),
     ).toBe(200);
-    const rootTitle = "Launch checklist";
+    const rootTitle = `Launch checklist ${"W".repeat(165)}`;
     const childTitle = "Draft release notes";
     const siblingTitle = "Notify reviewers";
     const grandchildTitle = "Gather highlights";
@@ -95,7 +95,28 @@ for (const locale of ["vi", "en"] as const) {
       } else await route.continue();
     });
     await page.goto("/app/inbox");
-    await page.getByRole("link").filter({ hasText: rootTitle }).click();
+    const rows = page.locator(".workspace-task-rows");
+    const rootLink = rows.locator(`a[href="/app/tasks/${root.id}"]`);
+    const siblingLink = rows.locator(`a[href="/app/tasks/${sibling.id}"]`);
+    const parentLabel = t["task.subtaskOf"].replace("{title}", rootTitle);
+    await expect(rows.getByRole("listitem")).toHaveCount(2);
+    await expect(rootLink.getByText(rootTitle, { exact: true })).toBeVisible();
+    await expect(rootLink.getByText(parentLabel, { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(
+      siblingLink.getByText(parentLabel, { exact: true }),
+    ).toBeVisible();
+    await expect(siblingLink).toHaveAccessibleName(
+      `${siblingTitle} ${parentLabel} ${t["priority.medium"]} ${t["status.todo"]}`,
+    );
+    if (isMobile)
+      expect(
+        await rows.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true);
+    await rootLink.click();
     const editor = page.getByRole("dialog", { name: t["task.details"] });
     const subtasks = editor.getByRole("region", { name: t["task.subtasks"] });
     const subtaskTitle = subtasks.getByRole("textbox", {
@@ -219,5 +240,19 @@ for (const locale of ["vi", "en"] as const) {
     });
     expect((await read(child.id)).task.status).toBe("completed");
     expect((await read(grandchild.id)).task.status).toBe("completed");
+
+    await page.goto("/app/completed");
+    await expect(rootLink).toHaveCount(0);
+    await expect(rows.getByRole("listitem")).toHaveCount(4);
+    await expect(
+      siblingLink.getByText(parentLabel, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      rows.getByRole("link", {
+        name: new RegExp(
+          `^${grandchildTitle} ${t["task.subtaskOf"].replace("{title}", childTitle)}`,
+        ),
+      }),
+    ).toBeVisible();
   });
 }

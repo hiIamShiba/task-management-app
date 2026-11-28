@@ -194,6 +194,22 @@ export type TaskCollectionPosition = TaskPosition & {
 const priorityRank = `CASE priority WHEN 'low' THEN 1 WHEN 'medium' THEN 2 WHEN 'high' THEN 3 ELSE 4 END`;
 const activeTask = "status <> 'completed'";
 const completedTask = "status = 'completed'";
+const dateOnlyTask = "due_date IS NOT NULL AND due_time IS NULL";
+
+type OverdueDeadline = { asOf: Date; timezone: string };
+
+function timedOverdue(now: string) {
+  return `due_at_utc <= ${now}::timestamptz`;
+}
+
+function dateOnlyOverdue(
+  date: string,
+  timezone: string,
+  asOf: Date,
+  adapter: Calendar,
+) {
+  return Date.parse(adapter.endOfDate(date, timezone)) <= asOf.getTime();
+}
 
 function taskPredicates(ownerId: string, filters: DashboardQuery) {
   const values: (string | number | null)[] = [ownerId];
@@ -229,7 +245,7 @@ export async function countOwnedDashboardTasks(
   const now = bind(asOf.toISOString());
   // Bucket date-only tasks so their boundaries use the same calendar adapter
   // as task rows, including skipped dates and repeated midnights.
-  const dateOnly = `${activeTask} AND due_date IS NOT NULL AND due_time IS NULL`;
+  const dateOnly = `${activeTask} AND ${dateOnlyTask}`;
   const { rows } = await db.query<
     DashboardCounts & {
       due_date: string | null;
@@ -240,7 +256,7 @@ export async function countOwnedDashboardTasks(
         CASE WHEN ${dateOnly} THEN scheduled_timezone END AS scheduled_timezone,
         count(*) FILTER (WHERE ${activeTask})::int AS active,
         count(*) FILTER (WHERE ${completedTask})::int AS completed,
-        count(*) FILTER (WHERE ${activeTask} AND due_at_utc <= ${now}::timestamptz)::int AS overdue
+        count(*) FILTER (WHERE ${activeTask} AND ${timedOverdue(now)})::int AS overdue
      FROM app.tasks WHERE ${where.join(" AND ")}
      GROUP BY 1, 2`,
     values,
@@ -252,9 +268,12 @@ export async function countOwnedDashboardTasks(
     counts.overdue += row.overdue;
     if (
       row.due_date &&
-      Date.parse(
-        adapter.endOfDate(row.due_date, row.scheduled_timezone ?? timezone),
-      ) <= asOf.getTime()
+      dateOnlyOverdue(
+        row.due_date,
+        row.scheduled_timezone ?? timezone,
+        asOf,
+        adapter,
+      )
     )
       counts.overdue += row.active;
   }
@@ -268,6 +287,10 @@ export async function findOwnedTaskCollection(
   limit: number,
   after: TaskCollectionPosition | null,
   adapter = calendar,
+  {
+    overdue,
+    includeParentTitles = false,
+  }: { overdue?: OverdueDeadline; includeParentTitles?: boolean } = {},
 ) {
   const { bind, values, where } = taskPredicates(ownerId, {
     list_id: scope.listId ?? undefined,
@@ -282,6 +305,28 @@ export async function findOwnedTaskCollection(
     where.push(activeTask);
     const comparison = scope.view === "today" ? "=" : ">";
     where.push(`due_date ${comparison} ${bind(scope.today)}::date`);
+  }
+  if (overdue) {
+    where.push(activeTask);
+    const zone = `COALESCE(scheduled_timezone, ${bind(overdue.timezone)}::text)`;
+    // Resolve date-only boundaries with the same calendar as the Dashboard.
+    // Filter in SQL before counting and paginating the matching task rows.
+    const { rows: buckets } = await db.query<{ date: string; zone: string }>(
+      `SELECT DISTINCT due_date::text AS date, ${zone} AS zone
+       FROM app.tasks WHERE ${where.join(" AND ")} AND ${dateOnlyTask}`,
+      values,
+    );
+    const dates = buckets.filter(({ date, zone }) =>
+      dateOnlyOverdue(date, zone, overdue.asOf, adapter),
+    );
+    const timed = timedOverdue(bind(overdue.asOf.toISOString()));
+    where.push(
+      `(${timed} OR (${dateOnlyTask} AND (due_date, ${zone}) IN (
+        SELECT boundary.date, boundary.zone
+        FROM jsonb_to_recordset(${bind(JSON.stringify(dates))}::jsonb)
+          AS boundary(date date, zone text)
+      )))`,
+    );
   }
 
   const dueSort = scope.sort === "due_date";
@@ -313,16 +358,23 @@ export async function findOwnedTaskCollection(
   const primaryOrder = sortKey
     ? `${sortKey} ${direction}${dueSort ? " NULLS LAST" : ""}, `
     : "";
+  const parentTitle = includeParentTitles
+    ? `(SELECT parent.title FROM app.tasks AS parent
+        WHERE parent.id = tasks.parent_task_id
+          AND parent.user_id = tasks.user_id AND parent.list_id = tasks.list_id)`
+    : "NULL";
   const { rows } = await db.query<
     TaskRow & {
       cursor_time: string;
       cursor_key: TaskCollectionPosition["key"];
       total_count: number | null;
+      parent_title: string | null;
     }
   >(
     `SELECT ${columns}, ${cursorTime} AS cursor_time,
        ${dueSort ? "tasks.due_date::text" : (sortKey ?? "NULL")} AS cursor_key,
-       ${after ? "NULL" : "count(*) OVER ()::int"} AS total_count
+       ${after ? "NULL" : "count(*) OVER ()::int"} AS total_count,
+       ${parentTitle} AS parent_title
      FROM app.tasks
      WHERE ${where.join(" AND ")}
      ORDER BY ${primaryOrder}created_at ${direction}, id ${direction}
@@ -331,10 +383,11 @@ export async function findOwnedTaskCollection(
   );
   const items = rows
     .slice(0, limit)
-    .map(({ cursor_time, cursor_key, total_count, ...task }) => ({
+    .map(({ cursor_time, cursor_key, total_count, parent_title, ...task }) => ({
       task: toTask(task, adapter),
       position: { createdAt: cursor_time, id: task.id, key: cursor_key },
       totalCount: total_count,
+      parentTitle: parent_title,
     }));
   return {
     items,

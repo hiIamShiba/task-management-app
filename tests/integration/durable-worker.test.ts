@@ -38,6 +38,7 @@ import {
   addSeriesJob,
   addSubscription,
   createFixtureOccurrence,
+  waitForAdvisoryLockWaiter,
   type OwnerFixture,
 } from "../support/automation-fixtures.ts";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
@@ -107,17 +108,6 @@ describe("M11 durable worker on PostgreSQL", () => {
       `"${list.version}"`,
       randomUUID(),
     );
-  }
-  async function waitForOwnerWaiter() {
-    for (let attempt = 0; attempt < 500; attempt++) {
-      const {
-        rows: [lock],
-      } = await db.query(
-        "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND NOT granted) AS waiting",
-      );
-      if (lock.waiting) return;
-    }
-    throw new Error("Expected a competing owner advisory lock request");
   }
   async function crashWorker(
     crashAt: "before-commit" | "after-commit" | "after-acceptance",
@@ -304,11 +294,11 @@ describe("M11 durable worker on PostgreSQL", () => {
       randomUUID(),
     );
     try {
-      await waitForOwnerWaiter();
+      await waitForAdvisoryLockWaiter(db);
     } finally {
       commit.resolve();
+      await Promise.all([generating, deleting]);
     }
-    await Promise.all([generating, deleting]);
     expect(generate).toHaveBeenCalledTimes(1);
     expect(await status(id)).toBeUndefined();
     for (const [table, match, value] of [
@@ -564,16 +554,17 @@ describe("M11 durable worker on PostgreSQL", () => {
     await entered.promise;
     const deleting = deleteList();
     try {
-      await waitForOwnerWaiter();
+      await waitForAdvisoryLockWaiter(db);
       const { rows } = await db.query(
         `SELECT a.xact_start FROM pg_locks l JOIN pg_stat_activity a ON a.pid = l.pid
-         WHERE l.locktype = 'advisory' AND l.granted`,
+         WHERE l.locktype = 'advisory' AND l.granted
+           AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
       );
       expect(rows).toEqual([{ xact_start: null }]);
     } finally {
       accept.resolve("accepted");
+      await Promise.all([processing, deleting]);
     }
-    await Promise.all([processing, deleting]);
     await dispatchAutomation(db, randomUUID(), push, stopped);
     expect(send).toHaveBeenCalledTimes(1);
     expect(await status(id)).toBeUndefined();

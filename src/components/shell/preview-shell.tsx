@@ -128,11 +128,17 @@ export function PreviewShell({
   }, [drawerOpen]);
 
   useEffect(() => {
-    if (editorIndex === null && editorTrigger.current) {
-      editorTrigger.current.focus();
+    if (editorIndex !== null || discard) return;
+    const trigger = editorTrigger.current;
+    if (!trigger) return;
+
+    // Let the browser finish closing the discard dialog before focusing the row.
+    const frame = requestAnimationFrame(() => {
       editorTrigger.current = null;
-    }
-  }, [editorIndex]);
+      if (trigger.isConnected) trigger.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [discard, editorIndex]);
 
   function closeEditor() {
     setDraft({});
@@ -299,7 +305,7 @@ export function PreviewShell({
           ) : (
             <p className="sample-notice">
               <Icon name="info" />
-              {t("shell.unavailable", { view: t(viewMessages[view]) })}
+              {t("shell.previewScope")}
             </p>
           )}
         </div>

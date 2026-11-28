@@ -53,7 +53,7 @@ export async function loadTaskWorkspace(
   const submitted = parsed.data ?? {};
   const sort =
     submitted.sort ??
-    (view === "today" || view === "upcoming" ? "due_date" : "created_at");
+    (plannedDay || view === "overdue" ? "due_date" : "created_at");
   const status =
     view === "completed"
       ? "completed"
@@ -74,6 +74,7 @@ export async function loadTaskWorkspace(
     ...(list && !list.is_system ? { list_id: list.id } : {}),
     view,
     limit: 50,
+    include_parent_titles: "true",
   };
   const base = { lists, list, details, filters, query };
   if (!valid) return { ...base, failure: "validation" as const, page: null };

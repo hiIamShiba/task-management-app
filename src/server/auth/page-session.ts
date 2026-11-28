@@ -9,7 +9,7 @@ import { sessionCookie } from "./cookies.ts";
 import { isSessionToken } from "./tokens.ts";
 
 const appPath =
-  /^\/app(?:\/(?:inbox|today|upcoming|completed|dashboard|notifications|settings(?:\/(?:profile|language|notifications))?|(?:tasks|lists|notifications)\/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}))?$/;
+  /^\/app(?:\/(?:inbox|today|upcoming|completed|overdue|dashboard|notifications|settings(?:\/(?:profile|language|notifications))?|(?:tasks|lists|notifications)\/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}))?$/;
 
 export function safeReturnPath(value: unknown): string {
   return typeof value === "string" &&

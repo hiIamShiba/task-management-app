@@ -213,7 +213,12 @@ export const taskCollectionStatusSchema = z.enum([
   "todo",
   "in_progress",
 ]);
-export const planningViewSchema = z.enum(["today", "upcoming", "completed"]);
+export const planningViewSchema = z.enum([
+  "today",
+  "upcoming",
+  "completed",
+  "overdue",
+]);
 export const taskViewSchema = z.enum(["inbox", ...planningViewSchema.options]);
 export const taskSortSchema = z.enum(["due_date", "priority", "created_at"]);
 const filterDate = dateSchema.refine((value) => !value.startsWith("0000"));
@@ -253,6 +258,7 @@ export const taskFiltersSchema = taskFilterObject.refine(validDateRange, {
 const taskCollectionScope = {
   ...taskFilterFields,
   view: taskViewSchema.optional(),
+  include_parent_titles: z.literal("true").optional(),
 };
 export const taskCollectionQuerySchema = pageQuerySchema
   .extend(taskCollectionScope)
@@ -266,6 +272,7 @@ export type TaskCollectionQuery = z.infer<typeof taskCollectionQuerySchema>;
 export type PlanningView = z.infer<typeof planningViewSchema>;
 export const taskCollectionPageSchema = taskPageSchema.extend({
   total_count: taskCountSchema.optional(),
+  parent_titles: z.record(idSchema, titleSchema).optional(),
 });
 export type TaskCollectionPage = z.infer<typeof taskCollectionPageSchema>;
 

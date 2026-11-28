@@ -1,6 +1,7 @@
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import auth from "./auth.json" with { type: "json" };
 import shell from "./shell.json" with { type: "json" };
+import taskCreate from "./task-create.json" with { type: "json" };
 import tasks from "./tasks.json" with { type: "json" };
 import notifications from "./notifications.json" with { type: "json" };
 import { type Locale } from "./locale.ts";
@@ -11,6 +12,7 @@ export const catalogs = {
     ...shell.en,
     ...auth.en,
     ...tasks.en,
+    ...taskCreate.en,
     ...notifications.en,
   },
   vi: {
@@ -18,6 +20,7 @@ export const catalogs = {
     ...shell.vi,
     ...auth.vi,
     ...tasks.vi,
+    ...taskCreate.vi,
     ...notifications.vi,
   },
 } satisfies Record<Locale, Record<string, string>>;

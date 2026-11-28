@@ -1,9 +1,30 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
+import { expect, vi } from "vitest";
 import type { AutomationHandlers } from "../../src/server/automation/worker.ts";
 import { seedOwners } from "./fixtures.ts";
 
 export type OwnerFixture = Awaited<ReturnType<typeof seedOwners>>[number];
+
+export async function waitForAdvisoryLockWaiter(pool: Pool) {
+  await vi.waitFor(
+    async () => {
+      const {
+        rows: [lock],
+      } = await pool.query<{ waiting: boolean }>(
+        `SELECT EXISTS (
+           SELECT FROM pg_locks WHERE locktype = 'advisory' AND NOT granted
+             AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
+         ) AS waiting`,
+      );
+      expect(lock.waiting).toBe(true);
+    },
+    {
+      timeout: 2000,
+      message: "Expected a waiting advisory lock in the test database",
+    },
+  );
+}
 
 export async function addSubscription(
   pool: Pool,

@@ -366,6 +366,10 @@
   margin-top: 0.6rem;
 }
 
+.workspace-create-feedback {
+  overflow-wrap: anywhere;
+}
+
 .workspace-discovery,
 .workspace-discovery-main,
 .workspace-discovery-sort,

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test";
 import { Temporal } from "temporal-polyfill";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import notifications from "../../src/messages/notifications.json" with { type: "json" };

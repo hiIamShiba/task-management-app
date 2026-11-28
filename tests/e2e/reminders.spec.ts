@@ -1,5 +1,5 @@
 import { createECDH, randomBytes, randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../support/browser-test";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import copy from "../../src/messages/tasks.json" with { type: "json" };
 import { taskDetailsSchema, taskSchema } from "../../src/contracts/resources";
@@ -9,16 +9,8 @@ test.use({ channel: "chromium" });
 async function signIn(page: Page, base: string, locale: "en" | "vi") {
   const email = `${randomUUID()}@example.test`;
   const password = "Browser reminder verification password";
-  const peerHeader = process.env.AUTH_CLIENT_IP_HEADER;
-  const projectPeers: Record<string, string> = {
-    "desktop-chromium": "198.51.100.1",
-    "tablet-chromium": "198.51.100.2",
-    "mobile-chromium": "198.51.100.3",
-  };
-  const peer = projectPeers[test.info().project.name];
   const csrf = async () => ({
     Origin: base,
-    ...(peerHeader && peer ? { [peerHeader]: peer } : {}),
     "X-CSRF-Token": (await (await page.request.get("/api/v1/auth/csrf")).json())
       .csrf_token,
   });

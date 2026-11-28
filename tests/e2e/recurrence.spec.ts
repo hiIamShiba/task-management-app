@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page } from "../support/browser-test";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import copy from "../../src/messages/tasks.json" with { type: "json" };
 import draftCopy from "../../src/messages/task-create.json" with { type: "json" };

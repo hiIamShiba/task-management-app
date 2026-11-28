@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import resources from "../../src/messages/tasks.json" with { type: "json" };
 import { taskDetailsSchema, taskSchema } from "../../src/contracts/resources";

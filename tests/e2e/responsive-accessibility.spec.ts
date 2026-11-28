@@ -1,15 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "../support/browser-test";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import shell from "../../src/messages/shell.json" with { type: "json" };
 import tasks from "../../src/messages/tasks.json" with { type: "json" };
 
-async function tabTo(page: Page, target: Locator) {
+async function tabTo(page: Page, target: Locator, key = "Tab") {
   await expect(target).toBeVisible();
   for (let step = 0; step < 32; step++) {
     if (await target.evaluate((node) => document.activeElement === node))
       return;
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
   }
   await expect(target).toBeFocused();
 }
@@ -19,15 +19,11 @@ for (const locale of ["en", "vi"] as const) {
   test(`${locale} creates, edits, completes and deletes with the keyboard`, async ({
     page,
     baseURL,
-    extraHTTPHeaders,
   }) => {
     test.setTimeout(45_000);
     const email = `${randomUUID()}@example.test`;
-    const peerHeader = process.env.AUTH_CLIENT_IP_HEADER;
     const password = "Keyboard verification password 2026";
     const csrf = async () => ({
-      ...extraHTTPHeaders,
-      ...(peerHeader ? { [peerHeader]: `2001:db8::${email.slice(0, 4)}` } : {}),
       Origin: baseURL!,
       "X-CSRF-Token": (
         await (await page.request.get("/api/v1/auth/csrf")).json()
@@ -86,7 +82,9 @@ for (const locale of ["en", "vi"] as const) {
     const taskLink = (taskTitle: string) =>
       main.getByRole("link").filter({ hasText: taskTitle });
     const row = taskLink(title);
-    await tabTo(page, row);
+    await expect(row).toBeVisible();
+    await expect(quick).toBeFocused();
+    await tabTo(page, row, "Shift+Tab");
     await page.keyboard.press("Enter");
 
     const dialog = page.getByRole("dialog", { name: t["task.details"] });

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test";
 import { catalogs } from "../../src/messages/catalog";
 import { taskSchema } from "../../src/contracts/resources";
 

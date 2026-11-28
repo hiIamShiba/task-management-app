@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "../support/browser-test";
 
 test("the production shell renders its default language and CSS", async ({
   page,

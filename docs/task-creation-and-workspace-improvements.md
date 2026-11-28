@@ -1,6 +1,6 @@
 # Task creation and workspace improvements
 
-**Status** — Proposed work, 28 November 2026.
+**Status** — Implemented and verified locally on 29 November 2026.
 
 ## Create task specification
 
@@ -126,3 +126,22 @@ Assign one group per agent. Groups **A–G can start in parallel**. Tasks within
 - B owns placement on the task board. F owns the parent label inside task rows. D owns the overdue destination and Dashboard link. Keep changes to shared files scoped to those responsibilities.
 - Each group delivers its own English and Vietnamese strings and targeted tests. H owns tests spanning both creation paths. I owns the combined run.
 - Real mailbox delivery, device push receipt, native Safari, and VoiceOver require their respective environments. Track those checks separately from local acceptance.
+
+## Local acceptance on 29 November 2026 (Asia/Saigon)
+
+| Group | Verification                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E     | Windows WebKit lost focus after discard in 3 of 10 Vietnamese baseline runs. After the fix, all 20 repeats passed across English and Vietnamese. The regression covers pointer and keyboard discard and reopening the same sample task.                                                                                                                                                                          |
+| F     | The hierarchy and planning integration tests passed. Browser checks verified immediate-parent labels when the parent was visible and when it was filtered out, including long titles at 360 px, accessible names, and unchanged completion counts.                                                                                                                                                               |
+| G     | A second disposable database reproduced the unscoped advisory-lock assertion failure. The Daily Summary retry test reproduced its five-second timeout while a contended job still had a 60-second recovery lease. The test now controls lease expiry and verifies per-device delivery outcomes. All five targeted checks passed in five contention runs, and the full integration suite passed under contention. |
+| H     | English and Vietnamese runs verified the four-task keyboard sequence, saved-timezone date defaults, a persisted deadline and reminder, and the Open task link for tasks hidden by filters. The Quick add retest passed on Windows WebKit after the input was guarded until hydration.                                                                                                                            |
+
+### Integrated acceptance
+
+The first full browser run exposed shared registration rate limits between tests in the same browser project and a keyboard test that used the old Quick add placement. Each browser test now uses its own peer in the disposable environment, and the keyboard test moves backward from Quick add to the new row.
+
+The production build and `npm run check` passed. All 43 unit tests and all 114 integration tests passed. The full browser rerun passed 201 cases across desktop, tablet, and 360 px Chromium, desktop Firefox, and Windows WebKit. Two tablet and mobile variants of the synthetic closed-tab push case were skipped as configured.
+
+The preview discard test passed 10 additional Windows WebKit runs, five per language. The worker-lock and Daily Summary checks passed three independent repeats under cross-database contention. All 12 fresh-account walkthrough cases passed across English and Vietnamese on desktop and 360 px Chromium, covering registration, signed-in Dashboard and planning flows, both creation paths, and saved profile settings. The opt-in Chromium performance case passed with 1,121 tasks and a 121-node subtree.
+
+Real mailbox delivery, device push receipt, native Safari, and VoiceOver remain open. Local checks used captured mail, simulated push, and Playwright browser engines.

@@ -8,7 +8,9 @@ test("the production shell renders its default language and CSS", async ({
   const response = await page.goto("/preview");
   expect(response?.status()).toBe(200);
   expect(await response?.text()).toContain('<html lang="vi"');
-  await expect(page).toHaveTitle("Bản xem trước giao diện | Quản lý công việc");
+  await expect(page).toHaveTitle(
+    "Bản xem trước với dữ liệu mẫu | Quản lý công việc",
+  );
   await expect(
     page.getByRole("heading", { name: "Hộp thư đến", level: 1 }),
   ).toBeVisible();

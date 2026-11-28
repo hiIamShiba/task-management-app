@@ -33,6 +33,7 @@ import { cancelResourceWork } from "../../src/server/services/resource-deletion.
 import { createTaskService } from "../../src/server/services/tasks.ts";
 import {
   addDueJob,
+  waitForAdvisoryLockWaiter,
   type OwnerFixture,
 } from "../support/automation-fixtures.ts";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
@@ -486,16 +487,7 @@ describe("M14 product reminder and device lifecycle", () => {
       randomUUID(),
     );
     try {
-      let waiting = false;
-      for (let attempt = 0; !waiting && attempt < 100; attempt++) {
-        const {
-          rows: [lock],
-        } = await db.query<{ waiting: boolean }>(
-          "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND NOT granted) AS waiting",
-        );
-        waiting = lock.waiting;
-      }
-      expect(waiting).toBe(true);
+      await waitForAdvisoryLockWaiter(db);
     } finally {
       accepted.resolve("accepted");
       await Promise.all([running, completing]);

@@ -25,6 +25,7 @@ import {
   dispatchAutomation,
   processAutomationClaim,
 } from "../../src/server/automation/worker.ts";
+import { withOwnerTransaction } from "../../src/server/db/transaction.ts";
 import { digestCalendar } from "../../src/server/notifications/digest-calendar.ts";
 import { planDueDigests } from "../../src/server/notifications/digest-plan.ts";
 import {
@@ -39,6 +40,7 @@ import {
   addDueJob,
   addSeriesJob,
   addSubscription,
+  waitForAdvisoryLockWaiter,
 } from "../support/automation-fixtures.ts";
 import { createDisposableDatabase } from "../support/disposable-database.mjs";
 import { seedOwners } from "../support/fixtures.ts";
@@ -412,17 +414,38 @@ describe("M15 Daily Summary", () => {
       if (subscriptionId === retried && !retry) return "retryable";
       return "accepted";
     });
-    await Promise.all([run({ send }), run({ send })]);
-    // A contended claim can be deferred for one second by the worker.
-    await vi.waitFor(
-      async () => {
-        await run({ send });
-        expect(
-          send.mock.calls.map(([message]) => message.subscriptionId).sort(),
-        ).toEqual([accepted, retried, ambiguous].sort());
-      },
-      { timeout: 5000 },
+    await planDueDigests(db.pool, signal);
+    // A locked job cannot be deferred immediately and is recovered after its lease expires.
+    await withOwnerTransaction(db.pool, owner(), async (client) => {
+      const claim = await claimAutomationJob(db.pool, ["digest"]);
+      expect(claim?.id).toBe(today.id);
+      await client.query(
+        "SELECT id FROM app.notification_jobs WHERE id = $1 FOR UPDATE",
+        [today.id],
+      );
+      await processAutomationClaim(
+        db.pool,
+        randomUUID(),
+        {
+          writeDigest,
+          push: { prepare: prepareDigestPush, transport: { send } },
+        },
+        claim!,
+      );
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(await jobs()).toMatchObject([
+      { date: yesterday, status: "cancelled" },
+      { id: today.id, status: "processing" },
+    ]);
+    await db.pool.query(
+      "UPDATE app.notification_jobs SET lease_until = statement_timestamp() WHERE id = $1",
+      [today.id],
     );
+    await run({ send });
+    expect(
+      send.mock.calls.map(([message]) => message.subscriptionId).sort(),
+    ).toEqual([accepted, retried, ambiguous].sort());
     expect(send.mock.calls[0][0].notification).toMatchObject({
       title: "Tóm tắt hằng ngày của bạn",
       path: "/app/notifications",
@@ -440,7 +463,6 @@ describe("M15 Daily Summary", () => {
       "UPDATE app.notification_deliveries SET next_attempt_at = statement_timestamp() WHERE job_id = $1 AND state = 'pending'",
       [today.id],
     );
-    await Promise.all([run({ send }), run({ send })]);
     await run({ send });
     expect(
       send.mock.calls
@@ -518,16 +540,7 @@ describe("M15 Daily Summary", () => {
       randomUUID(),
     );
     try {
-      let waiting = false;
-      for (let attempt = 0; !waiting && attempt < 100; attempt++) {
-        const {
-          rows: [lock],
-        } = await db.pool.query<{ waiting: boolean }>(
-          "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' AND NOT granted) AS waiting",
-        );
-        waiting = lock.waiting;
-      }
-      expect(waiting).toBe(true);
+      await waitForAdvisoryLockWaiter(db.pool);
     } finally {
       accepted.resolve("accepted");
       await Promise.all([first, deleting]);

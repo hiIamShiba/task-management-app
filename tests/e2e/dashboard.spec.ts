@@ -121,11 +121,10 @@ for (const locale of ["vi", "en"] as const) {
     await editor
       .getByLabel(t["task.list"], { exact: true })
       .selectOption(listId);
-    await editor
-      .getByLabel(t["task.dueDate"], { exact: true })
-      .fill(
-        Temporal.Now.plainDateISO(timezone).subtract({ days: 1 }).toString(),
-      );
+    const yesterday = Temporal.Now.plainDateISO(timezone)
+      .subtract({ days: 1 })
+      .toString();
+    await editor.getByLabel(t["task.dueDate"], { exact: true }).fill(yesterday);
     await editor.getByRole("button", { name: t["common.save"] }).click();
     await expect(editor).toHaveCount(0);
     await navigate(t["nav.dashboard"]);
@@ -135,14 +134,68 @@ for (const locale of ["vi", "en"] as const) {
       await main
         .getByRole("button", { name: t["search.filters"], exact: true })
         .click();
+    if (isMobile)
+      await main
+        .getByRole("button", { name: t["search.label"], exact: true })
+        .click();
+    const search = main.getByRole("searchbox", { name: t["search.label"] });
+    await search.fill(title);
     await main.getByLabel(t["task.list"], { exact: true }).selectOption(listId);
+    await main
+      .getByLabel(t["task.status"], { exact: true })
+      .selectOption("todo");
+    await main
+      .getByLabel(t["task.priority"], { exact: true })
+      .selectOption("medium");
+    await main
+      .getByLabel(t["search.dateFrom"], { exact: true })
+      .fill(yesterday);
+    await main.getByLabel(t["search.dateTo"], { exact: true }).fill(yesterday);
     await main.getByRole("button", { name: t["search.apply"] }).click();
-    await expect(page).toHaveURL(new RegExp(`list_id=${listId}$`));
+    const applied = new URLSearchParams({
+      date_from: yesterday,
+      date_to: yesterday,
+      list_id: listId,
+      priority: "medium",
+      search: title,
+      status: "todo",
+    });
+    await expect(page).toHaveURL(`/app/dashboard?${applied}`);
     await page.reload();
     await expect(main.getByLabel(t["task.list"], { exact: true })).toHaveValue(
       listId,
     );
     await counts(1, 0, 1);
+
+    const overdue = main.getByRole("link", { name: t["dashboard.overdue"] });
+    await expect(overdue).toHaveAccessibleDescription("1");
+    await overdue.click();
+    await expect(page).toHaveURL(`/app/overdue?${applied}`);
+    await expect(
+      main.getByRole("heading", { name: t["dashboard.overdue"] }),
+    ).toBeVisible();
+    await expect(main.locator(".workspace-task-rows > li")).toHaveCount(1);
+    await expect(row).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(`/app/dashboard?${applied}`);
+    await counts(1, 0, 1);
+    await expect(search).toHaveValue(title);
+    await expect(main.getByLabel(t["task.list"], { exact: true })).toHaveValue(
+      listId,
+    );
+    await expect(
+      main.getByLabel(t["task.status"], { exact: true }),
+    ).toHaveValue("todo");
+    await expect(
+      main.getByLabel(t["task.priority"], { exact: true }),
+    ).toHaveValue("medium");
+    await expect(
+      main.getByLabel(t["search.dateFrom"], { exact: true }),
+    ).toHaveValue(yesterday);
+    await expect(
+      main.getByLabel(t["search.dateTo"], { exact: true }),
+    ).toHaveValue(yesterday);
 
     await navigate(listName);
     await main

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { Feedback } from "@/components/shell/feedback";
@@ -20,6 +21,14 @@ const icons = {
 } satisfies Record<keyof DashboardCounts, IconName>;
 const metrics = ["active", "completed", "overdue"] as const;
 
+function filteredHref(path: string, filters: DashboardQuery) {
+  const query = taskQueryParams({
+    ...filters,
+    status: filters.status === "all" ? undefined : filters.status,
+  }).toString();
+  return query ? `${path}?${query}` : path;
+}
+
 export function Dashboard({
   counts,
   failure,
@@ -37,12 +46,8 @@ export function Dashboard({
   const number = new Intl.NumberFormat(locale);
 
   function applyFilters(filters: DashboardQuery) {
-    const query = taskQueryParams({
-      ...filters,
-      status: filters.status === "all" ? undefined : filters.status,
-    }).toString();
     startNavigation(() =>
-      router.push(query ? `/app/dashboard?${query}` : "/app/dashboard", {
+      router.push(filteredHref("/app/dashboard", filters), {
         scroll: false,
       }),
     );
@@ -79,14 +84,27 @@ export function Dashboard({
             {metrics.map((metric) => (
               <div
                 key={metric}
-                className="dashboard-count"
+                className="dashboard-count relative"
                 data-metric={metric}
               >
                 <dt>
                   <Icon name={icons[metric]} />
-                  {t(`dashboard.${metric}`)}
+                  {metric === "overdue" ? (
+                    <Link
+                      href={filteredHref("/app/overdue", filters)}
+                      prefetch={false}
+                      className="underline underline-offset-4 after:absolute after:inset-0"
+                      aria-describedby="overdue-count"
+                    >
+                      {t("dashboard.overdue")}
+                    </Link>
+                  ) : (
+                    t(`dashboard.${metric}`)
+                  )}
                 </dt>
-                <dd>{number.format(counts[metric])}</dd>
+                <dd id={metric === "overdue" ? "overdue-count" : undefined}>
+                  {number.format(counts[metric])}
+                </dd>
               </div>
             ))}
           </dl>

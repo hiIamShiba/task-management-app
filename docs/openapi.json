@@ -629,7 +629,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": ["inbox", "today", "upcoming", "completed"]
+              "enum": ["inbox", "today", "upcoming", "completed", "overdue"]
             }
           }
         ],
@@ -2927,7 +2927,7 @@
           "order": { "type": "string", "enum": ["asc", "desc"] },
           "view": {
             "type": "string",
-            "enum": ["inbox", "today", "upcoming", "completed"]
+            "enum": ["inbox", "today", "upcoming", "completed", "overdue"]
           }
         },
         "additionalProperties": false

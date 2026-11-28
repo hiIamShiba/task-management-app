@@ -213,7 +213,12 @@ export const taskCollectionStatusSchema = z.enum([
   "todo",
   "in_progress",
 ]);
-export const planningViewSchema = z.enum(["today", "upcoming", "completed"]);
+export const planningViewSchema = z.enum([
+  "today",
+  "upcoming",
+  "completed",
+  "overdue",
+]);
 export const taskViewSchema = z.enum(["inbox", ...planningViewSchema.options]);
 export const taskSortSchema = z.enum(["due_date", "priority", "created_at"]);
 const filterDate = dateSchema.refine((value) => !value.startsWith("0000"));

@@ -53,7 +53,7 @@ export async function loadTaskWorkspace(
   const submitted = parsed.data ?? {};
   const sort =
     submitted.sort ??
-    (view === "today" || view === "upcoming" ? "due_date" : "created_at");
+    (plannedDay || view === "overdue" ? "due_date" : "created_at");
   const status =
     view === "completed"
       ? "completed"

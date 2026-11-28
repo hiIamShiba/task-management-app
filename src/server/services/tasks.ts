@@ -184,12 +184,16 @@ export function createTaskService(
           query.list_id || view === "inbox"
             ? (await findOwnedList(client, ownerId, query.list_id)).id
             : null;
+        const plannedDay = view === "today" || view === "upcoming";
+        const overdue = view === "overdue";
+        const asOf = clock.now();
+        const timezone =
+          plannedDay || overdue
+            ? await readOwnerTimezone(client, ownerId)
+            : null;
         const today =
-          view === "today" || view === "upcoming"
-            ? adapter.localDate(
-                clock.now().toISOString(),
-                await readOwnerTimezone(client, ownerId),
-              )
+          plannedDay && timezone
+            ? adapter.localDate(asOf.toISOString(), timezone)
             : null;
         const sort = query.sort ?? "created_at";
         const scope: TaskQueryScope = {
@@ -216,6 +220,7 @@ export function createTaskService(
           query.limit,
           after,
           adapter,
+          overdue && timezone ? { asOf, timezone } : undefined,
         );
         const last = items.at(-1)?.position;
         return {

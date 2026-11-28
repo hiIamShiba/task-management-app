@@ -16,6 +16,7 @@ import {
 } from "@/components/account/account-request";
 import { Feedback, Field } from "@/components/shell/feedback";
 import { Icon } from "@/components/shell/icon";
+import { useHydrated } from "@/components/shell/use-hydrated";
 import {
   taskSchema,
   taskDetailsSchema,
@@ -554,6 +555,7 @@ function QuickTask({
   onCreated: (task: Task) => void;
 }) {
   const { t } = useLanguage();
+  const hydrated = useHydrated();
   const goToLogin = useLoginRedirect();
   const input = useRef<HTMLInputElement>(null);
   const { run, pending, message, fields } = useApiRequest();
@@ -590,7 +592,7 @@ function QuickTask({
       className="workspace-quick-task"
       onSubmit={submit}
       noValidate
-      aria-busy={pending || undefined}
+      aria-busy={!hydrated || pending || undefined}
     >
       <div className="workspace-quick-fields">
         <Field
@@ -609,6 +611,7 @@ function QuickTask({
               ref={input}
               value={title}
               required
+              disabled={!hydrated}
               readOnly={pending}
               onChange={(event) => setTitle(event.target.value)}
             />
@@ -617,7 +620,7 @@ function QuickTask({
         <button
           type="submit"
           className="button button--primary"
-          disabled={pending}
+          disabled={!hydrated || pending}
         >
           {t(pending ? "common.saving" : "task.add")}
         </button>

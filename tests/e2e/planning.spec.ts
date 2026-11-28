@@ -1,16 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { Temporal } from "temporal-polyfill";
-import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
-import resources from "../../src/messages/tasks.json" with { type: "json" };
-import account from "../../src/messages/auth.json" with { type: "json" };
-import creation from "../../src/messages/task-create.json" with { type: "json" };
-import notifications from "../../src/messages/notifications.json" with { type: "json" };
 import {
   countedListSchema,
   taskSchema,
   type TaskCreate,
 } from "../../src/contracts/resources";
+import { catalogs } from "../../src/messages/catalog";
+import { formatMessage } from "../../src/messages/format";
 
 const timezone = "Asia/Ho_Chi_Minh";
 
@@ -59,13 +56,7 @@ async function task(
 }
 
 for (const locale of ["vi", "en"] as const) {
-  const t = {
-    ...baseline[locale],
-    ...resources[locale],
-    ...account[locale],
-    ...creation[locale],
-    ...notifications[locale],
-  };
+  const t = catalogs[locale];
 
   test(`${locale} creates tasks from list and planning views with their own defaults`, async ({
     page,
@@ -91,44 +82,89 @@ for (const locale of ["vi", "en"] as const) {
       exact: true,
     });
     const editor = page.getByRole("dialog", { name: t["task.create"] });
+    const titleField = editor.getByLabel(t["task.title"], { exact: true });
     const listField = editor.getByLabel(t["task.list"], { exact: true });
     const dueDate = editor.getByLabel(t["task.dueDate"], { exact: true });
+    const dueTime = editor.getByLabel(t["task.dueTime"], { exact: true });
+    const submit = editor.getByRole("button", { name: t["task.create"] });
+    const createdNotice = (title: string, destination: string) =>
+      main.getByRole("status").filter({
+        hasText: formatMessage(t, locale, "task.createdIn", {
+          title,
+          list: destination,
+        }),
+      });
     const today = Temporal.Now.plainDateISO(timezone);
     const future = today.add({ days: 2 }).toString();
 
+    await page.goto("/app/inbox");
+    await expect(quick).toBeVisible();
+    await create.click();
+    await expect(editor).toBeVisible();
+    const inboxId = await listField.inputValue();
+    await expect(listField.locator("option:checked")).toHaveText(
+      t["nav.inbox"],
+    );
+    await expect(dueDate).toHaveValue("");
+    await expect(dueTime).toBeDisabled();
+    await expect(editor.getByLabel(t["task.priority"])).toHaveValue("medium");
+    await expect(editor.getByLabel(t["task.status"])).toHaveValue("todo");
+    await page.keyboard.press("Escape");
+    await expect(create).toBeFocused();
+
     await page.goto(`${listPath}?sort=created_at&order=asc`);
     await expect(main.getByText(t["empty.list"])).toBeVisible();
-    for (const title of ["Charlie", "Alpha", "Bravo"]) {
-      if (title === "Charlie") await quick.focus();
+    const quickTitles = ["Charlie", "Alpha", "Bravo"];
+    await expect(quick).toBeEditable();
+    await quick.focus();
+    for (const title of quickTitles) {
       await page.keyboard.type(title);
       await page.keyboard.press("Enter");
       await expect(quick).toHaveValue("");
       await expect(quick).toBeFocused();
       await expect(rows.filter({ hasText: title })).toBeVisible();
     }
+    await expect(
+      main.locator(".workspace-task-rows + .workspace-quick-task"),
+    ).toBeVisible();
     await create.click();
     if (isMobile) expect((await editor.boundingBox())?.width).toBe(360);
     await expect(listField).toHaveValue(list.id);
     await expect(dueDate).toHaveValue("");
-    await editor.getByLabel(t["task.title"], { exact: true }).fill("Delta");
+    await titleField.fill("Delta");
     await dueDate.fill(future);
-    await editor.getByLabel(t["task.dueTime"], { exact: true }).fill("15:30");
+    await dueTime.fill("15:30");
     await editor
       .getByRole("checkbox", { name: t["reminder.before15m"] })
       .check();
-    await editor.getByRole("button", { name: t["task.create"] }).click();
+    await submit.click();
     await expect(editor).toBeHidden();
     await expect(rows).toHaveCount(4);
+    await expect(createdNotice("Delta", list.name)).toBeVisible();
     await page.reload();
     await expect(rows.locator(".row-title")).toHaveText([
-      "Charlie",
-      "Alpha",
-      "Bravo",
+      ...quickTitles,
       "Delta",
     ]);
-    const { items } = await (
-      await page.request.get(`/api/v1/tasks?list_id=${list.id}`)
-    ).json();
+    const pageResponse = await page.request.get(
+      `/api/v1/tasks?list_id=${list.id}`,
+    );
+    expect(pageResponse.status()).toBe(200);
+    const items = (await pageResponse.json()).items.map((item: unknown) =>
+      taskSchema.parse(item),
+    );
+    for (const title of quickTitles)
+      expect(items).toContainEqual(
+        expect.objectContaining({
+          title,
+          list_id: list.id,
+          status: "todo",
+          priority: "medium",
+          due_date: null,
+          due_time: null,
+          reminder_offsets_minutes: [],
+        }),
+      );
     expect(items).toContainEqual(
       expect.objectContaining({
         title: "Delta",
@@ -144,6 +180,7 @@ for (const locale of ["vi", "en"] as const) {
     await quick.fill("Hidden quick task");
     await quick.press("Enter");
     await expect(rows).toHaveCount(0);
+    await expect(createdNotice("Hidden quick task", list.name)).toBeVisible();
     const open = main.getByRole("link", { name: t["task.openCreated"] });
     await open.click();
     const details = page.getByRole("dialog", { name: t["task.details"] });
@@ -157,25 +194,34 @@ for (const locale of ["vi", "en"] as const) {
     await page.goto("/app/today");
     await expect(quick).toHaveCount(0);
     await create.click();
-    const inboxId = await listField.inputValue();
-    await expect(listField.locator("option:checked")).toHaveText(
-      t["nav.inbox"],
-    );
+    await expect(listField).toHaveValue(inboxId);
     await expect(dueDate).toHaveValue(today.toString());
-    await page.keyboard.press("Escape");
+    await titleField.fill("Created for Today");
+    await submit.click();
     await expect(editor).toBeHidden();
+    await expect(
+      rows.filter({ hasText: "Created for Today" }).locator("time"),
+    ).toHaveAttribute("datetime", today.toString());
+    await expect(
+      createdNotice("Created for Today", t["nav.inbox"]),
+    ).toBeVisible();
 
     await page.goto(`/app/upcoming?list_id=${list.id}`);
     await expect(quick).toHaveCount(0);
     await create.click();
     await expect(listField).toHaveValue(inboxId);
     await expect(dueDate).toHaveValue("");
-    await expect(editor.getByText(t["task.upcomingDateHint"])).toBeVisible();
-    await editor
-      .getByLabel(t["task.title"], { exact: true })
-      .fill("Hidden full task");
+    await expect(dueDate).toHaveAccessibleDescription(
+      t["task.upcomingDateHint"],
+    );
+    await titleField.fill("Hidden full task");
     await dueDate.fill(future);
-    await editor.getByRole("button", { name: t["task.create"] }).click();
+    await submit.click();
+    await expect(editor).toBeHidden();
+    await expect(rows.filter({ hasText: "Hidden full task" })).toHaveCount(0);
+    await expect(
+      createdNotice("Hidden full task", t["nav.inbox"]),
+    ).toBeVisible();
     await open.click();
     await expect(
       details.getByLabel(t["task.title"], { exact: true }),

@@ -38,13 +38,12 @@ export async function TaskWorkspace({
       missingResource,
     );
   const href = list ? listHref(list) : `/app/${kind}`;
-  const nextLocalDate =
+  const todayDate =
     kind === "today" || kind === "upcoming"
-      ? calendar.endOfDate(
-          calendar.localDate(asOf.toISOString(), user.timezone),
-          user.timezone,
-        )
+      ? calendar.localDate(asOf.toISOString(), user.timezone)
       : undefined;
+  const nextLocalDate =
+    todayDate && calendar.endOfDate(todayDate, user.timezone);
   return (
     <Workspace
       user={user}
@@ -58,6 +57,7 @@ export async function TaskWorkspace({
         lists={lists}
         timezone={user.timezone}
         asOf={asOf.getTime()}
+        todayDate={todayDate}
         nextLocalDate={nextLocalDate ? Date.parse(nextLocalDate) : undefined}
         initialPage={
           page && {

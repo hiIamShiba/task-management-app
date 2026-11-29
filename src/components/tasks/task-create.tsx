@@ -7,13 +7,20 @@ import {
 } from "@/components/account/account-request";
 import { Icon } from "@/components/shell/icon";
 import { DiscardDialog, Modal } from "@/components/shell/modal";
-import { taskSchema, type CountedList, type Task } from "@/contracts/resources";
+import {
+  descriptionFits,
+  taskSchema,
+  type CountedList,
+  type Task,
+} from "@/contracts/resources";
 import { useLanguage } from "@/messages/provider";
 import { taskTitleError } from "./task-copy";
 import { TaskFields, type TaskDraft } from "./task-fields";
 import { useLoginRedirect } from "./use-login-redirect";
 
 export function TaskCreate({
+  restoredDraft,
+  onExpired,
   initialListId,
   initialDate,
   timezone,
@@ -22,6 +29,8 @@ export function TaskCreate({
   onClose,
   onCreated,
 }: {
+  restoredDraft?: TaskDraft;
+  onExpired: (draft: TaskDraft) => void;
   initialListId: string;
   initialDate: string | null;
   timezone: string;
@@ -45,7 +54,7 @@ export function TaskCreate({
     due_time: "",
     reminders: [],
   }));
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(restoredDraft ?? initial);
   const [tried, setTried] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -69,7 +78,7 @@ export function TaskCreate({
     if (pending) return;
     setTried(true);
     const titleError = taskTitleError(draft.title);
-    if (titleError || Array.from(draft.description).length > 10_000) {
+    if (titleError || !descriptionFits(draft.description)) {
       form.current
         ?.querySelector<HTMLElement>(titleError ? "input" : "textarea")
         ?.focus();
@@ -83,20 +92,26 @@ export function TaskCreate({
       invalid.reportValidity();
       return;
     }
-    void run(async () => {
-      const response = await sendApiRequest("tasks", "POST", {
-        title: draft.title,
-        description: draft.description || null,
-        list_id: draft.list_id,
-        priority: draft.priority,
-        status: draft.status,
-        due_date: draft.due_date || null,
-        due_time: draft.due_time || null,
-        due_timezone: draft.due_time ? timezone : null,
-        reminder_offsets_minutes: draft.reminders,
-      });
-      onCreated(taskSchema.parse(await response.json()));
-    }, goToLogin);
+    void run(
+      async () => {
+        const response = await sendApiRequest("tasks", "POST", {
+          title: draft.title,
+          description: draft.description || null,
+          list_id: draft.list_id,
+          priority: draft.priority,
+          status: draft.status,
+          due_date: draft.due_date || null,
+          due_time: draft.due_time || null,
+          due_timezone: draft.due_time ? timezone : null,
+          reminder_offsets_minutes: draft.reminders,
+        });
+        onCreated(taskSchema.parse(await response.json()));
+      },
+      () => {
+        onExpired(draft);
+        goToLogin();
+      },
+    );
   }
 
   return (

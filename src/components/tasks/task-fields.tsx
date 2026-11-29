@@ -4,6 +4,8 @@ import { useId, useState } from "react";
 import { Field } from "@/components/shell/feedback";
 import type { FieldErrors } from "@/contracts/errors";
 import {
+  descriptionFits,
+  maxDescriptionLength,
   prioritySchema,
   statusSchema,
   type CountedList,
@@ -50,7 +52,7 @@ export function TaskFields({
   const hintId = useId();
   const [remindersCleared, setRemindersCleared] = useState(false);
   const titleError = taskTitleError(draft.title);
-  const longDescription = Array.from(draft.description).length > 10_000;
+  const longDescription = !descriptionFits(draft.description);
   return (
     <>
       <Field
@@ -79,7 +81,7 @@ export function TaskFields({
         label={t("task.description")}
         error={
           tried && longDescription
-            ? t("task.descriptionTooLong", { max: 10_000 })
+            ? t("task.descriptionTooLong", { max: maxDescriptionLength })
             : fields.description
               ? t("error.invalidField")
               : undefined

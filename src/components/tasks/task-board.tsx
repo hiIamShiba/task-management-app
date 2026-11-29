@@ -41,6 +41,12 @@ import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
 import { RecurrenceEditor } from "./recurrence-editor";
 
+import {
+  useCreationDraft,
+  clearCreationDraft,
+  saveCreationDraft,
+} from "./creation-draft";
+
 type TaskRow = Pick<
   Task,
   | "id"
@@ -57,6 +63,7 @@ type TaskRow = Pick<
 type TaskRowsPage = { items: TaskRow[]; next_cursor: string | null };
 
 export function TaskBoard({
+  ownerId,
   href,
   list,
   lists,
@@ -70,6 +77,7 @@ export function TaskBoard({
   todayDate,
   nextLocalDate,
 }: {
+  ownerId: string;
   href: string;
   list?: CountedList;
   lists: CountedList[];
@@ -92,7 +100,16 @@ export function TaskBoard({
   const [navigating, startNavigation] = useTransition();
   const [details, setDetails] = useState(initialDetails);
   const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<Task>();
+  const recovered = useCreationDraft(ownerId);
+  const restoredDraft =
+    recovered?.mode === "full" ? recovered.draft : undefined;
+  const [editedQuickTitle, setQuickTitle] = useState<string>();
+  const quickTitle =
+    editedQuickTitle ?? (recovered?.mode === "quick" ? recovered.title : "");
+  const [created, setCreated] = useState<{
+    task: Task;
+    mode: "full" | "quick";
+  }>();
   const [creatingSeries, setCreatingSeries] = useState(false);
   const defaultList = list ?? lists.find((item) => item.is_system);
   const [confirmComplete, setConfirmComplete] = useState<TaskRow>();
@@ -123,7 +140,7 @@ export function TaskBoard({
   const parsedView = planningViewSchema.safeParse(query.view);
   const view = parsedView.data;
   const canCreate = Boolean(list || view === "today" || view === "upcoming");
-  const createdVisible = tasks.some((task) => task.id === created?.id);
+  const createdVisible = tasks.some((task) => task.id === created?.task.id);
   const completed = filters.status === "completed";
   const filtered = Boolean(
     filters.search ||
@@ -168,9 +185,10 @@ export function TaskBoard({
     return () => window.clearTimeout(timer);
   }, [created, createdVisible]);
 
-  function onCreated(task: Task) {
+  function onCreated(task: Task, mode: "full" | "quick") {
     setCreating(false);
-    setCreated(task);
+    if (recovered?.mode === mode) clearCreationDraft();
+    setCreated({ task, mode });
     reload();
   }
 
@@ -256,6 +274,26 @@ export function TaskBoard({
     void detailsRequest.run(async () => reload(), goToLogin);
   }
 
+  const confirmation = created && (
+    <div className="feedback workspace-create-feedback">
+      <p role="status">
+        {t("task.createdIn", {
+          title: created.task.title,
+          list: listNames.get(created.task.list_id) ?? t("task.currentList"),
+        })}
+      </p>
+      {!navigating && !createdVisible && (
+        <Link
+          className="button"
+          href={`/app/tasks/${created.task.id}`}
+          prefetch={false}
+        >
+          {t("task.openCreated")}
+        </Link>
+      )}
+    </div>
+  );
+
   return (
     <div className="workspace-task-board">
       <div className="workspace-task-heading">
@@ -280,6 +318,7 @@ export function TaskBoard({
         )}
         {list && <ListActions list={list} />}
       </div>
+      {created?.mode === "full" && confirmation}
       {canCreate && defaultList && (
         <button
           type="button"
@@ -440,26 +479,18 @@ export function TaskBoard({
           <p role="status">{t(emptyKey)}</p>
         </div>
       ) : null}
-      {list && !completed && <QuickTask list={list} onCreated={onCreated} />}
-      {created && (
-        <div className="feedback workspace-create-feedback">
-          <p role="status">
-            {t("task.createdIn", {
-              title: created.title,
-              list: listNames.get(created.list_id) ?? t("task.currentList"),
-            })}
-          </p>
-          {!navigating && !createdVisible && (
-            <Link
-              className="button"
-              href={`/app/tasks/${created.id}`}
-              prefetch={false}
-            >
-              {t("task.openCreated")}
-            </Link>
-          )}
-        </div>
+      {list && !completed && (
+        <QuickTask
+          list={list}
+          title={quickTitle}
+          setTitle={setQuickTitle}
+          onExpired={() =>
+            saveCreationDraft(ownerId, { mode: "quick", title: quickTitle })
+          }
+          onCreated={(task) => onCreated(task, "quick")}
+        />
       )}
+      {created?.mode === "quick" && confirmation}
       {pageError && !invalidCursor && (
         <p role="alert" className="account-error">
           {pageError}
@@ -496,15 +527,22 @@ export function TaskBoard({
           </button>
         )
       )}
-      {creating && defaultList && (
+      {(creating || restoredDraft) && defaultList && (
         <TaskCreate
           lists={lists}
           initialListId={defaultList.id}
           initialDate={view === "today" ? (todayDate ?? null) : null}
           timezone={timezone}
           upcoming={view === "upcoming"}
-          onClose={() => setCreating(false)}
-          onCreated={onCreated}
+          restoredDraft={restoredDraft}
+          onExpired={(draft) =>
+            saveCreationDraft(ownerId, { mode: "full", draft })
+          }
+          onClose={() => {
+            setCreating(false);
+            if (restoredDraft) clearCreationDraft();
+          }}
+          onCreated={(task) => onCreated(task, "full")}
         />
       )}
       {creatingSeries && defaultList && (
@@ -548,9 +586,15 @@ export function TaskBoard({
 }
 
 function QuickTask({
+  title,
+  setTitle,
+  onExpired,
   list,
   onCreated,
 }: {
+  title: string;
+  setTitle: (value: string) => void;
+  onExpired: () => void;
   list: CountedList;
   onCreated: (task: Task) => void;
 }) {
@@ -559,7 +603,6 @@ function QuickTask({
   const goToLogin = useLoginRedirect();
   const input = useRef<HTMLInputElement>(null);
   const { run, pending, message, fields } = useApiRequest();
-  const [title, setTitle] = useState("");
   const [tried, setTried] = useState(false);
   const error = taskTitleError(title);
 
@@ -570,21 +613,27 @@ function QuickTask({
       input.current?.focus();
       return;
     }
-    void run(async () => {
-      const response = await sendApiRequest("tasks", "POST", {
-        title,
-        list_id: list.id,
-      }).catch((failure: unknown) => {
-        if (failure instanceof ApiRequestError && failure.detail.fields.title)
-          input.current?.focus();
-        throw failure;
-      });
-      const task = taskSchema.parse(await response.json());
-      setTitle("");
-      setTried(false);
-      input.current?.focus();
-      onCreated(task);
-    }, goToLogin);
+    void run(
+      async () => {
+        const response = await sendApiRequest("tasks", "POST", {
+          title,
+          list_id: list.id,
+        }).catch((failure: unknown) => {
+          if (failure instanceof ApiRequestError && failure.detail.fields.title)
+            input.current?.focus();
+          throw failure;
+        });
+        const task = taskSchema.parse(await response.json());
+        setTitle("");
+        setTried(false);
+        input.current?.focus();
+        onCreated(task);
+      },
+      () => {
+        onExpired();
+        goToLogin();
+      },
+    );
   }
 
   return (

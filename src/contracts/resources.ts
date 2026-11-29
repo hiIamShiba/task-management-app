@@ -16,9 +16,13 @@ export const titleSchema = z
     { message: "error.invalidField" },
   )
   .meta({ minLength: 1, maxLength: 200 });
+export const maxDescriptionLength = 10_000;
+export function descriptionFits(value: string) {
+  return Array.from(value).length <= maxDescriptionLength;
+}
 export const descriptionSchema = databaseText
-  .refine((value) => Array.from(value).length <= 10_000)
-  .meta({ maxLength: 10_000 })
+  .refine(descriptionFits)
+  .meta({ maxLength: maxDescriptionLength })
   .nullable();
 export const prioritySchema = z.enum(["low", "medium", "high", "urgent"]);
 export const statusSchema = z.enum(["todo", "in_progress", "completed"]);

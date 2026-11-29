@@ -9,6 +9,7 @@ import {
 import { Icon } from "@/components/shell/icon";
 import { DiscardDialog, Modal } from "@/components/shell/modal";
 import {
+  descriptionFits,
   taskDetailsSchema,
   taskSchema,
   type CountedList,
@@ -105,7 +106,7 @@ export function TaskDetailsEditor({
   const dirty = Object.keys(patch).length > 0;
   const saveBlocked = pending || (dirty && code === "VERSION_CONFLICT");
   const titleError = taskTitleError(draft.title);
-  const longDescription = Array.from(draft.description).length > 10_000;
+  const longDescription = !descriptionFits(draft.description);
 
   async function readDetails(id: string, cursor?: string) {
     const query = cursor

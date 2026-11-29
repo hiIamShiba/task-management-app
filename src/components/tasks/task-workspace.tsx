@@ -51,7 +51,8 @@ export async function TaskWorkspace({
       lists={lists}
     >
       <TaskBoard
-        key={`${href}:${details?.task.id ?? ""}`}
+        ownerId={user.id}
+        key={`${user.id}:${href}:${details?.task.id ?? ""}`}
         href={href}
         list={list}
         lists={lists}

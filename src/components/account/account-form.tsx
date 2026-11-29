@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/messages/provider";
+import { discardUnmatchedDraft } from "@/components/tasks/creation-draft";
 import { AccountField } from "./account-field";
 import { sendAccountRequest, useAccountRequest } from "./account-request";
 
@@ -62,7 +63,12 @@ export function AccountForm({
             });
             setReceived(true);
           } else {
-            await sendAccountRequest("auth/login", credentials);
+            const response = await sendAccountRequest(
+              "auth/login",
+              credentials,
+            );
+            const { user } = await response.json();
+            discardUnmatchedDraft(user.id, returnTo);
             window.location.replace(returnTo);
           }
         });

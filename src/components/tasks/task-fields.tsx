@@ -12,6 +12,7 @@ import {
   type Task,
 } from "@/contracts/resources";
 import { useLanguage } from "@/messages/provider";
+import type { RepeatDraft } from "./creation-draft";
 import { ReminderFields } from "./reminder-fields";
 import { statusKeys, taskTitleError } from "./task-copy";
 
@@ -25,6 +26,24 @@ export type TaskDraft = Pick<
   reminders: Task["reminder_offsets_minutes"];
 };
 
+const repeatOptions = ["none", "weekly", "monthly"] as const;
+type RepeatSelection = RepeatDraft["selection"];
+type RepeatFields =
+  | {
+      kind: "create";
+      value: RepeatSelection;
+      onChange: (value: RepeatSelection) => void;
+      startDateError?: string;
+      timezoneError?: boolean;
+      timezone: string;
+      onTimezoneChange: (value: string) => void;
+    }
+  | {
+      kind: "series";
+      value: Exclude<RepeatSelection, "none">;
+      timezone: string;
+    };
+
 export function TaskFields({
   draft,
   setDraft,
@@ -36,6 +55,7 @@ export function TaskFields({
   fixedList,
   upcoming,
   showTimezone = false,
+  repeat,
 }: {
   draft: TaskDraft;
   setDraft: (next: TaskDraft) => void;
@@ -47,12 +67,16 @@ export function TaskFields({
   fixedList?: boolean;
   upcoming?: boolean;
   showTimezone?: boolean;
+  repeat?: RepeatFields;
 }) {
   const { t } = useLanguage();
   const hintId = useId();
   const [remindersCleared, setRemindersCleared] = useState(false);
   const titleError = taskTitleError(draft.title);
   const longDescription = !descriptionFits(draft.description);
+  const recurring = repeat && repeat.value !== "none" ? repeat : undefined;
+  const editingSeries = repeat?.kind === "series";
+  const showUpcomingHint = upcoming && !recurring;
   return (
     <>
       <Field
@@ -90,7 +114,7 @@ export function TaskFields({
         {(props) => (
           <textarea
             {...props}
-            rows={5}
+            rows={editingSeries ? 3 : 5}
             value={draft.description}
             readOnly={pending}
             onChange={(event) =>
@@ -100,30 +124,32 @@ export function TaskFields({
         )}
       </Field>
       <div className="workspace-task-options">
-        <Field
-          label={t("task.list")}
-          error={fields.list_id ? t("error.invalidField") : undefined}
-        >
-          {(props) => (
-            <select
-              {...props}
-              value={draft.list_id}
-              disabled={pending || fixedList}
-              onChange={(event) =>
-                setDraft({ ...draft, list_id: event.target.value })
-              }
-            >
-              {!lists.some((list) => list.id === draft.list_id) && (
-                <option value={draft.list_id}>{t("task.currentList")}</option>
-              )}
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.is_system ? t("nav.inbox") : list.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {!editingSeries && (
+          <Field
+            label={t("task.list")}
+            error={fields.list_id ? t("error.invalidField") : undefined}
+          >
+            {(props) => (
+              <select
+                {...props}
+                value={draft.list_id}
+                disabled={pending || fixedList}
+                onChange={(event) =>
+                  setDraft({ ...draft, list_id: event.target.value })
+                }
+              >
+                {!lists.some((list) => list.id === draft.list_id) && (
+                  <option value={draft.list_id}>{t("task.currentList")}</option>
+                )}
+                {lists.map((list) => (
+                  <option key={list.id} value={list.id}>
+                    {list.is_system ? t("nav.inbox") : list.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         <Field
           label={t("task.priority")}
           error={fields.priority ? t("error.invalidField") : undefined}
@@ -148,41 +174,71 @@ export function TaskFields({
             </select>
           )}
         </Field>
-        <Field
-          label={t("task.status")}
-          error={fields.status ? t("error.invalidField") : undefined}
-        >
-          {(props) => (
-            <select
-              {...props}
-              value={draft.status}
-              disabled={pending}
-              onChange={(event) =>
-                setDraft({
-                  ...draft,
-                  status: statusSchema.parse(event.target.value),
-                })
-              }
-            >
-              {statusSchema.options.map((status) => (
-                <option key={status} value={status}>
-                  {t(statusKeys[status])}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        {!recurring && (
+          <Field
+            label={t("task.status")}
+            error={fields.status ? t("error.invalidField") : undefined}
+          >
+            {(props) => (
+              <select
+                {...props}
+                value={draft.status}
+                disabled={pending}
+                onChange={(event) =>
+                  setDraft({
+                    ...draft,
+                    status: statusSchema.parse(event.target.value),
+                  })
+                }
+              >
+                {statusSchema.options.map((status) => (
+                  <option key={status} value={status}>
+                    {t(statusKeys[status])}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
       </div>
       <div className="workspace-task-options">
+        {repeat?.kind === "create" && (
+          <Field label={t("repeat.label")}>
+            {(props) => (
+              <select
+                {...props}
+                value={repeat.value}
+                disabled={pending}
+                onChange={({ target }) =>
+                  repeat.onChange(target.value as RepeatSelection)
+                }
+              >
+                {repeatOptions.map((option) => (
+                  <option value={option} key={option}>
+                    {t(`repeat.${option}`)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+        )}
         <Field
-          label={t("task.dueDate")}
-          error={fields.due_date ? t("validation.date") : undefined}
+          label={t(recurring ? "repeat.startDate" : "task.dueDate")}
+          error={
+            (recurring?.kind === "create"
+              ? recurring.startDateError
+              : undefined) ||
+            (fields.due_date ? t("validation.date") : undefined)
+          }
         >
           {(props) => (
             <input
               {...props}
               aria-describedby={
-                [props["aria-describedby"], upcoming ? hintId : undefined]
+                [
+                  props["aria-describedby"],
+                  showUpcomingHint ? hintId : undefined,
+                ]
                   .filter(Boolean)
                   .join(" ") || undefined
               }
@@ -191,6 +247,8 @@ export function TaskFields({
               max="9999-12-31"
               value={draft.due_date}
               disabled={pending}
+              readOnly={editingSeries}
+              required={Boolean(recurring)}
               onChange={({ target }) => {
                 if (!target.value && draft.reminders.length)
                   setRemindersCleared(true);
@@ -232,7 +290,7 @@ export function TaskFields({
           )}
         </Field>
       </div>
-      {upcoming && (
+      {showUpcomingHint && (
         <p className="muted" id={hintId}>
           {t("task.upcomingDateHint")}
         </p>
@@ -248,12 +306,46 @@ export function TaskFields({
           setDraft({ ...draft, reminders });
         }}
       />
-      {(draft.due_date || showTimezone) && (
-        <p className="muted">
-          {t("task.deadlineZone", {
-            timezone,
-          })}
-        </p>
+      {recurring ? (
+        <Field
+          label={t("repeat.timezone")}
+          error={
+            fields.timezone ||
+            (recurring.kind === "create" && recurring.timezoneError)
+              ? t("repeat.invalidTimezone")
+              : undefined
+          }
+        >
+          {(props) => (
+            <input
+              {...props}
+              value={recurring.timezone}
+              maxLength={100}
+              required
+              readOnly={editingSeries}
+              disabled={pending}
+              spellCheck={false}
+              onChange={({ target }) => {
+                if (recurring.kind === "create")
+                  recurring.onTimezoneChange(target.value);
+              }}
+            />
+          )}
+        </Field>
+      ) : (
+        (draft.due_date || showTimezone) && (
+          <p className="muted">{t("task.deadlineZone", { timezone })}</p>
+        )
+      )}
+      {repeat?.kind === "series" && (
+        <Field label={t("repeat.frequency")}>
+          {(props) => (
+            <select {...props} value={repeat.value} disabled>
+              <option value="weekly">{t("repeat.weekly")}</option>
+              <option value="monthly">{t("repeat.monthly")}</option>
+            </select>
+          )}
+        </Field>
       )}
     </>
   );

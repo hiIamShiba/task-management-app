@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useLanguage } from "@/messages/provider";
 
@@ -17,6 +18,7 @@ export function Modal({
   busy,
   onOpen,
   onDismiss,
+  returnFocusRef,
   children,
 }: {
   id?: string;
@@ -26,6 +28,7 @@ export function Modal({
   busy?: boolean;
   onOpen?: () => void;
   onDismiss: () => void;
+  returnFocusRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
   const headingId = useId();
@@ -35,7 +38,7 @@ export function Modal({
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog || !open) return;
-    const trigger = document.activeElement;
+    const trigger = returnFocusRef?.current ?? document.activeElement;
     dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-initial-focus]")?.focus();
     notifyOpen();
@@ -45,7 +48,7 @@ export function Modal({
       if (trigger instanceof HTMLElement && trigger.isConnected)
         trigger.focus();
     };
-  }, [open]);
+  }, [open, returnFocusRef]);
 
   return (
     <dialog

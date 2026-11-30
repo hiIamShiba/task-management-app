@@ -97,10 +97,10 @@ for (const locale of ["vi", "en"] as const) {
     ).toBe(true);
 
     await navigate(t["nav.inbox"]);
-    await main.getByLabel(t["task.title"], { exact: true }).fill(title);
-    await main
-      .getByRole("button", { name: t["task.add"], exact: true })
-      .click();
+    await main.locator(".workspace-quick-launcher").click();
+    const quick = main.getByLabel(t["task.title"], { exact: true });
+    await quick.fill(title);
+    await quick.press("Enter");
     const row = main.getByRole("link").filter({ hasText: title });
     await expect(row).toBeVisible();
 

@@ -2,6 +2,8 @@
 
 **Status** — Implemented and verified locally on 29 November 2026.
 
+The [unified task creation specification](unified-task-creation.md) supersedes the separate recurring-task launcher and always-visible Quick add form described below.
+
 ## Create task specification
 
 **Create task** opens a draft for one task. Place the button beside the view heading. Use the task-editor panel on desktop and the full-screen editor on mobile. Opening the form makes no database write.

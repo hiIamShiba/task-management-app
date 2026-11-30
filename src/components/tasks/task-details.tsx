@@ -431,9 +431,6 @@ export function TaskDetailsEditor({
       {dialog?.kind === "editSeries" && base.recurrence && (
         <RecurrenceEditor
           seriesId={base.recurrence.series_id}
-          listId={base.task.list_id}
-          lists={lists}
-          timezone={base.recurrence.timezone}
           onDismiss={() => setDialog(undefined)}
           onSaved={() => {
             setDialog(undefined);

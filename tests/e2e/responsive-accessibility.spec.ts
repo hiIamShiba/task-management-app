@@ -64,7 +64,13 @@ for (const locale of ["en", "vi"] as const) {
       name: t["task.title"],
       exact: true,
     });
-    await tabTo(page, quick);
+    const launcher = main.locator(".workspace-quick-launcher");
+    await tabTo(page, launcher);
+    const bounds = await launcher.boundingBox();
+    expect(bounds?.width).toBeGreaterThanOrEqual(44);
+    expect(bounds?.height).toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Enter");
+    await expect(quick).toBeFocused();
     expect(
       await quick.evaluate((node) =>
         parseFloat(getComputedStyle(node).outlineWidth),

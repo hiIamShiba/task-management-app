@@ -17,6 +17,8 @@ const paths = {
   forward: "m10 6 6 6-6 6",
   back: "m14 6-6 6 6 6",
   close: "m6 6 12 12M18 6 6 18",
+  plus: "M12 4v16M4 12h16",
+  check: "m5 12 4 4L19 6",
   task: "M6 3h9l4 4v14H6Zm9 0v5h4M9 12h7m-7 4h7",
   info: "M12 11v5m0-8h.01m10 4a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
 } as const;

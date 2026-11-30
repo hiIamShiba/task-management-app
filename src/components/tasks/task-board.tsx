@@ -39,7 +39,6 @@ import { TaskCreate } from "./task-create";
 import { TaskFilterForm } from "./task-filters";
 import { TaskCompletionDialog } from "./task-completion-dialog";
 import { useWorkspaceNotice } from "./workspace-notice";
-import { RecurrenceEditor } from "./recurrence-editor";
 
 import {
   useCreationDraft,
@@ -100,6 +99,7 @@ export function TaskBoard({
   const [navigating, startNavigation] = useTransition();
   const [details, setDetails] = useState(initialDetails);
   const [creating, setCreating] = useState(false);
+  const createLauncher = useRef<HTMLButtonElement>(null);
   const recovered = useCreationDraft(ownerId);
   const restoredDraft =
     recovered?.mode === "full" ? recovered.draft : undefined;
@@ -110,7 +110,6 @@ export function TaskBoard({
     task: Task;
     mode: "full" | "quick";
   }>();
-  const [creatingSeries, setCreatingSeries] = useState(false);
   const defaultList = list ?? lists.find((item) => item.is_system);
   const [confirmComplete, setConfirmComplete] = useState<TaskRow>();
   const [retryTask, setRetryTask] = useState<() => void>();
@@ -186,7 +185,7 @@ export function TaskBoard({
   }, [created, createdVisible]);
 
   function onCreated(task: Task, mode: "full" | "quick") {
-    setCreating(false);
+    if (mode === "full") setCreating(false);
     if (recovered?.mode === mode) clearCreationDraft();
     setCreated({ task, mode });
     reload();
@@ -307,30 +306,20 @@ export function TaskBoard({
         {canCreate && defaultList && (
           <button
             type="button"
-            className="button button--primary"
+            className="button button--primary workspace-create-button"
+            ref={createLauncher}
             onClick={(event) => {
               event.currentTarget.focus();
               setCreating(true);
             }}
           >
+            <Icon name="plus" />
             {t("task.create")}
           </button>
         )}
         {list && <ListActions list={list} />}
       </div>
       {created?.mode === "full" && confirmation}
-      {canCreate && defaultList && (
-        <button
-          type="button"
-          className="button"
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setCreatingSeries(true);
-          }}
-        >
-          {t("repeat.createSeries")}
-        </button>
-      )}
       <TaskFilterForm
         filters={filters}
         lists={view ? lists : undefined}
@@ -483,6 +472,7 @@ export function TaskBoard({
         <QuickTask
           list={list}
           title={quickTitle}
+          restored={recovered?.mode === "quick"}
           setTitle={setQuickTitle}
           onExpired={() =>
             saveCreationDraft(ownerId, { mode: "quick", title: quickTitle })
@@ -527,13 +517,14 @@ export function TaskBoard({
           </button>
         )
       )}
-      {(creating || restoredDraft) && defaultList && (
+      {canCreate && (creating || restoredDraft) && defaultList && (
         <TaskCreate
           lists={lists}
           initialListId={defaultList.id}
           initialDate={view === "today" ? (todayDate ?? null) : null}
           timezone={timezone}
           upcoming={view === "upcoming"}
+          launcher={createLauncher}
           restoredDraft={restoredDraft}
           onExpired={(draft) =>
             saveCreationDraft(ownerId, { mode: "full", draft })
@@ -543,19 +534,6 @@ export function TaskBoard({
             if (restoredDraft) clearCreationDraft();
           }}
           onCreated={(task) => onCreated(task, "full")}
-        />
-      )}
-      {creatingSeries && defaultList && (
-        <RecurrenceEditor
-          lists={lists}
-          listId={defaultList.id}
-          timezone={timezone}
-          onDismiss={() => setCreatingSeries(false)}
-          onSaved={() => {
-            setCreatingSeries(false);
-            reload();
-            notice("repeat.seriesCreated");
-          }}
         />
       )}
       {details && (
@@ -587,12 +565,14 @@ export function TaskBoard({
 
 function QuickTask({
   title,
+  restored,
   setTitle,
   onExpired,
   list,
   onCreated,
 }: {
   title: string;
+  restored: boolean;
   setTitle: (value: string) => void;
   onExpired: () => void;
   list: CountedList;
@@ -602,12 +582,22 @@ function QuickTask({
   const hydrated = useHydrated();
   const goToLogin = useLoginRedirect();
   const input = useRef<HTMLInputElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
   const { run, pending, message, fields } = useApiRequest();
   const [tried, setTried] = useState(false);
+  const [expansion, setExpansion] = useState<boolean>();
+  const expanded = expansion ?? restored;
   const error = taskTitleError(title);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (expanded) input.current?.focus();
+    else if (expansion === false) launcher.current?.focus();
+  }, [expanded, expansion, hydrated]);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (pending) return;
     if (error) {
       setTried(true);
       input.current?.focus();
@@ -624,6 +614,7 @@ function QuickTask({
           throw failure;
         });
         const task = taskSchema.parse(await response.json());
+        setExpansion(true);
         setTitle("");
         setTried(false);
         input.current?.focus();
@@ -636,12 +627,37 @@ function QuickTask({
     );
   }
 
+  if (!expanded) {
+    return (
+      <button
+        type="button"
+        className="workspace-quick-launcher"
+        ref={launcher}
+        aria-label={t("task.quickAddTo", {
+          list: list.is_system ? t("nav.inbox") : list.name,
+        })}
+        disabled={!hydrated}
+        onClick={() => setExpansion(true)}
+      >
+        <span>
+          <Icon name="plus" />
+        </span>
+      </button>
+    );
+  }
+
   return (
     <form
       className="workspace-quick-task"
       onSubmit={submit}
       noValidate
       aria-busy={!hydrated || pending || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !pending) {
+          event.preventDefault();
+          setExpansion(false);
+        }
+      }}
     >
       <div className="workspace-quick-fields">
         <Field
@@ -668,10 +684,15 @@ function QuickTask({
         </Field>
         <button
           type="submit"
-          className="button button--primary"
+          className="button button--primary workspace-quick-save"
+          aria-label={t("task.quickSave")}
           disabled={!hydrated || pending}
         >
-          {t(pending ? "common.saving" : "task.add")}
+          {pending ? (
+            <span className="loading-indicator" aria-hidden="true" />
+          ) : (
+            <Icon name="check" />
+          )}
         </button>
       </div>
       {message && (

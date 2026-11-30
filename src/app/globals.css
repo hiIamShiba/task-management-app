@@ -339,15 +339,62 @@
   overflow-wrap: anywhere;
 }
 
+.workspace-task-heading {
+  justify-content: start;
+  column-gap: 0.75rem;
+}
+
 .workspace-task-heading .actions {
   justify-content: start;
+  margin-inline-start: auto;
+}
+
+.workspace-create-button {
+  gap: 0.4rem;
+}
+
+@media (max-width: 30rem) {
+  .workspace-task-heading h1 {
+    flex-basis: 100%;
+  }
+
+  .workspace-task-heading .actions {
+    margin-inline-start: 0;
+  }
+}
+
+.workspace-quick-launcher {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center start;
+  justify-self: start;
+  margin-block-start: -0.75rem;
+  border-radius: 0.75rem;
+}
+
+.workspace-quick-launcher > span {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 0.35rem;
+  color: var(--ink);
+}
+
+.workspace-quick-launcher:is(:hover, :focus-visible) > span {
+  border-color: var(--control-line);
+  background: var(--buffer);
+}
+
+.workspace-quick-launcher .icon {
+  width: 14px;
+  height: 14px;
 }
 
 .workspace-quick-task {
-  padding: clamp(0.75rem, 3vw, 1.15rem);
-  border: 1px solid var(--line);
-  border-radius: 0.75rem;
-  background: var(--surface);
+  margin-block-start: -0.35rem;
 }
 
 .workspace-quick-fields {
@@ -360,6 +407,15 @@
 .workspace-quick-fields:has([aria-invalid="true"]) > button {
   align-self: start;
   margin-top: 1.75rem;
+}
+
+.workspace-quick-save {
+  padding-inline: 0;
+}
+
+.workspace-quick-save .loading-indicator {
+  margin-top: 0;
+  border-color: currentColor transparent transparent;
 }
 
 .workspace-quick-task > .account-error {

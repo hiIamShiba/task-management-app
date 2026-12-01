@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "../support/browser-test";
 import { Temporal } from "temporal-polyfill";
-import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import account from "../../src/messages/auth.json" with { type: "json" };
-import resources from "../../src/messages/tasks.json" with { type: "json" };
+import { catalogs } from "../../src/messages/catalog";
 
 for (const locale of ["vi", "en"] as const) {
   test(`${locale} Inbox, task editing, and versioned list deletion`, async ({
@@ -12,7 +11,7 @@ for (const locale of ["vi", "en"] as const) {
     isMobile,
   }) => {
     test.setTimeout(45_000);
-    const t = { ...baseline[locale], ...resources[locale] };
+    const t = catalogs[locale];
     const title = "<b>Prepare launch notes</b>";
     const createdNotice = (value: string) =>
       page.getByRole("status").filter({
@@ -62,7 +61,12 @@ for (const locale of ["vi", "en"] as const) {
     ).toHaveCount(0);
 
     const quickTitle = page.getByLabel(t["task.title"], { exact: true });
-    const add = page.getByRole("button", { name: t["task.add"], exact: true });
+    const quickForm = page.locator(".workspace-quick-task");
+    await page.locator(".workspace-quick-launcher").click();
+    const add = quickForm.getByRole("button", {
+      name: t["task.quickSave"],
+      exact: true,
+    });
     await quickTitle.fill("   ");
     await add.click();
     await expect(
@@ -92,9 +96,7 @@ for (const locale of ["vi", "en"] as const) {
     });
     try {
       await add.click();
-      await expect(
-        page.getByRole("button", { name: t["common.saving"] }),
-      ).toBeDisabled();
+      await expect(add).toBeDisabled();
       await quickTitle.press("Enter");
     } finally {
       release.resolve();
@@ -254,7 +256,10 @@ for (const locale of ["vi", "en"] as const) {
       .getByRole("main")
       .getByRole("link", { name: t["status.completed"], exact: true })
       .click();
-    await expect(quickTitle).toHaveCount(0);
+    await expect(page.locator(".workspace-quick-launcher")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: t["task.create"], exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByRole("link").filter({ hasText: "Launch notes" }),
     ).toBeVisible();
@@ -284,6 +289,7 @@ for (const locale of ["vi", "en"] as const) {
       404,
     );
 
+    await page.locator(".workspace-quick-launcher").click();
     await quickTitle.fill("List item");
     await add.click();
     await expect(

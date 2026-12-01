@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "../support/browser-test";
-import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
-import copy from "../../src/messages/tasks.json" with { type: "json" };
-import draftCopy from "../../src/messages/task-create.json" with { type: "json" };
+import { catalogs } from "../../src/messages/catalog";
 import {
   recurrenceCreatedSchema,
   recurrenceSeriesSchema,
@@ -40,23 +38,87 @@ async function signIn(page: Page, baseURL: string, locale: "vi" | "en") {
 }
 
 for (const locale of ["vi", "en"] as const) {
-  const t = { ...baseline[locale], ...copy[locale] };
+  const t = catalogs[locale];
+  test(`${locale} keeps weekly and monthly choices in one draft and creates only the selected series`, async ({
+    page,
+    baseURL,
+  }) => {
+    await signIn(page, baseURL!, locale);
+    await page.goto("/app/inbox?priority=urgent");
+    const writes: string[] = [];
+    page.on("request", (request) => {
+      const path = new URL(request.url()).pathname;
+      if (
+        request.method() === "POST" &&
+        ["/api/v1/tasks", "/api/v1/recurrence-series"].includes(path)
+      )
+        writes.push(path);
+    });
+    await page
+      .getByRole("button", { name: t["task.create"], exact: true })
+      .click();
+    const editor = page.getByRole("dialog", { name: t["task.create"] });
+    const repeat = editor.getByLabel(t["repeat.label"], { exact: true });
+    await editor
+      .getByLabel(t["task.title"], { exact: true })
+      .fill("Filtered schedule");
+    await editor.getByLabel(t["task.status"]).selectOption("in_progress");
+    await editor.getByLabel(t["task.dueDate"]).fill("2099-01-05");
+    await repeat.selectOption("weekly");
+    const monday = editor.getByRole("checkbox", { name: t["weekday.monday"] });
+    await monday.check();
+    await editor.getByLabel(t["repeat.interval"]).selectOption("2");
+    await repeat.selectOption("monthly");
+    await editor.getByRole("checkbox", { name: "5", exact: true }).check();
+    await repeat.selectOption("none");
+    await expect(editor.getByLabel(t["task.status"])).toHaveValue(
+      "in_progress",
+    );
+    await repeat.selectOption("weekly");
+    await expect(monday).toBeChecked();
+    await expect(editor.getByLabel(t["repeat.interval"])).toHaveValue("2");
+    await expect(editor.getByLabel(t["task.status"])).toBeHidden();
+    await expect(editor.locator("time").first()).toHaveAttribute(
+      "datetime",
+      "2099-01-05",
+    );
+    expect(writes).toEqual([]);
+    await editor
+      .getByRole("button", { name: t["task.create"], exact: true })
+      .click();
+    await expect(editor).toBeHidden();
+    expect(writes).toEqual(["/api/v1/recurrence-series"]);
+    const open = page.getByRole("link", { name: t["task.openCreated"] });
+    await expect(open).toBeVisible();
+    const collection = await (await page.request.get("/api/v1/tasks")).json();
+    expect(collection.items).toHaveLength(1);
+    expect(collection.items[0]).toMatchObject({
+      title: "Filtered schedule",
+      due_date: "2099-01-05",
+      due_time: null,
+      status: "todo",
+    });
+    await open.click();
+    await expect(
+      page.getByRole("dialog", { name: t["task.editOccurrence"] }),
+    ).toBeVisible();
+  });
   test(`${locale} protects monthly drafts on Escape and Cancel for new and existing series`, async ({
     page,
     baseURL,
   }) => {
     await signIn(page, baseURL!, locale);
     await page.goto("/app/inbox");
-    const add = page.getByRole("button", { name: t["repeat.createSeries"] });
+    const add = page.getByRole("button", { name: t["task.create"] });
     const creation = page.getByRole("dialog", {
-      name: t["repeat.createSeries"],
+      name: t["task.create"],
     });
     const discard = page.getByRole("dialog", { name: t["task.discardTitle"] });
     const keep = discard.getByRole("button", {
-      name: draftCopy[locale]["task.keepEditing"],
+      name: t["task.keepEditing"],
     });
     const confirmDiscard = discard.getByRole("button", {
-      name: draftCopy[locale]["task.discardDraft"],
+      name: t["task.discardDraft"],
     });
 
     await add.click();
@@ -66,7 +128,9 @@ for (const locale of ["vi", "en"] as const) {
     const title = creation.getByLabel(t["task.title"], { exact: true });
     const day = creation.getByRole("checkbox", { name: "15", exact: true });
     await title.fill("Monthly review");
-    await creation.getByLabel(t["repeat.frequency"]).selectOption("monthly");
+    await creation
+      .getByLabel(t["repeat.label"], { exact: true })
+      .selectOption("monthly");
     await day.check();
     await page.keyboard.press("Escape");
     await expect(discard).toBeVisible();
@@ -83,7 +147,9 @@ for (const locale of ["vi", "en"] as const) {
     await add.click();
     await expect(title).toHaveValue("");
     await title.fill("Monthly review");
-    await creation.getByLabel(t["repeat.frequency"]).selectOption("monthly");
+    await creation
+      .getByLabel(t["repeat.label"], { exact: true })
+      .selectOption("monthly");
     await day.check();
     await creation.getByLabel(t["repeat.startDate"]).fill("2099-01-15");
     await creation.getByLabel(t["task.dueTime"]).fill("09:30");
@@ -99,7 +165,9 @@ for (const locale of ["vi", "en"] as const) {
     await expect(discard).toHaveCount(0);
     await expect(reminder).toBeChecked();
     await expect(child).toHaveValue("Collect notes");
-    await creation.getByRole("button", { name: t["common.save"] }).click();
+    await creation
+      .getByRole("button", { name: t["task.create"], exact: true })
+      .click();
     const row = page.getByRole("link", { name: /^Monthly review / });
     await row.click();
     const occurrence = page.getByRole("dialog", {
@@ -137,18 +205,21 @@ for (const locale of ["vi", "en"] as const) {
     const csrf = await signIn(page, baseURL!, locale);
 
     await page.goto("/app/inbox");
-    await page.getByRole("button", { name: t["repeat.createSeries"] }).click();
+    await page.getByRole("button", { name: t["task.create"] }).click();
     const creation = page.getByRole("dialog", {
-      name: t["repeat.createSeries"],
+      name: t["task.create"],
     });
     await expect(creation).toBeVisible();
     await creation
       .getByLabel(t["task.title"], { exact: true })
       .fill("Weekly design review");
+    await creation
+      .getByLabel(t["repeat.label"], { exact: true })
+      .selectOption("weekly");
     await creation.getByLabel(t["repeat.startDate"]).fill("2099-01-05");
     await creation.getByLabel(t["repeat.timezone"]).fill("UTC");
     await creation
-      .getByLabel(t["repeat.label"], { exact: true })
+      .getByLabel(t["repeat.interval"], { exact: true })
       .selectOption("2");
     await creation
       .getByRole("checkbox", { name: t["weekday.wednesday"] })
@@ -170,8 +241,10 @@ for (const locale of ["vi", "en"] as const) {
       await expect(preview.nth(index)).toHaveAttribute("datetime", date);
     await creation.getByRole("button", { name: t["task.addSubtask"] }).click();
     await creation.getByLabel(t["task.subtaskTitle"]).fill("Read draft");
-    await creation.getByRole("button", { name: t["common.save"] }).click();
-    await expect(page.getByText(t["repeat.seriesCreated"])).toBeVisible();
+    await creation
+      .getByRole("button", { name: t["task.create"], exact: true })
+      .click();
+    await expect(creation).toBeHidden();
 
     const row = page.getByRole("link", { name: /^Weekly design review / });
     const taskUrl = await row.getAttribute("href");
@@ -272,13 +345,15 @@ for (const locale of ["vi", "en"] as const) {
   }) => {
     const csrf = await signIn(page, baseURL!, locale);
     await page.goto("/app/inbox");
-    await page.getByRole("button", { name: t["repeat.createSeries"] }).click();
+    await page.getByRole("button", { name: t["task.create"] }).click();
     const creation = page.getByRole("dialog", {
-      name: t["repeat.createSeries"],
+      name: t["task.create"],
     });
     const title = creation.getByLabel(t["task.title"], { exact: true });
     await title.fill("Month-end close");
-    await creation.getByLabel(t["repeat.frequency"]).selectOption("monthly");
+    await creation
+      .getByLabel(t["repeat.label"], { exact: true })
+      .selectOption("monthly");
     await creation.getByLabel(t["repeat.startDate"]).fill("2099-02-28");
     for (const day of ["29", "30", "31"])
       await creation.getByRole("checkbox", { name: day, exact: true }).check();
@@ -302,7 +377,10 @@ for (const locale of ["vi", "en"] as const) {
     const confirm = policy.getByRole("button", { name: t["common.confirm"] });
     const skip = policy.getByRole("radio", { name: t["repeat.skipMonth"] });
     const useLast = policy.getByRole("radio", { name: t["repeat.useLastDay"] });
-    const save = creation.getByRole("button", { name: t["common.save"] });
+    const save = creation.getByRole("button", {
+      name: t["task.create"],
+      exact: true,
+    });
     await save.click();
     await expect(policy).toBeVisible();
     await expect(confirm).toBeDisabled();
@@ -315,7 +393,10 @@ for (const locale of ["vi", "en"] as const) {
     await expect(creation.getByLabel(t["repeat.startDate"])).toHaveValue(
       "2099-02-28",
     );
-    await expect(page.getByText(t["repeat.seriesCreated"])).toHaveCount(0);
+    await expect(creation).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /^Month-end close / }),
+    ).toHaveCount(0);
 
     await save.click();
     await skip.check();
@@ -340,7 +421,7 @@ for (const locale of ["vi", "en"] as const) {
     for (const [index, date] of dates.entries())
       await expect(preview.nth(index)).toHaveAttribute("datetime", date);
     await save.click();
-    await expect(page.getByText(t["repeat.seriesCreated"])).toBeVisible();
+    await expect(creation).toBeHidden();
 
     const row = page.getByRole("link", { name: /^Month-end close / });
     const taskUrl = (await row.getAttribute("href"))!.replace(

@@ -98,9 +98,20 @@ for (const locale of ["vi", "en"] as const) {
     const future = today.add({ days: 2 }).toString();
 
     await page.goto("/app/inbox");
-    await expect(quick).toBeVisible();
+    const launcher = main.locator(".workspace-quick-launcher");
+    await expect(launcher).toHaveAccessibleName(
+      formatMessage(t, locale, "task.quickAddTo", { list: t["nav.inbox"] }),
+    );
+    await expect(quick).toBeHidden();
+    await expect(
+      main.getByRole("button", { name: t["repeat.createSeries"] }),
+    ).toHaveCount(0);
     await create.click();
     await expect(editor).toBeVisible();
+    await expect(titleField).toBeFocused();
+    await expect(
+      editor.getByLabel(t["repeat.label"], { exact: true }),
+    ).toHaveValue("none");
     const inboxId = await listField.inputValue();
     await expect(listField.locator("option:checked")).toHaveText(
       t["nav.inbox"],
@@ -115,8 +126,15 @@ for (const locale of ["vi", "en"] as const) {
     await page.goto(`${listPath}?sort=created_at&order=asc`);
     await expect(main.getByText(t["empty.list"])).toBeVisible();
     const quickTitles = ["Charlie", "Alpha", "Bravo"];
-    await expect(quick).toBeEditable();
-    await quick.focus();
+    await launcher.focus();
+    await launcher.press("Enter");
+    await expect(quick).toBeFocused();
+    await quick.fill("Unfinished title");
+    await quick.press("Escape");
+    await expect(launcher).toBeFocused();
+    await launcher.press("Enter");
+    await expect(quick).toHaveValue("Unfinished title");
+    await quick.fill("");
     for (const title of quickTitles) {
       await page.keyboard.type(title);
       await page.keyboard.press("Enter");
@@ -177,6 +195,8 @@ for (const locale of ["vi", "en"] as const) {
     );
 
     await page.goto(`${listPath}?priority=urgent`);
+    if (isMobile) await launcher.tap();
+    else await launcher.click();
     await quick.fill("Hidden quick task");
     await quick.press("Enter");
     await expect(rows).toHaveCount(0);
@@ -192,7 +212,7 @@ for (const locale of ["vi", "en"] as const) {
     ).toHaveValue("medium");
 
     await page.goto("/app/today");
-    await expect(quick).toHaveCount(0);
+    await expect(launcher).toHaveCount(0);
     await create.click();
     await expect(listField).toHaveValue(inboxId);
     await expect(dueDate).toHaveValue(today.toString());
@@ -207,7 +227,7 @@ for (const locale of ["vi", "en"] as const) {
     ).toBeVisible();
 
     await page.goto(`/app/upcoming?list_id=${list.id}`);
-    await expect(quick).toHaveCount(0);
+    await expect(launcher).toHaveCount(0);
     await create.click();
     await expect(listField).toHaveValue(inboxId);
     await expect(dueDate).toHaveValue("");
@@ -232,7 +252,7 @@ for (const locale of ["vi", "en"] as const) {
 
     await page.goto("/app/completed");
     await expect(create).toHaveCount(0);
-    await expect(quick).toHaveCount(0);
+    await expect(launcher).toHaveCount(0);
   });
 
   test(`${locale} plans across lists, completes and reopens, and guards stale task links`, async ({
@@ -562,6 +582,7 @@ for (const locale of ["vi", "en"] as const) {
     await main.getByRole("button", { name: t["common.loadMore"] }).click();
     await expect(rows).toHaveCount(55);
     const quick = main.getByLabel(t["task.title"], { exact: true });
+    await main.locator(".workspace-quick-launcher").click();
     await quick.fill("Added to a paginated list");
     await quick.press("Enter");
     await expect(rows.first()).toContainText("Added to a paginated list");

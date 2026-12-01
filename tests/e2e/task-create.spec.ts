@@ -246,14 +246,27 @@ test("session expiry restores only the same owner's creation drafts", async ({
   }
   const reminder = panel.getByLabel(t["reminder.before15m"]);
   await reminder.check();
+  const repeat = panel.getByLabel(t["repeat.label"], { exact: true });
+  await repeat.selectOption("monthly");
+  const day = panel.getByRole("checkbox", { name: "3", exact: true });
+  await day.check();
+  await panel.getByRole("button", { name: t["task.addSubtask"] }).click();
+  const subtask = panel.getByLabel(t["task.subtaskTitle"]);
+  await subtask.fill("Recovered template item");
   await page.context().clearCookies();
   await submit.click();
   await login(credentials);
+  await expect(repeat).toHaveValue("monthly");
+  await expect(day).toBeChecked();
+  await expect(subtask).toHaveValue("Recovered template item");
+  await expect(reminder).toBeChecked();
+  await repeat.selectOption("none");
   for (const [label, value] of fields)
     await expect(panel.getByLabel(label, { exact: true })).toHaveValue(value);
   await expect(reminder).toBeChecked();
   await submit.click();
   await expect(panel).toBeHidden();
+  await page.locator(".workspace-quick-launcher").click();
   await quick.fill("Recovered quick task");
   await page.context().clearCookies();
   await quick.press("Enter");
@@ -269,6 +282,8 @@ test("session expiry restores only the same owner's creation drafts", async ({
   await page.context().clearCookies();
   await quick.press("Enter");
   await login(other.credentials);
+  await expect(quick).toBeHidden();
+  await page.locator(".workspace-quick-launcher").click();
   await expect(quick).toBeEditable();
   await expect(quick).toHaveValue("");
   await expect(panel).toBeHidden();
@@ -318,6 +333,7 @@ test("creation feedback stays in view on a full results page", async ({
   await page.keyboard.press("Tab");
   await expect(open).toBeFocused();
   const quick = page.locator(".workspace-quick-task input");
+  await page.locator(".workspace-quick-launcher").click();
   await quick.fill("Quick confirmation");
   await quick.press("Enter");
   await expect(quick).toBeFocused();

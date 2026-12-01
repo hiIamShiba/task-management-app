@@ -1,12 +1,22 @@
 {
   "en": {
     "task.create": "Create task",
+    "task.quickAddTo": "Add task to {list}",
+    "task.quickSave": "Save task",
+    "repeat.none": "Does not repeat",
+    "repeat.interval": "Repeat interval",
+    "repeat.invalidTimezone": "Enter a valid timezone, such as Asia/Ho_Chi_Minh.",
     "task.keepEditing": "Keep editing",
     "task.discardDraft": "Discard draft",
     "task.upcomingDateHint": "Choose a future due date to show an active task in Upcoming."
   },
   "vi": {
     "task.create": "Tạo công việc",
+    "task.quickAddTo": "Thêm công việc vào {list}",
+    "task.quickSave": "Lưu công việc",
+    "repeat.none": "Không lặp lại",
+    "repeat.interval": "Khoảng lặp",
+    "repeat.invalidTimezone": "Nhập múi giờ hợp lệ, ví dụ Asia/Ho_Chi_Minh.",
     "task.keepEditing": "Tiếp tục chỉnh sửa",
     "task.discardDraft": "Bỏ bản nháp",
     "task.upcomingDateHint": "Chọn ngày đến hạn trong tương lai để công việc chưa hoàn thành xuất hiện trong mục Sắp tới."

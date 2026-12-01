@@ -6,10 +6,42 @@ import {
   reminderOffsetsSchema,
   statusSchema,
 } from "@/contracts/resources";
+import { missingDayPolicies } from "@/recurrence/monthly";
 import type { TaskDraft } from "./task-fields";
 
+const repeatDraft = z.object({
+  selection: z.enum(["none", "weekly", "monthly"]),
+  timezone: z.string(),
+  weekly: z.object({
+    frequency: z.literal("weekly"),
+    interval_weeks: z.int().min(1).max(3),
+    weekdays: z.array(z.int().min(1).max(7)).max(7),
+  }),
+  monthly: z.object({
+    frequency: z.literal("monthly"),
+    month_days: z.array(z.int().min(1).max(31)).max(31),
+    missing_day_policy: z.enum(missingDayPolicies).optional(),
+  }),
+  subtasks: z
+    .array(
+      z.object({
+        key: z.int().nonnegative(),
+        item: z.object({
+          title: z.string(),
+          description: z.string().nullable().optional(),
+          priority: prioritySchema.optional(),
+          parent_index: z.int().nonnegative().nullable().optional(),
+        }),
+      }),
+    )
+    .max(100),
+});
+
+export type RepeatDraft = z.infer<typeof repeatDraft>;
+export type FullTaskDraft = TaskDraft & { repeat?: RepeatDraft };
+
 export type CreationDraft =
-  { mode: "full"; draft: TaskDraft } | { mode: "quick"; title: string };
+  { mode: "full"; draft: FullTaskDraft } | { mode: "quick"; title: string };
 
 const key = "workspace.creationDraft.v1";
 const savedDraft = z.object({
@@ -28,6 +60,7 @@ const savedDraft = z.object({
         due_date: z.string(),
         due_time: z.string(),
         reminders: reminderOffsetsSchema,
+        repeat: repeatDraft.optional(),
       }),
     }),
   ]),

@@ -19,6 +19,7 @@ import {
   type PlanningView,
   type TaskFilters,
 } from "@/contracts/resources";
+import { formatCalendarDate } from "@/messages/format";
 import { useLanguage } from "@/messages/provider";
 import { statusKeys, taskQueryParams } from "./task-copy";
 
@@ -47,7 +48,7 @@ export function TaskFilterForm({
   onApply: (filters: TaskFilters) => void;
   onClear: () => void;
 }) {
-  const { t } = useLanguage();
+  const { locale, t } = useLanguage();
   const hydrated = useHydrated();
   const key = taskQueryParams(filters).toString();
   const [form, setForm] = useState({ key, filters });
@@ -74,6 +75,19 @@ export function TaskFilterForm({
     closePopover();
   });
 
+  const onEscape = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    const active = document.activeElement;
+    const shouldReturnFocus =
+      !active ||
+      active === document.body ||
+      Boolean(containerRef.current?.contains(active));
+    closePopover();
+    if (shouldReturnFocus) triggerRef.current?.focus();
+  });
+
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
@@ -85,8 +99,15 @@ export function TaskFilterForm({
         onOutsidePointerDown();
       }
     }
+    function onKeyDown(event: KeyboardEvent) {
+      onEscape(event);
+    }
     document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
   }, [open]);
 
   const defaultStatus = !showSort
@@ -101,6 +122,10 @@ export function TaskFilterForm({
   const defaultOrder = defaultSort === "due_date" ? "asc" : "desc";
 
   const activeSummary: string[] = [];
+  const appliedSearch = filters.search?.trim();
+  if (appliedSearch) {
+    activeSummary.push(`${t("search.label")}: ${appliedSearch}`);
+  }
   const appliedStatus = filters.status ?? defaultStatus;
   if (view !== "completed" && appliedStatus !== defaultStatus) {
     const statusLabel =
@@ -125,15 +150,20 @@ export function TaskFilterForm({
     }
   }
   if (filters.date_from && filters.date_to) {
+    const formattedFrom = formatCalendarDate(locale, filters.date_from);
     activeSummary.push(
       filters.date_from === filters.date_to
-        ? filters.date_from
-        : `${filters.date_from} – ${filters.date_to}`,
+        ? formattedFrom
+        : `${formattedFrom} – ${formatCalendarDate(locale, filters.date_to)}`,
     );
   } else if (filters.date_from) {
-    activeSummary.push(`${t("search.dateFrom")}: ${filters.date_from}`);
+    activeSummary.push(
+      `${t("search.dateFrom")}: ${formatCalendarDate(locale, filters.date_from)}`,
+    );
   } else if (filters.date_to) {
-    activeSummary.push(`${t("search.dateTo")}: ${filters.date_to}`);
+    activeSummary.push(
+      `${t("search.dateTo")}: ${formatCalendarDate(locale, filters.date_to)}`,
+    );
   }
   const appliedSort = filters.sort ?? defaultSort;
   const appliedOrder = filters.order ?? defaultOrder;
@@ -184,13 +214,6 @@ export function TaskFilterForm({
       inert={!hydrated || undefined}
       aria-busy={!hydrated || pending || undefined}
       aria-disabled={!hydrated || undefined}
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && open) {
-          event.preventDefault();
-          closePopover();
-          triggerRef.current?.focus();
-        }
-      }}
     >
       <div className="workspace-filter-bar">
         <button
@@ -199,7 +222,6 @@ export function TaskFilterForm({
           className="button workspace-filter-trigger"
           aria-expanded={open}
           aria-controls={panelId}
-          aria-haspopup="true"
           disabled={!hydrated}
           onClick={() => {
             if (open) closePopover();

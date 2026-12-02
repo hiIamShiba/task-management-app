@@ -474,9 +474,20 @@ for (const locale of ["vi", "en"] as const) {
     const main = page.getByRole("main");
     const filterTrigger = main.locator(".workspace-filter-trigger");
     await expect(filterTrigger).toContainText(t["filter.none"]);
+    await expect(filterTrigger).not.toHaveAttribute("aria-haspopup");
     const form = main.locator(".workspace-filter-panel");
     await filterTrigger.click();
     await expect(filterTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(form).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await expect(filterTrigger).toBeFocused();
+    await filterTrigger.click();
+    await expect(form).toBeVisible();
+    await main.getByRole("button", { name: t["task.create"] }).focus();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await filterTrigger.click();
     await expect(form).toBeVisible();
     const listFilter = form.getByLabel(t["task.list"], { exact: true });
     const status = form.getByLabel(t["task.status"], { exact: true });
@@ -570,6 +581,16 @@ for (const locale of ["vi", "en"] as const) {
       main.getByText(t["search.results"].replace("{count}", "56")),
     ).toBeVisible();
     await expect(page).toHaveURL("/app/today");
+
+    await page.goto("/app/today?search=FIND%20THIS%20100%25_");
+    await expect(filterTrigger).not.toContainText(t["filter.none"]);
+    await expect(filterTrigger).toContainText(
+      `${t["search.label"]}: FIND THIS 100%_`,
+    );
+    await expect(main.locator(".workspace-filter-clear")).toBeVisible();
+    await main.locator(".workspace-filter-clear").click();
+    await expect(page).toHaveURL("/app/today");
+    await expect(filterTrigger).toContainText(t["filter.none"]);
 
     await page.goto(`/app/lists/${list.id}`);
     await expect(rows).toHaveCount(50);

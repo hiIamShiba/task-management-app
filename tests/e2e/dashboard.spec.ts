@@ -3,6 +3,7 @@ import { expect, test } from "../support/browser-test";
 import { Temporal } from "temporal-polyfill";
 import baseline from "../../docs/pre-development/bilingual-content.json" with { type: "json" };
 import account from "../../src/messages/auth.json" with { type: "json" };
+import { formatCalendarDate } from "../../src/messages/format";
 import resources from "../../src/messages/tasks.json" with { type: "json" };
 
 const timezone = "Asia/Ho_Chi_Minh";
@@ -132,6 +133,7 @@ for (const locale of ["vi", "en"] as const) {
 
     const filterTrigger = main.locator(".workspace-filter-trigger");
     await expect(filterTrigger).toContainText(t["filter.none"]);
+    await expect(filterTrigger).not.toHaveAttribute("aria-haspopup");
     await filterTrigger.click();
     const filterForm = main.locator(".workspace-filter-panel");
     await expect(filterForm).toBeVisible();
@@ -161,6 +163,10 @@ for (const locale of ["vi", "en"] as const) {
     await expect(page).toHaveURL(`/app/dashboard?${applied}`);
     await expect(filterTrigger).not.toContainText(t["filter.none"]);
     await expect(filterTrigger).toContainText(listName);
+    await expect(filterTrigger).toContainText(
+      formatCalendarDate(locale, yesterday),
+    );
+    await expect(filterTrigger).not.toContainText(yesterday);
     await page.reload();
     await filterTrigger.click();
     await expect(

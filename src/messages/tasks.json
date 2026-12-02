@@ -55,7 +55,8 @@
     "search.apply": "Apply filters",
     "search.clear": "Clear filters",
     "search.invalidDates": "Enter an end date on or after the start date.",
-    "search.invalidFilters": "Some filters are invalid. Update or clear the filters to see results."
+    "search.invalidFilters": "Some filters are invalid. Update or clear the filters to see results.",
+    "filter.none": "No filter"
   },
   "vi": {
     "notifications.disablePush": "Tắt thông báo trên thiết bị này",
@@ -113,6 +114,7 @@
     "search.apply": "Áp dụng bộ lọc",
     "search.clear": "Xóa bộ lọc",
     "search.invalidDates": "Ngày kết thúc phải từ ngày bắt đầu trở đi.",
-    "search.invalidFilters": "Một số bộ lọc không hợp lệ. Hãy sửa hoặc xóa bộ lọc để xem kết quả."
+    "search.invalidFilters": "Một số bộ lọc không hợp lệ. Hãy sửa hoặc xóa bộ lọc để xem kết quả.",
+    "filter.none": "Không có bộ lọc"
   }
 }

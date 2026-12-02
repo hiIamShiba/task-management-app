@@ -10,6 +10,20 @@ import {
 } from "react";
 import { useLanguage } from "@/messages/provider";
 
+function isBackdropPoint(
+  dialog: HTMLDialogElement,
+  clientX: number,
+  clientY: number,
+) {
+  const rect = dialog.getBoundingClientRect();
+  return (
+    clientX < rect.left ||
+    clientX > rect.right ||
+    clientY < rect.top ||
+    clientY > rect.bottom
+  );
+}
+
 export function Modal({
   id,
   open,
@@ -33,6 +47,7 @@ export function Modal({
 }) {
   const headingId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const pointerDownOnBackdrop = useRef(false);
   const notifyOpen = useEffectEvent(() => onOpen?.());
 
   useEffect(() => {
@@ -61,6 +76,19 @@ export function Modal({
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onDismiss();
+      }}
+      onPointerDown={(event) => {
+        pointerDownOnBackdrop.current =
+          event.target === event.currentTarget &&
+          isBackdropPoint(event.currentTarget, event.clientX, event.clientY);
+      }}
+      onClick={(event) => {
+        const startedOnBackdrop = pointerDownOnBackdrop.current;
+        pointerDownOnBackdrop.current = false;
+        if (!startedOnBackdrop || busy || event.target !== event.currentTarget)
+          return;
+        if (isBackdropPoint(event.currentTarget, event.clientX, event.clientY))
+          onDismiss();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Tab" || event.defaultPrevented) return;

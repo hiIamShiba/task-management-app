@@ -382,3 +382,54 @@ test("create and edit enforce the same Unicode description boundary", async ({
     expect(tasks.items[0].description).toBe(valid);
   }
 });
+
+test("clicking outside the Create Task menu exits cleanly or prompts to discard edits", async ({
+  page,
+  baseURL,
+  isMobile,
+}) => {
+  test.skip(isMobile, "Desktop backdrop is exposed beside the editor sheet");
+  await setupCreator(page, baseURL!, "en");
+  const t = catalogs.en;
+  await page.goto("/app/inbox");
+
+  const trigger = page.getByRole("button", {
+    name: t["task.create"],
+    exact: true,
+  });
+  const panel = page.getByRole("dialog", { name: t["task.create"] });
+
+  await trigger.click();
+  await expect(panel).toBeVisible();
+  const box = await panel.boundingBox();
+  expect(box).not.toBeNull();
+  const backdropX = Math.max(8, box!.x - 24);
+  const backdropY = box!.y + 40;
+
+  await page.mouse.click(backdropX, backdropY);
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  await trigger.click();
+  const title = panel.getByLabel(t["task.title"], { exact: true });
+  await title.fill("Draft task");
+  const titleBox = await title.boundingBox();
+  expect(titleBox).not.toBeNull();
+
+  await page.mouse.move(titleBox!.x + 12, titleBox!.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(backdropX, backdropY);
+  await page.mouse.up();
+  await expect(panel).toBeVisible();
+
+  await page.mouse.click(backdropX, backdropY);
+  const discardDialog = page.getByRole("dialog", {
+    name: t["task.discardTitle"],
+  });
+  await expect(discardDialog).toBeVisible();
+  await discardDialog
+    .getByRole("button", { name: t["task.discardDraft"] })
+    .click();
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+});

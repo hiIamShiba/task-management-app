@@ -1,6 +1,13 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Field } from "@/components/shell/feedback";
 import { useHydrated } from "@/components/shell/use-hydrated";
 import {
@@ -26,6 +33,7 @@ export function TaskFilterForm({
   lists,
   view,
   showSort = true,
+  invalidFilters = false,
   pending,
   onApply,
   onClear,
@@ -34,6 +42,7 @@ export function TaskFilterForm({
   lists?: CountedList[];
   view?: PlanningView;
   showSort?: boolean;
+  invalidFilters?: boolean;
   pending: boolean;
   onApply: (filters: TaskFilters) => void;
   onClear: () => void;
@@ -42,25 +51,105 @@ export function TaskFilterForm({
   const hydrated = useHydrated();
   const key = taskQueryParams(filters).toString();
   const [form, setForm] = useState({ key, filters });
-  const [searchOpen, setSearchOpen] = useState(Boolean(filters.search));
-  const [filtersOpen, setFiltersOpen] = useState(
-    Boolean(
-      (!showSort && filters.status && filters.status !== "all") ||
-      filters.priority ||
-      filters.list_id ||
-      filters.date_from ||
-      filters.date_to,
-    ),
-  );
+  const [open, setOpen] = useState(false);
   const [invalid, setInvalid] = useState(false);
-  const searchId = useId();
-  const filtersId = useId();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
+
   if (form.key !== key) {
     setForm({ key, filters });
     setInvalid(false);
   }
   const draft = form.filters;
   const onlyActive = view === "today" || view === "upcoming";
+
+  function closePopover() {
+    setForm({ key, filters });
+    setInvalid(false);
+    setOpen(false);
+  }
+
+  const onOutsidePointerDown = useEffectEvent(() => {
+    closePopover();
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (
+        containerRef.current &&
+        event.target instanceof Node &&
+        !containerRef.current.contains(event.target)
+      ) {
+        onOutsidePointerDown();
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
+
+  const defaultStatus = !showSort
+    ? "all"
+    : view === "completed"
+      ? "completed"
+      : "active";
+  const defaultSort =
+    view === "today" || view === "upcoming" || view === "overdue"
+      ? "due_date"
+      : "created_at";
+  const defaultOrder = defaultSort === "due_date" ? "asc" : "desc";
+
+  const activeSummary: string[] = [];
+  const appliedStatus = filters.status ?? defaultStatus;
+  if (view !== "completed" && appliedStatus !== defaultStatus) {
+    const statusLabel =
+      appliedStatus === "all"
+        ? t("search.anyStatus")
+        : appliedStatus === "active"
+          ? t("task.active")
+          : t(statusKeys[appliedStatus]);
+    activeSummary.push(`${t("task.status")}: ${statusLabel}`);
+  }
+  if (filters.priority) {
+    activeSummary.push(
+      `${t("task.priority")}: ${t(`priority.${filters.priority}`)}`,
+    );
+  }
+  if (lists && filters.list_id) {
+    const selectedList = lists.find((list) => list.id === filters.list_id);
+    if (selectedList) {
+      activeSummary.push(
+        `${t("task.list")}: ${selectedList.is_system ? t("nav.inbox") : selectedList.name}`,
+      );
+    }
+  }
+  if (filters.date_from && filters.date_to) {
+    activeSummary.push(
+      filters.date_from === filters.date_to
+        ? filters.date_from
+        : `${filters.date_from} – ${filters.date_to}`,
+    );
+  } else if (filters.date_from) {
+    activeSummary.push(`${t("search.dateFrom")}: ${filters.date_from}`);
+  } else if (filters.date_to) {
+    activeSummary.push(`${t("search.dateTo")}: ${filters.date_to}`);
+  }
+  const appliedSort = filters.sort ?? defaultSort;
+  const appliedOrder = filters.order ?? defaultOrder;
+  if (
+    showSort &&
+    (appliedSort !== defaultSort || appliedOrder !== defaultOrder)
+  ) {
+    const orderLabel = t(
+      appliedOrder === "asc" ? "search.ascending" : "search.descending",
+    );
+    activeSummary.push(
+      `${t("search.sort")}: ${t(sortKeys[appliedSort])} (${orderLabel})`,
+    );
+  }
+  const hasActive = activeSummary.length > 0;
+  const summaryText = hasActive ? activeSummary.join(" · ") : t("filter.none");
 
   function change(patch: TaskFilters) {
     setForm({ key, filters: { ...draft, ...patch } });
@@ -71,242 +160,248 @@ export function TaskFilterForm({
     event.preventDefault();
     const next = taskFiltersSchema.safeParse({
       ...draft,
-      search: draft.search?.trim() || undefined,
+      search: undefined,
     });
     if (!next.success) {
       setInvalid(true);
-      setFiltersOpen(true);
       return;
     }
+    setOpen(false);
     onApply(next.data);
   }
 
+  function clearAll() {
+    setForm({ key, filters });
+    setInvalid(false);
+    setOpen(false);
+    onClear();
+  }
+
   return (
-    <form
-      className="workspace-discovery"
-      role="search"
-      aria-label={t("search.label")}
-      onSubmit={submit}
+    <div
+      ref={containerRef}
+      className="workspace-filter"
       inert={!hydrated || undefined}
       aria-busy={!hydrated || pending || undefined}
       aria-disabled={!hydrated || undefined}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          event.preventDefault();
+          closePopover();
+          triggerRef.current?.focus();
+        }
+      }}
     >
-      <div className="workspace-discovery-main">
+      <div className="workspace-filter-bar">
         <button
+          ref={triggerRef}
           type="button"
-          className="button workspace-discovery-toggle"
-          aria-expanded={searchOpen}
-          aria-controls={searchId}
-          onClick={() => setSearchOpen(!searchOpen)}
+          className="button workspace-filter-trigger"
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-haspopup="true"
+          disabled={!hydrated}
+          onClick={() => {
+            if (open) closePopover();
+            else setOpen(true);
+          }}
         >
-          {t("search.label")}
+          <span className="workspace-filter-label">{t("search.filters")}</span>
+          <span
+            className="workspace-filter-value"
+            data-active={hasActive || undefined}
+          >
+            {summaryText}
+          </span>
         </button>
-        <div
-          id={searchId}
-          className="workspace-discovery-search"
-          data-expanded={searchOpen}
-        >
-          <Field label={t("search.label")}>
-            {(props) => (
-              <input
-                {...props}
-                type="search"
-                maxLength={200}
-                value={draft.search ?? ""}
-                onChange={(event) =>
-                  change({ search: event.currentTarget.value })
-                }
-              />
-            )}
-          </Field>
-        </div>
-        {showSort && (
-          <div className="workspace-discovery-sort">
-            <Field label={t("search.sort")}>
+        {(hasActive || invalidFilters) && (
+          <button
+            type="button"
+            className="button workspace-filter-clear"
+            disabled={!hydrated || pending}
+            onClick={clearAll}
+          >
+            {t("search.clear")}
+          </button>
+        )}
+      </div>
+      <form
+        id={panelId}
+        className="workspace-filter-panel"
+        aria-label={t("search.filters")}
+        hidden={!open}
+        onSubmit={submit}
+      >
+        <div className="workspace-filter-fields">
+          {view !== "completed" && (
+            <Field label={t("task.status")}>
               {(props) => (
                 <select
                   {...props}
-                  value={draft.sort}
-                  onChange={(event) => {
-                    const sort = taskSortSchema.parse(
-                      event.currentTarget.value,
-                    );
+                  value={draft.status}
+                  onChange={(event) =>
                     change({
-                      sort,
-                      order: sort === "due_date" ? "asc" : "desc",
-                    });
-                  }}
+                      status: taskCollectionStatusSchema.parse(
+                        event.currentTarget.value,
+                      ),
+                    })
+                  }
                 >
-                  {taskSortSchema.options.map((sort) => (
-                    <option key={sort} value={sort}>
-                      {t(sortKeys[sort])}
+                  {!onlyActive && (
+                    <option value="all">{t("search.anyStatus")}</option>
+                  )}
+                  <option value="active">{t("task.active")}</option>
+                  {(
+                    [
+                      "todo",
+                      "in_progress",
+                      ...(onlyActive ? [] : ["completed" as const]),
+                    ] as const
+                  ).map((status) => (
+                    <option key={status} value={status}>
+                      {t(statusKeys[status])}
                     </option>
                   ))}
                 </select>
               )}
             </Field>
-            <Field label={t("search.order")}>
-              {(props) => (
-                <select
-                  {...props}
-                  value={draft.order}
-                  onChange={(event) =>
-                    change({
-                      order:
-                        event.currentTarget.value === "asc" ? "asc" : "desc",
-                    })
-                  }
-                >
-                  <option value="asc">{t("search.ascending")}</option>
-                  <option value="desc">{t("search.descending")}</option>
-                </select>
-              )}
-            </Field>
-          </div>
-        )}
-      </div>
-      <button
-        type="button"
-        className="button workspace-discovery-toggle"
-        aria-expanded={filtersOpen}
-        aria-controls={filtersId}
-        onClick={() => setFiltersOpen(!filtersOpen)}
-      >
-        {t("search.filters")}
-      </button>
-      <div
-        id={filtersId}
-        className="workspace-discovery-filters"
-        data-expanded={filtersOpen}
-      >
-        {view !== "completed" && (
-          <Field label={t("task.status")}>
+          )}
+          <Field label={t("task.priority")}>
             {(props) => (
               <select
                 {...props}
-                value={draft.status}
+                value={draft.priority ?? ""}
                 onChange={(event) =>
                   change({
-                    status: taskCollectionStatusSchema.parse(
-                      event.currentTarget.value,
-                    ),
+                    priority: event.currentTarget.value
+                      ? prioritySchema.parse(event.currentTarget.value)
+                      : undefined,
                   })
                 }
               >
-                {!onlyActive && (
-                  <option value="all">{t("search.anyStatus")}</option>
-                )}
-                <option value="active">{t("task.active")}</option>
-                {(
-                  [
-                    "todo",
-                    "in_progress",
-                    ...(onlyActive ? [] : ["completed" as const]),
-                  ] as const
-                ).map((status) => (
-                  <option key={status} value={status}>
-                    {t(statusKeys[status])}
+                <option value="">{t("search.anyPriority")}</option>
+                {prioritySchema.options.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {t(`priority.${priority}`)}
                   </option>
                 ))}
               </select>
             )}
           </Field>
-        )}
-        <Field label={t("task.priority")}>
-          {(props) => (
-            <select
-              {...props}
-              value={draft.priority ?? ""}
-              onChange={(event) =>
-                change({
-                  priority: event.currentTarget.value
-                    ? prioritySchema.parse(event.currentTarget.value)
-                    : undefined,
-                })
-              }
-            >
-              <option value="">{t("search.anyPriority")}</option>
-              {prioritySchema.options.map((priority) => (
-                <option key={priority} value={priority}>
-                  {t(`priority.${priority}`)}
-                </option>
-              ))}
-            </select>
+          {lists && (
+            <Field label={t("task.list")}>
+              {(props) => (
+                <select
+                  {...props}
+                  value={draft.list_id ?? ""}
+                  onChange={(event) =>
+                    change({ list_id: event.currentTarget.value || undefined })
+                  }
+                >
+                  <option value="">{t("search.anyList")}</option>
+                  {lists.map((list) => (
+                    <option key={list.id} value={list.id}>
+                      {list.is_system ? t("nav.inbox") : list.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
           )}
-        </Field>
-        {lists && (
-          <Field label={t("task.list")}>
+          <Field label={t("search.dateFrom")}>
             {(props) => (
-              <select
+              <input
                 {...props}
-                value={draft.list_id ?? ""}
+                type="date"
+                min="0001-01-01"
+                max="9999-12-31"
+                value={draft.date_from ?? ""}
                 onChange={(event) =>
-                  change({ list_id: event.currentTarget.value || undefined })
+                  change({ date_from: event.currentTarget.value || undefined })
                 }
-              >
-                <option value="">{t("search.anyList")}</option>
-                {lists.map((list) => (
-                  <option key={list.id} value={list.id}>
-                    {list.is_system ? t("nav.inbox") : list.name}
-                  </option>
-                ))}
-              </select>
+              />
             )}
           </Field>
-        )}
-        <Field label={t("search.dateFrom")}>
-          {(props) => (
-            <input
-              {...props}
-              type="date"
-              min="0001-01-01"
-              max="9999-12-31"
-              value={draft.date_from ?? ""}
-              onChange={(event) =>
-                change({ date_from: event.currentTarget.value || undefined })
-              }
-            />
+          <Field
+            label={t("search.dateTo")}
+            error={invalid ? t("search.invalidDates") : undefined}
+          >
+            {(props) => (
+              <input
+                {...props}
+                type="date"
+                min="0001-01-01"
+                max="9999-12-31"
+                value={draft.date_to ?? ""}
+                onChange={(event) =>
+                  change({ date_to: event.currentTarget.value || undefined })
+                }
+              />
+            )}
+          </Field>
+          {showSort && (
+            <>
+              <Field label={t("search.sort")}>
+                {(props) => (
+                  <select
+                    {...props}
+                    value={draft.sort}
+                    onChange={(event) => {
+                      const sort = taskSortSchema.parse(
+                        event.currentTarget.value,
+                      );
+                      change({
+                        sort,
+                        order: sort === "due_date" ? "asc" : "desc",
+                      });
+                    }}
+                  >
+                    {taskSortSchema.options.map((sort) => (
+                      <option key={sort} value={sort}>
+                        {t(sortKeys[sort])}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field label={t("search.order")}>
+                {(props) => (
+                  <select
+                    {...props}
+                    value={draft.order}
+                    onChange={(event) =>
+                      change({
+                        order:
+                          event.currentTarget.value === "asc" ? "asc" : "desc",
+                      })
+                    }
+                  >
+                    <option value="asc">{t("search.ascending")}</option>
+                    <option value="desc">{t("search.descending")}</option>
+                  </select>
+                )}
+              </Field>
+            </>
           )}
-        </Field>
-        <Field
-          label={t("search.dateTo")}
-          error={invalid ? t("search.invalidDates") : undefined}
-        >
-          {(props) => (
-            <input
-              {...props}
-              type="date"
-              min="0001-01-01"
-              max="9999-12-31"
-              value={draft.date_to ?? ""}
-              onChange={(event) =>
-                change({ date_to: event.currentTarget.value || undefined })
-              }
-            />
-          )}
-        </Field>
-      </div>
-      <div className="actions workspace-discovery-actions">
-        <button
-          type="submit"
-          className="button button--primary"
-          disabled={pending}
-        >
-          {t("search.apply")}
-        </button>
-        <button
-          type="button"
-          className="button"
-          disabled={pending}
-          onClick={() => {
-            setForm({ key, filters });
-            setInvalid(false);
-            onClear();
-          }}
-        >
-          {t("search.clear")}
-        </button>
-      </div>
-    </form>
+        </div>
+        <div className="actions workspace-filter-actions">
+          <button
+            type="submit"
+            className="button button--primary"
+            disabled={pending}
+          >
+            {t("search.apply")}
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={pending}
+            onClick={clearAll}
+          >
+            {t("search.clear")}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }

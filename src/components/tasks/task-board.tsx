@@ -324,6 +324,7 @@ export function TaskBoard({
         filters={filters}
         lists={view ? lists : undefined}
         view={view}
+        invalidFilters={failure === "validation"}
         pending={navigating}
         onApply={applyFilters}
         onClear={() => applyFilters({})}

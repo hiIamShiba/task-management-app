@@ -130,41 +130,43 @@ for (const locale of ["vi", "en"] as const) {
     await navigate(t["nav.dashboard"]);
     await counts(1, 0, 1);
 
-    if (isMobile)
-      await main
-        .getByRole("button", { name: t["search.filters"], exact: true })
-        .click();
-    if (isMobile)
-      await main
-        .getByRole("button", { name: t["search.label"], exact: true })
-        .click();
-    const search = main.getByRole("searchbox", { name: t["search.label"] });
-    await search.fill(title);
-    await main.getByLabel(t["task.list"], { exact: true }).selectOption(listId);
-    await main
+    const filterTrigger = main.locator(".workspace-filter-trigger");
+    await expect(filterTrigger).toContainText(t["filter.none"]);
+    await filterTrigger.click();
+    const filterForm = main.locator(".workspace-filter-panel");
+    await expect(filterForm).toBeVisible();
+    await filterForm
+      .getByLabel(t["task.list"], { exact: true })
+      .selectOption(listId);
+    await filterForm
       .getByLabel(t["task.status"], { exact: true })
       .selectOption("todo");
-    await main
+    await filterForm
       .getByLabel(t["task.priority"], { exact: true })
       .selectOption("medium");
-    await main
+    await filterForm
       .getByLabel(t["search.dateFrom"], { exact: true })
       .fill(yesterday);
-    await main.getByLabel(t["search.dateTo"], { exact: true }).fill(yesterday);
-    await main.getByRole("button", { name: t["search.apply"] }).click();
+    await filterForm
+      .getByLabel(t["search.dateTo"], { exact: true })
+      .fill(yesterday);
+    await filterForm.getByRole("button", { name: t["search.apply"] }).click();
     const applied = new URLSearchParams({
       date_from: yesterday,
       date_to: yesterday,
       list_id: listId,
       priority: "medium",
-      search: title,
       status: "todo",
     });
     await expect(page).toHaveURL(`/app/dashboard?${applied}`);
+    await expect(filterTrigger).not.toContainText(t["filter.none"]);
+    await expect(filterTrigger).toContainText(listName);
     await page.reload();
-    await expect(main.getByLabel(t["task.list"], { exact: true })).toHaveValue(
-      listId,
-    );
+    await filterTrigger.click();
+    await expect(
+      filterForm.getByLabel(t["task.list"], { exact: true }),
+    ).toHaveValue(listId);
+    await filterTrigger.click();
     await counts(1, 0, 1);
 
     const overdue = main.getByRole("link", { name: t["dashboard.overdue"] });
@@ -180,22 +182,23 @@ for (const locale of ["vi", "en"] as const) {
     await page.goBack();
     await expect(page).toHaveURL(`/app/dashboard?${applied}`);
     await counts(1, 0, 1);
-    await expect(search).toHaveValue(title);
-    await expect(main.getByLabel(t["task.list"], { exact: true })).toHaveValue(
-      listId,
-    );
+    await filterTrigger.click();
     await expect(
-      main.getByLabel(t["task.status"], { exact: true }),
+      filterForm.getByLabel(t["task.list"], { exact: true }),
+    ).toHaveValue(listId);
+    await expect(
+      filterForm.getByLabel(t["task.status"], { exact: true }),
     ).toHaveValue("todo");
     await expect(
-      main.getByLabel(t["task.priority"], { exact: true }),
+      filterForm.getByLabel(t["task.priority"], { exact: true }),
     ).toHaveValue("medium");
     await expect(
-      main.getByLabel(t["search.dateFrom"], { exact: true }),
+      filterForm.getByLabel(t["search.dateFrom"], { exact: true }),
     ).toHaveValue(yesterday);
     await expect(
-      main.getByLabel(t["search.dateTo"], { exact: true }),
+      filterForm.getByLabel(t["search.dateTo"], { exact: true }),
     ).toHaveValue(yesterday);
+    await filterTrigger.click();
 
     await navigate(listName);
     await main

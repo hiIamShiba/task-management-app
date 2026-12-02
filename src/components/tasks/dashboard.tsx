@@ -60,6 +60,7 @@ export function Dashboard({
         filters={filters}
         lists={lists}
         showSort={false}
+        invalidFilters={failure === "validation"}
         pending={pending}
         onApply={applyFilters}
         onClear={() => applyFilters({})}

@@ -188,10 +188,7 @@ export function TaskFilterForm({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const next = taskFiltersSchema.safeParse({
-      ...draft,
-      search: undefined,
-    });
+    const next = taskFiltersSchema.safeParse(draft);
     if (!next.success) {
       setInvalid(true);
       return;

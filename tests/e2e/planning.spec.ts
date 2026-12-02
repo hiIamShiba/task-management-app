@@ -476,25 +476,30 @@ for (const locale of ["vi", "en"] as const) {
     await expect(filterTrigger).toContainText(t["filter.none"]);
     await expect(filterTrigger).not.toHaveAttribute("aria-haspopup");
     const form = main.locator(".workspace-filter-panel");
-    await filterTrigger.click();
-    await expect(filterTrigger).toHaveAttribute("aria-expanded", "true");
-    await expect(form).toBeVisible();
-    await page.keyboard.press("Escape");
-    await expect(form).toBeHidden();
-    await expect(filterTrigger).toBeFocused();
-    await filterTrigger.click();
-    await expect(form).toBeVisible();
-    await main.getByRole("button", { name: t["task.create"] }).focus();
-    await page.keyboard.press("Escape");
-    await expect(form).toBeHidden();
-    await filterTrigger.click();
-    await expect(form).toBeVisible();
     const listFilter = form.getByLabel(t["task.list"], { exact: true });
     const status = form.getByLabel(t["task.status"], { exact: true });
     const priority = form.getByLabel(t["task.priority"], { exact: true });
     const dateFrom = form.getByLabel(t["search.dateFrom"], { exact: true });
     const dateTo = form.getByLabel(t["search.dateTo"], { exact: true });
     const sort = form.getByLabel(t["search.sort"], { exact: true });
+    await filterTrigger.click();
+    await expect(filterTrigger).toHaveAttribute("aria-expanded", "true");
+    await expect(form).toBeVisible();
+    await priority.focus();
+    await expect(priority).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await expect(filterTrigger).toBeFocused();
+    await filterTrigger.click();
+    await expect(form).toBeVisible();
+    const createButton = main.getByRole("button", { name: t["task.create"] });
+    await createButton.focus();
+    await expect(createButton).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(form).toBeHidden();
+    await expect(createButton).toBeFocused();
+    await filterTrigger.click();
+    await expect(form).toBeVisible();
     await listFilter.selectOption(list.id);
     await status.selectOption("in_progress");
     await priority.selectOption("urgent");
@@ -587,10 +592,31 @@ for (const locale of ["vi", "en"] as const) {
     await expect(filterTrigger).toContainText(
       `${t["search.label"]}: FIND THIS 100%_`,
     );
+    await filterTrigger.click();
+    await priority.selectOption("urgent");
+    await form.getByRole("button", { name: t["search.apply"] }).click();
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("search"))
+      .toBe("FIND THIS 100%_");
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get("priority"))
+      .toBe("urgent");
+    await expect(filterTrigger).toContainText(
+      `${t["search.label"]}: FIND THIS 100%_`,
+    );
+    await expect(filterTrigger).toContainText(
+      `${t["task.priority"]}: ${t["priority.urgent"]}`,
+    );
+    await expect(
+      main.getByText(t["search.results"].replace("{count}", "54")),
+    ).toBeVisible();
     await expect(main.locator(".workspace-filter-clear")).toBeVisible();
     await main.locator(".workspace-filter-clear").click();
     await expect(page).toHaveURL("/app/today");
     await expect(filterTrigger).toContainText(t["filter.none"]);
+    await expect(
+      main.getByText(t["search.results"].replace("{count}", "56")),
+    ).toBeVisible();
 
     await page.goto(`/app/lists/${list.id}`);
     await expect(rows).toHaveCount(50);

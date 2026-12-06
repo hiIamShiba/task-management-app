@@ -1,6 +1,10 @@
 import pg from "pg";
 import { migrate } from "../database/migrate.mjs";
 import {
+  requireMatchingDatabaseTargets,
+  migrationUrl,
+} from "../database/migration-config.mjs";
+import {
   databaseUrl,
   MIGRATION_ROLE,
   RUNTIME_ROLE,
@@ -9,20 +13,16 @@ import {
 } from "../database/provision.mjs";
 
 try {
-  const migration = databaseUrl(
-    process.env.MIGRATION_DATABASE_URL,
-    MIGRATION_ROLE,
-  );
-  const runtime = databaseUrl(process.env.DATABASE_URL, RUNTIME_ROLE);
-  if (
-    migration.host !== runtime.host ||
-    migration.pathname !== runtime.pathname
-  )
-    throw new Error("Database targets must match");
   const operation = process.argv[2];
   if (operation === "provision") {
     if (process.env.NODE_ENV === "production")
       throw new Error("Local provisioning is disabled in production");
+    const migration = databaseUrl(
+      process.env.MIGRATION_DATABASE_URL,
+      MIGRATION_ROLE,
+    );
+    const runtime = databaseUrl(process.env.DATABASE_URL, RUNTIME_ROLE);
+    requireMatchingDatabaseTargets(migration, runtime);
     if (!["localhost", "127.0.0.1", "[::1]"].includes(migration.hostname))
       throw new Error("Local provisioning requires localhost");
     const adminUrl = new URL(migration);
@@ -38,7 +38,7 @@ try {
     await provisionSchemas(adminUrl.href);
     console.log("Local migration/runtime roles and schemas ready.");
   } else if (operation === "migrate") {
-    const result = await migrate(migration.href);
+    const result = await migrate(migrationUrl(process.env).href);
     console.log(`Applied ${result.length} migration(s).`);
   } else throw new Error("Expected provision or migrate");
 } catch {

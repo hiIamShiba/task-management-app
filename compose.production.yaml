@@ -10,6 +10,7 @@ services:
     environment:
       NODE_ENV: production
       MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
+      MIGRATION_DATABASE_TARGET: ${MIGRATION_DATABASE_TARGET:?Set credential-free MIGRATION_DATABASE_TARGET}
     restart: "no"
 
   web:

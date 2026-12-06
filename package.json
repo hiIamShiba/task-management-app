@@ -26,7 +26,7 @@
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
     "db:provision": "node --env-file=.env scripts/database.mjs provision",
-    "db:migrate": "node --env-file=.env scripts/database.mjs migrate",
+    "db:migrate": "node --env-file-if-exists=.env scripts/database.mjs migrate",
     "mail:dispatch": "node --conditions=react-server --env-file-if-exists=.env workers/account-mail.ts",
     "worker:run": "node --conditions=react-server --env-file-if-exists=.env workers/automation.ts",
     "worker:resolve-handoff": "node --conditions=react-server --env-file-if-exists=.env workers/resolve-handoff.ts",

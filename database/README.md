@@ -18,6 +18,15 @@ npm run test:integration
 
 The runtime role has application DML, insert/select on metadata-only audit events, and execution on application functions. It cannot create schemas/tables, truncate tables, disable triggers, switch to the migration role, or access migration records. Tables/functions belong to the migration role. Neither application role can create roles/databases or bypass integrity. Future migrations must explicitly grant runtime privileges. The startup helper verifies the connected role before returning its lazy pool. Call `closePool()` on process shutdown and `pool.end()` for injected pools; transaction clients are released in `finally`, and failed rollbacks discard the connection. Production environment validation requires verified database TLS and replacement of the published local cursor secret.
 
+## Production migrations
+
+After an operator provisions the roles and schemas, run `npm run db:migrate` from the release image with these injected values:
+
+- `MIGRATION_DATABASE_URL` uses the `task_app_migrator` role and `sslmode=verify-full` (or `verify-ca`).
+- `MIGRATION_DATABASE_TARGET` is an independently configured, credential-free PostgreSQL URL such as `postgresql://db.example.test:5432/task_management`. Its host, port, and database path must match the migration URL.
+
+The image runs with `NODE_ENV=production`. A database using a private CA requires the CA certificate to be mounted in the migration container and trusted through `NODE_EXTRA_CA_CERTS`. The migration command accepts local `.env` settings when that file exists, and the release image runs with the injected values alone.
+
 ## Disposable integration databases
 
 `test:integration` loads `.env` if present; existing environment variables take precedence, including CI configuration. Vitest sets `NODE_ENV=test`. The harness requires an explicit localhost admin maintenance connection to `/postgres` and matching local migration/runtime URL hosts. Query-string connection overrides are rejected. It creates a fresh `task_app_test_<random UUID>` database, provisions schemas, migrates as the migration role, seeds artificial records, and uses the runtime role for assertions. It never connects to the database named in `DATABASE_URL` or `MIGRATION_DATABASE_URL`; those URLs supply only local role credentials. Cleanup can drop only the random database successfully created by that harness instance. There is no reset/truncate-existing-database command.

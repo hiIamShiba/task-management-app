@@ -24,7 +24,8 @@ export async function requestPasswordReset(
     const {
       rows: [user],
     } = await client.query<{ locale: Locale }>(
-      "SELECT locale FROM app.users WHERE id = $1 AND email = $2",
+      `SELECT locale FROM app.users WHERE id = $1 AND email = $2
+        AND NOT EXISTS (SELECT 1 FROM app.verification_accounts WHERE user_id = $1)`,
       [owner, email],
     );
     const token = randomToken();

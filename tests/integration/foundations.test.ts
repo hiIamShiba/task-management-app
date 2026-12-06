@@ -33,7 +33,7 @@ describe("M02 real PostgreSQL foundations", () => {
 
   it("applies migrations to an empty random database, then does nothing on repeat", async () => {
     expect(database.name).toMatch(/^task_app_test_[a-f0-9]{32}$/);
-    expect(database.applied).toBe(11);
+    expect(database.applied).toBe(12);
     expect(await migrate(database.migrationUrl)).toHaveLength(0);
     expect(
       (await db().query("SELECT current_database() AS name")).rows[0].name,
@@ -62,6 +62,7 @@ describe("M02 real PostgreSQL foundations", () => {
       "task_reminders",
       "tasks",
       "users",
+      "verification_accounts",
     ]);
   });
 
@@ -96,7 +97,7 @@ describe("M02 real PostgreSQL foundations", () => {
         "UPDATE app.notification_preferences SET daily_summary_local_time = '07:30' WHERE user_id = $1",
         [fixture.owner],
       );
-      expect(await migrate(previous.migrationUrl)).toHaveLength(5);
+      expect(await migrate(previous.migrationUrl)).toHaveLength(6);
       expect(await migrate(previous.migrationUrl)).toHaveLength(0);
       expect((await readTask()).rows[0]).toEqual(before);
       expect(

@@ -134,3 +134,38 @@ Once the owner selects hosting/email services and authorizes staging deployment:
 3. Register a real test account and trigger password recovery; confirm actual mailbox receipt in both English and Vietnamese with working non-rewritten links.
 4. Configure VAPID + `PUSH_ENCRYPTION_KEYS`, enroll a real supported browser device, trigger a timed reminder and Daily Summary push, and record live receipt.
 5. Record staging results and move to M18 owner UAT sign-off.
+
+# Authenticated release smoke
+
+Before migrating the release database, provision a dedicated PostgreSQL login named
+`task_app_verifier` with no memberships, schema creation privileges, or table
+grants. Set its password through the database provider's secret mechanism. In
+the target database, grant the login `CONNECT`. The verification migration
+grants the permissions below when the role already exists. Apply these grants
+manually if you create the role after applying the migration. Keep this login
+in the operator job, outside the web and worker environments.
+
+```sql
+GRANT USAGE ON SCHEMA app TO task_app_verifier;
+GRANT EXECUTE ON FUNCTION
+  app.provision_verification_account(uuid, text, text),
+  app.cleanup_verification_account(uuid),
+  app.expired_verification_accounts()
+  TO task_app_verifier;
+```
+
+Inject `VERIFICATION_DATABASE_URL` for that login with `sslmode=verify-full`
+for a remote database. Set `APP_ORIGIN` to the canonical public origin and
+`VERIFICATION_MAILBOX` to an operator-controlled mailbox that accepts plus
+aliases. Run `npm run smoke:deploy -- --authenticated`. The job generates an
+alias and password in memory. The ordinary login consumes the credential once
+and its only session expires within the same 15-minute window. The smoke checks
+personalized identity, credential reuse denial, task persistence through
+completion and deletion, and session revocation after logout.
+
+Each run attempts exact-ID cleanup even when a check fails. If it is
+interrupted or cleanup is blocked, rerun
+`npm run smoke:deploy -- --cleanup-expired` after the 15-minute window. This
+sweeps only expired verification IDs and is safe to retry. The normal
+authenticated smoke retries expired cleanup before provisioning its next
+account. Retain the redacted smoke output with the release SHA.

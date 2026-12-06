@@ -91,10 +91,13 @@ export async function registerAccount(
       created ??
       (
         await client.query<Pick<Account, "id" | "locale">>(
-          "SELECT id, locale FROM app.users WHERE email = $1",
+          `SELECT id, locale FROM app.users WHERE email = $1
+            AND NOT EXISTS (SELECT 1 FROM app.verification_accounts WHERE user_id = app.users.id)`,
           [input.email],
         )
       ).rows[0];
+    // The operator's verification mailbox does not participate in account email.
+    if (!account) return;
     await enqueueMail(
       client,
       mailKey,
@@ -112,7 +115,12 @@ export async function findCredentials(db: Pool, email: string) {
   const {
     rows: [row],
   } = await db.query<Account & { password_hash: string }>(
-    `SELECT ${accountColumns}, password_hash FROM app.users WHERE email = $1`,
+    `SELECT ${accountColumns}, password_hash FROM app.users WHERE email = $1
+      AND NOT EXISTS (
+        SELECT 1 FROM app.verification_accounts
+        WHERE user_id = app.users.id
+          AND (consumed_at IS NOT NULL OR expires_at <= clock_timestamp())
+      )`,
     [email],
   );
   if (!row) return null;
@@ -141,11 +149,31 @@ export async function createSession(
       [userId, passwordHash],
     );
     if (!account) throw new ApiError("INVALID_CREDENTIALS");
+    const {
+      rows: [verification],
+    } = await client.query<{ expires_at: Date | null; blocked: boolean }>(
+      `WITH consumed AS (
+        UPDATE app.verification_accounts SET consumed_at = clock_timestamp()
+        WHERE user_id = $1 AND consumed_at IS NULL AND expires_at > clock_timestamp()
+        RETURNING expires_at
+      )
+      SELECT (SELECT expires_at FROM consumed) AS expires_at,
+        EXISTS (SELECT 1 FROM app.verification_accounts WHERE user_id = $1)
+        AND NOT EXISTS (SELECT 1 FROM consumed) AS blocked`,
+      [userId],
+    );
+    if (verification.blocked) throw new ApiError("INVALID_CREDENTIALS");
     if (previous) await revokeSession(client, previous);
     await client.query(
       `INSERT INTO app.auth_sessions (id, user_id, token_hash, csrf_hash, expires_at)
-      VALUES ($1, $2, $3, $4, transaction_timestamp() + interval '168 hours')`,
-      [randomUUID(), userId, tokenHash(token), tokenHash(csrf)],
+      VALUES ($1, $2, $3, $4, COALESCE($5, transaction_timestamp() + interval '168 hours'))`,
+      [
+        randomUUID(),
+        userId,
+        tokenHash(token),
+        tokenHash(csrf),
+        verification.expires_at,
+      ],
     );
     return account;
   });

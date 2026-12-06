@@ -12,8 +12,9 @@ export async function reserveAttempt(
   db: Pool,
   config: AuthConfig,
   headers: Headers,
-  action: "login" | "register" | "password-reset",
-  email: string,
+  ...[action, email]:
+    | [action: "login" | "register" | "password-reset", email: string]
+    | [action: "password-reset-confirm"]
 ): Promise<Attempt[]> {
   const clientIp = config.ipHeader ? headers.get(config.ipHeader) : "127.0.0.1";
   const family = clientIp ? isIP(clientIp) : 0;
@@ -26,9 +27,14 @@ export async function reserveAttempt(
   const scopedHash = (scope: string, value: string) =>
     tokenHash(keyedToken(config.secret, `limit:${action}:${scope}`, value));
   const buckets = [
-    { hash: scopedHash("account", email), limit: action === "login" ? 10 : 5 },
     { hash: scopedHash("ip", ip), limit: action === "login" ? 30 : 20 },
-  ].sort((a, b) => a.hash.localeCompare(b.hash));
+  ];
+  if (email !== undefined)
+    buckets.push({
+      hash: scopedHash("account", email),
+      limit: action === "login" ? 10 : 5,
+    });
+  buckets.sort((a, b) => a.hash.localeCompare(b.hash));
 
   return withTransaction(db, async (client) => {
     await client.query(`DELETE FROM app.auth_rate_limit_buckets WHERE ctid IN (

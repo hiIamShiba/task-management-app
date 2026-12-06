@@ -1425,6 +1425,7 @@
               }
             }
           },
+          "429": { "$ref": "#/components/responses/RATE_LIMITED" },
           "500": { "$ref": "#/components/responses/INTERNAL_ERROR" }
         }
       }

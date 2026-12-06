@@ -141,7 +141,14 @@ export function createAuthHandlers(
     confirmReset: route(async (request, config) => {
       await requireCsrf(request, config);
       const input = await parseJson(request, resetConfirmSchema);
-      await resetPassword(await db(), input.token, input.password);
+      const pool = await db();
+      await reserveAttempt(
+        pool,
+        config,
+        request.headers,
+        "password-reset-confirm",
+      );
+      await resetPassword(pool, input.token, input.password);
       const response = new Response(null, { status: 204 });
       setAuthCookie(response, config, "session", "", 0);
       return response;

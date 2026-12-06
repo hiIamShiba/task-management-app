@@ -261,6 +261,35 @@ describe("M05 account onboarding", () => {
     expect(Number(throttled.headers.get("Retry-After"))).toBeGreaterThan(0);
   });
 
+  it("limits reset confirmations per IP without consuming the reset link", async () => {
+    const email = address();
+    const client = { "x-task-client-ip": "192.0.2.20" };
+    expect((await register(email)).status).toBe(202);
+    expect(
+      (await call("requestReset", { email }, undefined, client)).status,
+    ).toBe(202);
+    const token = await capturedReset(email);
+    const confirm = (candidate: string, headers = client) =>
+      call("confirmReset", { token: candidate, password }, undefined, headers);
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const response = await confirm(randomBytes(32).toString("base64url"));
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({
+        error: { code: "RESET_LINK_INVALID" },
+      });
+    }
+    const throttled = await confirm(token);
+    expect(throttled.status).toBe(429);
+    expect(await throttled.json()).toMatchObject({
+      error: { code: "RATE_LIMITED" },
+    });
+    expect(Number(throttled.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(
+      (await confirm(token, { "x-task-client-ip": "192.0.2.21" })).status,
+    ).toBe(204);
+  });
+
   it("rolls back accounts and reset tokens when the encrypted queue write fails", async () => {
     const newAddress = address();
     const existing = address();

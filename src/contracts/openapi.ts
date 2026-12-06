@@ -562,6 +562,7 @@ export function generateOpenApi() {
               "PAYLOAD_TOO_LARGE",
               "UNSUPPORTED_MEDIA_TYPE",
               "FORBIDDEN",
+              "RATE_LIMITED",
               "INTERNAL_ERROR",
             ),
             422: response(

@@ -52,7 +52,7 @@ await_pages() {
   for ((attempt = 0; attempt < 10; attempt++)); do
     if project_result=$(pages_api GET) && [[ "$(jq -r "$filter // empty" <<< "$project_result")" == "$expected" ]]; then
       printf '%s\n' "$project_result"
-      return
+      return 0
     fi
     sleep 5
   done

@@ -1,5 +1,7 @@
 # Cloudflare Pages release plan
 
+The [release operations runbook](cloudflare-pages-operations.md) covers the workflow, required configuration, and recovery. Staging and production verification require provisioned resources and owner authorization.
+
 ## Hosting decision
 
 Use one public HTTPS hostname on Cloudflare Pages. Serve the build's immutable Next.js assets from Pages. Route dynamic traffic through a Pages Function to an authenticated private Node origin. Keep server-rendered HTML, Server Actions, API routes, and the push service worker on the origin so they retain their application headers. Run the existing automation process as a separate persistent service beside private PostgreSQL 18. Build the assets, web image, and worker from the same commit. The origin host, database provider, region, domain, and budget need owner selection before provisioning.

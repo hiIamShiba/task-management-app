@@ -6,6 +6,7 @@ name: task-management-app-prod
 services:
   migrate:
     build: .
+    image: ${RELEASE_IMAGE:-task-management-app:local}
     command: ["npm", "run", "db:migrate"]
     environment:
       NODE_ENV: production
@@ -15,6 +16,7 @@ services:
 
   web:
     build: .
+    image: ${RELEASE_IMAGE:-task-management-app:local}
     command: ["npm", "run", "start"]
     depends_on:
       migrate:
@@ -51,6 +53,7 @@ services:
 
   worker:
     build: .
+    image: ${RELEASE_IMAGE:-task-management-app:local}
     command: ["npm", "run", "worker:run"]
     depends_on:
       migrate:

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       deploy_target_url:
-        description: "Optional deployed HTTPS origin to run post-deploy smoke checks against"
+        description: "Optional deployed HTTPS origin for anonymous smoke checks"
         required: false
         type: string
 
@@ -12,44 +12,26 @@ permissions:
   contents: read
 
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
   verify-release-candidate:
+    needs: verify
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    env:
-      NEXT_TELEMETRY_DISABLED: "1"
-      DATABASE_URL: postgresql://task_app_runtime:runtime_ci_only@localhost:5432/task_management
-      MIGRATION_DATABASE_URL: postgresql://task_app_migrator:migrator_ci_only@localhost:5432/task_management
-      TEST_DATABASE_ADMIN_URL: postgresql://ci_admin:admin_ci_only@localhost:5432/postgres
-      CURSOR_SECRET: ci-only-cursor-secret-at-least-32-characters
-    services:
-      postgres:
-        image: postgres:18-bookworm
-        env:
-          POSTGRES_USER: ci_admin
-          POSTGRES_PASSWORD: admin_ci_only
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U ci_admin -d postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - run: npm run setup
-      - run: npm run check
-      - run: npm run test:unit
-      - run: npm run test:integration
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
       - name: Build release container image
-        run: docker build -t task-management-app:${{ github.sha }} .
+        run: docker build -t "task-management-app:$GITHUB_SHA" .
       - name: Post-deploy smoke verification (when target URL provided)
         if: ${{ inputs.deploy_target_url != '' }}
-        run: node scripts/smoke-deploy.mjs "${{ inputs.deploy_target_url }}"
+        env:
+          DEPLOY_TARGET_URL: ${{ inputs.deploy_target_url }}
+        run: |
+          node --input-type=module -e 'const u = URL.parse(process.env.DEPLOY_TARGET_URL); if (u?.protocol !== "https:" || ![u.origin, `${u.origin}/`].includes(process.env.DEPLOY_TARGET_URL)) process.exit(1)'
+          node scripts/smoke-deploy.mjs "$DEPLOY_TARGET_URL"

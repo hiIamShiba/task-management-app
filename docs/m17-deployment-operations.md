@@ -51,15 +51,7 @@ Required secrets and settings for deployed environments (see [.env.example](../.
 
 ## 3. Release Workflow
 
-The release pipeline is defined in [.github/workflows/release.yml](../.github/workflows/release.yml):
-
-1. **Verify:** `npm ci`, `npm run check`, `npm run test:unit`, `npm run test:integration`, `npm run test:e2e`.
-2. **Build:** `docker build -t task-management-app:<git-sha> .`
-3. **Pre-migration Backup:** Take a point-in-time snapshot or logical `pg_dump` before running migrations.
-4. **Migrate Once:** Run `npm run db:migrate` with `MIGRATION_DATABASE_URL` against the target database.
-5. **Rollout Web & Worker:** Deploy the new `<git-sha>` image to `web` (wait for `GET /api/ready` to return `200`) and `worker` (send `SIGTERM` with at least a 30-second grace period so in-flight provider handoffs complete).
-6. **Post-Deploy Smoke Check:** Run `npm run smoke:deploy -- https://<your-origin>` to verify `/api/health`, `/api/ready`, CSRF bootstrap and `HttpOnly; SameSite=Lax; Secure` cookie flags, anonymous API denial (`/api/v1/me` -> 401), protected route redirect (`/app/today` -> `/login`), and `/push-worker.js` security headers.
-7. **Queue & Heartbeat Check:** Confirm `WORKER_STARTED` and `WORKER_HEARTBEAT` in worker logs and run `npm run ops:status -- --strict`.
+The [CI workflow](../.github/workflows/ci.yml) gates deployments on the `verify` job for the same commit. The [Cloudflare Pages operations runbook](cloudflare-pages-operations.md) covers staging, origin and Pages rollout, authenticated smoke checks, worker progress, release evidence, and rollback. The separate [release candidate workflow](../.github/workflows/release.yml) runs the shared checks and builds an image for manual verification, with an optional anonymous smoke against an HTTPS origin.
 
 ## 4. Schema Migration Rollback and Roll-Forward Policy
 

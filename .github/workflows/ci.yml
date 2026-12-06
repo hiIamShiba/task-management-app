@@ -3,6 +3,13 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      deploy_staging:
+        description: "Deploy this verified main commit to the isolated staging environment"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,8 +39,10 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -44,9 +53,76 @@ jobs:
       - run: npm run test:integration
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: browser-test-results
           path: test-results/
           retention-days: 7
+
+  deploy:
+    name: Deploy verified release
+    needs: verify
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      ((github.event_name == 'push' && vars.PRODUCTION_RELEASE_ENABLED == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.deploy_staging == true))
+    runs-on: ${{ vars.ORIGIN_ARCH == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    environment:
+      name: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+      url: ${{ steps.head.outputs.url }}
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'deployment-production' || 'deployment-staging' }}
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+      - name: Confirm release is still main's head
+        id: head
+        env:
+          APP_ORIGIN: ${{ vars.APP_ORIGIN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          if [[ "$current" == "$GITHUB_SHA" ]]; then
+            [[ "$APP_ORIGIN" =~ ^https://[a-z0-9.-]+$ ]]
+            printf 'url=%s\n' "$APP_ORIGIN" >> "$GITHUB_OUTPUT"
+            echo 'deploy=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'Skipped because main advanced while this release was queued.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Build the release image and install Wrangler
+        if: steps.head.outputs.deploy == 'true'
+        run: |
+          docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "task-management-release:$GITHUB_SHA" .
+          npm install --prefix "$RUNNER_TEMP/wrangler" --no-save --no-audit --no-fund wrangler@4.171.0
+      - name: Roll out origin and Pages and verify public service
+        if: steps.head.outputs.deploy == 'true'
+        env:
+          APP_ORIGIN: ${{ steps.head.outputs.url }}
+          PAGES_PROJECT: ${{ github.event_name == 'push' && 'task-management-hiamshiba' || vars.PAGES_PROJECT }}
+          RELEASE_ENVIRONMENT: ${{ github.event_name == 'push' && 'production' || 'staging' }}
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ORIGIN_SSH_HOST: ${{ vars.ORIGIN_SSH_HOST }}
+          ORIGIN_SSH_USER: ${{ vars.ORIGIN_SSH_USER }}
+          ORIGIN_SSH_KNOWN_HOSTS: ${{ vars.ORIGIN_SSH_KNOWN_HOSTS }}
+          ORIGIN_SSH_KEY: ${{ secrets.ORIGIN_SSH_KEY }}
+          WRANGLER_SEND_METRICS: "false"
+        run: bash deploy/release.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() && steps.head.outputs.deploy == 'true' }}
+        with:
+          name: release-evidence-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/release-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

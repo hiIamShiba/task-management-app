@@ -98,6 +98,10 @@ rollback_release() {
   curl --silent --show-error --fail --max-time 20 "$origin/api/ready" |
     jq -e '.status == "ready"' >/dev/null || return 1
   remote_release worker "$previous_sha" "$previous_digest" || return 1
+  if [[ "$stage" == pages-upload && "$actual" == "$previous_pages" && -z "$pages_id" ]]; then
+    echo 'Pages upload outcome is uncertain. Confirm the production alias before clearing the origin journal.' >&2
+    return 1
+  fi
   remote_release clear-pending "$sha" "$digest"
 }
 

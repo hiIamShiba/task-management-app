@@ -35,12 +35,12 @@ Extend the existing GitHub workflows. CI already runs checks, unit tests, Postgr
 
 ## Reviewable implementation commits
 
-| Commit subject | Evidence for review |
-| --- | --- |
-| `docs(security): record backend and database audit` | Findings, affected paths, test coverage, and release gates |
-| `fix(db): run production migrations with injected credentials` | Fresh database and repeat migration from the release image |
-| `fix(security): <specific audited issue>` | One fix and its regression coverage per independently reviewable finding |
-| `feat(deploy): serve Pages assets and route to the private origin` | Staging route, cache, worker, and rollback checks |
-| `test(release): verify production with an expiring single-use account` | Successful run, reuse denial, and interrupted-run cleanup |
-| `ci(deploy): release verified main commits to Cloudflare Pages` | Successful deployment and failed-check rehearsal |
-| `docs(ops): record first production release and rollback targets` | Redacted live results, release IDs, and teardown status |
+| Commit subject                                                         | Evidence for review                                                      |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `docs(security): record backend and database audit`                    | Findings, affected paths, test coverage, and release gates               |
+| `fix(db): run production migrations with injected credentials`         | Fresh database and repeat migration from the release image               |
+| `fix(security): <specific audited issue>`                              | One fix and its regression coverage per independently reviewable finding |
+| `feat(deploy): serve Pages assets and route to the private origin`     | Staging route, cache, worker, and rollback checks                        |
+| `test(release): verify production with an expiring single-use account` | Successful run, reuse denial, and interrupted-run cleanup                |
+| `ci(deploy): release verified main commits to Cloudflare Pages`        | Successful deployment and failed-check rehearsal                         |
+| `docs(ops): record first production release and rollback targets`      | Redacted live results, release IDs, and teardown status                  |

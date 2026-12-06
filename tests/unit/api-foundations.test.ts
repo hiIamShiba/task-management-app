@@ -347,5 +347,26 @@ describe("environment and destructive-test guard", () => {
     expect(() =>
       readServerEnvironment({ ...env, NODE_ENV: "production" }),
     ).toThrow("Production database requires verified TLS");
+    const production = {
+      ...env,
+      NODE_ENV: "production",
+      DATABASE_URL:
+        "postgresql://task_app_runtime:secret@db.example.test/db?sslmode=verify-full",
+    };
+    expect(readServerEnvironment(production).DATABASE_URL).toBe(
+      production.DATABASE_URL,
+    );
+    expect(() =>
+      readServerEnvironment({
+        ...production,
+        DATABASE_URL: `${production.DATABASE_URL}&sslmode=disable`,
+      }),
+    ).toThrow("Runtime database SSL mode must be unambiguous");
+    expect(() =>
+      readServerEnvironment({
+        ...production,
+        NODE_TLS_REJECT_UNAUTHORIZED: "0",
+      }),
+    ).toThrow("Production database requires verified TLS");
   });
 });

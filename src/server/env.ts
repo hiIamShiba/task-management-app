@@ -34,6 +34,9 @@ export function readServerEnvironment(
   if (!result.success)
     throw new Error("Invalid server environment; see .env.example");
   const url = new URL(result.data.DATABASE_URL);
+  const sslModes = url.searchParams.getAll("sslmode");
+  if (sslModes.length > 1)
+    throw new Error("Runtime database SSL mode must be unambiguous");
   const localOrigin = URL.parse(source.APP_ORIGIN ?? "");
   const local =
     source.TASK_APP_LOCAL === "1" &&
@@ -46,9 +49,8 @@ export function readServerEnvironment(
     )
       throw new Error("Replace local cursor secret before deployment");
     if (
-      !["verify-full", "verify-ca"].includes(
-        url.searchParams.get("sslmode") ?? "",
-      )
+      !["verify-full", "verify-ca"].includes(sslModes[0]) ||
+      source.NODE_TLS_REJECT_UNAUTHORIZED === "0"
     )
       throw new Error("Production database requires verified TLS");
   }

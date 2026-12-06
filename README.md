@@ -27,7 +27,7 @@ A production-grade, bilingual (English / Vietnamese) personal task management we
 flowchart LR
   Browser["Browser / Service Worker\n(Next.js 16 + React 19)"]
   Web["Web & API Server\n(/api/v1 — 20 routes, 38 ops)"]
-  DB[("PostgreSQL 18\n20 tables · 11 migrations\nRuntime & Migrator roles")]
+  DB[("PostgreSQL 18\n21 app tables · 12 migrations\nRuntime, Migrator & Verifier roles")]
   Worker["Supervised Durable Worker\n(SKIP LOCKED · Lease Recovery)"]
   Mail["Transactional Email\n(Resend / Local Capture)"]
   Push["Web Push Delivery\n(VAPID · AES-256-GCM)"]
@@ -42,7 +42,7 @@ flowchart LR
 
 ### Technical Depth
 
-- **Relational Integrity & Least Privilege:** 20 tables across 11 forward-only SQL migrations (`node-pg-migrate`) with separated `task_app_migrator` and `task_app_runtime` database roles. Composite owner-scoped foreign keys (`(list_id, user_id)`, `(parent_task_id, user_id, list_id)`) prevent cross-owner/IDOR links at the database level, paired with triggers enforcing Inbox immutability, cycle prevention, and optimistic concurrency (`ETag` / `If-Match`).
+- **Relational Integrity & Least Privilege:** 21 application tables across 12 forward-only SQL migrations (`node-pg-migrate`) with separate `task_app_migrator` and `task_app_runtime` roles and a dedicated `task_app_verifier` login for authenticated release checks. Composite owner-scoped foreign keys (`(list_id, user_id)`, `(parent_task_id, user_id, list_id)`) prevent cross-owner/IDOR links at the database level, paired with triggers enforcing Inbox immutability, cycle prevention, and optimistic concurrency (`ETag` / `If-Match`).
 - **Defense-in-Depth Authentication & Cryptography:** Node 24 built-in **Argon2id** password hashing (`m=19456, t=2, p=1`, bounded concurrency, constant-time verification), opaque SHA-256-hashed rotating sessions (24h idle / 7d absolute expiry), CSRF double-submit + exact-origin checks, PostgreSQL-backed rate limiting, non-enumerating auth responses, and **AES-256-GCM** encryption at rest for both the email outbox and Web Push subscriptions (with zero-downtime versioned key rotation via `npm run push:rotate-keys`).
 - **Crash-Safe Durable Worker:** Single supervised Node.js worker (`workers/automation.ts`) using PostgreSQL advisory owner locks, `SKIP LOCKED` lease claiming, expired-lease recovery, and committed provider handoff guards to eliminate race conditions between concurrent list deletion, recurrence materialization, and push/email dispatch. Outbound Resend and Web Push HTTP transports reject private IPs and redirects to prevent SSRF.
 - **Contract-First API & Quality Gates:** All `/api/v1` payloads are validated with **Zod v4** and verified against a generated OpenAPI specification ([`docs/openapi.json`](docs/openapi.json)) on every CI run, alongside automated EN/VI catalog parity and link integrity checks (`npm run check:handoff`).
@@ -55,7 +55,7 @@ flowchart LR
 | ---------------------- | ------------------------------------------------------------------------------------ |
 | **Frontend**           | Next.js 16 (App Router), React 19, TypeScript 5.9, Tailwind CSS v4                   |
 | **Backend & API**      | Next.js Route Handlers (`/api/v1`), Zod v4, OpenAPI 3, TC39 Temporal API             |
-| **Database**           | PostgreSQL 18, `pg`, `node-pg-migrate` (11 forward-only SQL migrations)              |
+| **Database**           | PostgreSQL 18, `pg`, `node-pg-migrate` (12 forward-only SQL migrations)              |
 | **Background & Comms** | Supervised Node.js 24 Worker, Web Push (`web-push` VAPID), Resend / Local Outbox     |
 | **Testing & QA**       | Vitest (unit & disposable-DB integration), Playwright (Chromium, Firefox, WebKit)    |
 | **Infrastructure**     | Docker (multi-stage build), Docker Compose, GitHub Actions CI & Release Verification |
@@ -164,7 +164,7 @@ Additional operator scripts:
 | `src/messages/`   | Runtime English & Vietnamese catalogs, formatters, and parity tests           |
 | `src/recurrence/` | Pure Temporal-based weekly & monthly calendar calculation modules             |
 | `src/server/`     | Server-only services, repositories, auth/crypto, mail, push, and worker logic |
-| `database/`       | Physical schema, least-privilege role provisioning, and 11 SQL migrations     |
+| `database/`       | Physical schema, least-privilege role provisioning, and 12 SQL migrations     |
 | `workers/`        | Supervised automation loop, mail dispatcher, handoff recovery, key rotation   |
 | `tests/`          | Unit, disposable-DB PostgreSQL integration, and Playwright E2E test suites    |
 | `scripts/`        | Environment setup, OpenAPI sync, smoke checks, ops status, and restore drills |
@@ -175,4 +175,5 @@ Additional operator scripts:
 - [Physical Schema & Invariants](database/schema.md) · [API Foundations](docs/api-foundations.md) · [OpenAPI Spec](docs/openapi.json)
 - [Durable Worker Protocol](docs/m11-worker-spike.md) · [Worker Operations & Web Push](workers/README.md)
 - [Release Verification & Benchmarks](docs/m16-release-verification.md) · [Deployment & Recovery Runbook](docs/m17-deployment-operations.md)
+- [Cloudflare Pages Release Plan](docs/cloudflare-pages-release-plan.md) · [Production Security Audit](docs/production-security-audit.md)
 - [Requirements Baseline](docs/planning-documentation/00_README.md) · [Implementation Evidence](docs/implementation-evidence.md) · [Release Handover Notes](docs/m18-release-notes.md)

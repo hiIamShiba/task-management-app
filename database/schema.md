@@ -6,6 +6,7 @@ Tables are in `app` and migration bookkeeping is in `app_private`. [Executable m
 | -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `users`                    | UUID, unique trimmed lowercase email, bounded password hash/display name, vi/en locale, PostgreSQL-known timezone, timestamps/positive version. Insert trigger atomically creates one Inbox/default preferences.                                                                        |
 | `auth_sessions`            | UUID, owned user FK, unique SHA-256-shaped token hash, CSRF hash, creation/expiry/last-seen/revocation. M04 uses seven-day absolute and 24-hour idle expiry.                                                                                                                            |
+| `verification_accounts`    | User PK/FK with cascade deletion, indexed 15-minute expiry, optional consumption timestamp. First login consumes the credential and creates a session that expires with the verification account.                                                                                       |
 | `password_reset_tokens`    | UUID, owned user FK, unique SHA-256 token hash, expiry, and use timestamp. The owner lock serializes password changes, outstanding token invalidation, and session creation.                                                                                                            |
 | `email_jobs`               | UUID, owned user FK, template kind, AES-256-GCM payload, expiry, state, attempt count, next eligible attempt, and lease deadline. Terminal states clear both the payload and the lease.                                                                                                 |
 | `task_lists`               | UUID, owner, trimmed 1–200-code-point name, system identity, timestamps/version. Unique `(id,user_id)` and one system Inbox per owner. Trigger rejects Inbox deletion/rename/demotion and custom-list promotion; owning-user deletion may cascade its Inbox.                            |
@@ -17,6 +18,7 @@ Tables are in `app` and migration bookkeeping is in `app_private`. [Executable m
 ```mermaid
 erDiagram
   users ||--o{ auth_sessions : owns
+  users ||--o| verification_accounts : verifies
   users ||--o{ password_reset_tokens : owns
   users ||--o{ email_jobs : owns
   users ||--|{ task_lists : owns
@@ -34,6 +36,8 @@ Occurrence inserts supply `scheduled_local_date`, `scheduled_timezone`, and `sch
 Updates on users, lists, tasks, series, and preferences advance the version and update timestamp, preserving creation time. Task insertion, deletion, and move advance affected list versions. Parent membership changes also advance ancestor task versions. List or task deletion cascades descendants in the same transaction as the audit record. Row locks follow the shared owner key, then lists, series, tasks, and jobs with sibling UUIDs sorted.
 
 Indexes cover email, token lookup and expiry, ready mail jobs and leases, owner Inbox, owner/status/due/id filtering, task pagination by owner, list and direct parent, list and parent FKs, audit requests, and rate-limit expiry. Audit actor and resource identifiers retain metadata after deletion.
+
+The operator-only `task_app_verifier` login can execute the functions that provision a synthetic account, list expired verification IDs, and clean up a verification account by exact ID. It has no direct table grants. Cleanup shares the owner lock with login and removes the verification user's audit events and dependent records. The runtime role can read verification rows and update only their consumption timestamp. [Verification account migration](migrations/1795910400000_verification_accounts.sql)
 
 ## Automation
 
